@@ -104,16 +104,32 @@ export function writeSettings(storage, settings) {
 }
 
 /* ===== الجلسة ===== */
+export const ROLES = ['customer', 'owner', 'driver'];
+
+export const ROLE_HOME = {
+  customer: 'account.html',
+  owner: 'owner-dashboard.html',
+  driver: 'driver-home.html',
+};
+
 export function readSession(storage) {
   const session = readJson(storage, KEYS.session, null);
   if (!session || typeof session.phone !== 'string') return null;
-  return { phone: session.phone, name: typeof session.name === 'string' ? session.name : 'مستخدم تجريبي' };
+  const role = ROLES.includes(session.role) ? session.role : 'customer';
+  return { phone: session.phone, name: typeof session.name === 'string' ? session.name : 'مستخدم تجريبي', role };
 }
 
-export function signIn(storage, { phone, name = 'مستخدم تجريبي' }) {
-  const session = { phone, name };
+export function signIn(storage, { phone, role = 'customer', name = 'مستخدم تجريبي' }) {
+  const safeRole = ROLES.includes(role) ? role : 'customer';
+  const session = { phone, name, role: safeRole };
   writeJson(storage, KEYS.session, session);
   return session;
+}
+
+// هل الجلسة الحالية تسمح بدخول صفحة هذا الدور؟
+export function hasRole(storage, role) {
+  const session = readSession(storage);
+  return Boolean(session && session.role === role);
 }
 
 export function signOut(storage) {
@@ -140,6 +156,22 @@ export function addOrder(storage, order) {
 
 export function findOrder(storage, id) {
   return readOrders(storage).find((order) => order.id === id) || null;
+}
+
+/* ===== حالة توفّر العناصر (لوحة صاحب المحل) ===== */
+export function readAvailability(storage) {
+  const off = readJson(storage, 'demo-app:unavailable', []);
+  return Array.isArray(off) ? off.filter((id) => typeof id === 'string') : [];
+}
+
+export function writeAvailability(storage, ids) {
+  writeJson(storage, 'demo-app:unavailable', ids);
+  return ids;
+}
+
+export function writeOrders(storage, orders) {
+  writeJson(storage, KEYS.orders, orders);
+  return orders;
 }
 
 /* ===== الإشعارات ===== */

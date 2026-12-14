@@ -1,4 +1,4 @@
-import { addToCart, cartCount, favoriteCount, readSettings, isFavorite, toggleFavorite, unreadNotifications } from './store.js';
+import { addToCart, cartCount, favoriteCount, readSettings, readSession, isFavorite, toggleFavorite, unreadNotifications } from './store.js';
 import { t } from './i18n.js';
 
 const PATHS = {
@@ -212,4 +212,28 @@ export function wireCardActions(doc, container, storage) {
     return false;
   });
   return true;
+}
+
+// يمنع فتح صفحة دور غير مصرّح به: يخفي المحتوى ويعرض رسالة وطريقاً لتسجيل الدخول.
+export function guardRole(doc, storage, role, roleLabel) {
+  const session = readSession(storage);
+  const allowed = Boolean(session && session.role === role);
+  const content = doc.querySelector('[data-role-content]');
+  const denied = doc.querySelector('[data-role-denied]');
+  if (content) content.hidden = !allowed;
+  if (denied) {
+    denied.hidden = allowed;
+    denied.innerHTML = '';
+    if (!allowed) {
+      denied.appendChild(emptyState(doc, {
+        ico: 'lock',
+        title: 'هذه الصفحة لـ' + roleLabel,
+        text: session ? 'الحساب الحالي بدور آخر، ولا يمكنه فتح هذه الصفحة.' : 'سجّل الدخول بدور ' + roleLabel + ' لعرض هذه الصفحة.',
+        actionLabel: 'تسجيل الدخول',
+        actionHref: 'login.html',
+        actionPage: 'login',
+      }));
+    }
+  }
+  return { session, allowed };
 }

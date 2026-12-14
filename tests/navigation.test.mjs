@@ -8,12 +8,22 @@ import { ROOT } from './helpers/dom.mjs';
 const pageFiles = readdirSync(ROOT).filter((name) => name.endsWith('.html')).sort();
 const docs = pageFiles.map((file) => ({ file, doc: new JSDOM(readFileSync(path.join(ROOT, file), 'utf8')).window.document }));
 
-test('شريط التنقل السفلي متطابق في كل الصفحات وبخمس وجهات', () => {
-  const sets = docs.map(({ doc }) => [...doc.querySelectorAll('.bottomnav a')].map((a) => a.getAttribute('href')));
-  assert.equal(sets[0].length, 5);
-  for (let index = 1; index < sets.length; index += 1) {
-    assert.deepEqual(sets[index], sets[0], `${docs[index].file}: قائمة التنقل مختلفة`);
+const groupOf = (file) => (file.startsWith('owner-') ? 'owner' : file.startsWith('driver-') ? 'driver' : 'customer');
+
+test('شريط التنقل متطابق داخل كل دور، ومختلف بين الأدوار', () => {
+  const groups = { customer: [], owner: [], driver: [] };
+  docs.forEach(({ file, doc }) => {
+    groups[groupOf(file)].push({ file, nav: [...doc.querySelectorAll('.bottomnav a')].map((a) => a.getAttribute('href')) });
+  });
+  assert.equal(groups.customer[0].nav.length, 5, 'تنقّل العميل يجب أن يكون ٥ وجهات');
+  assert.equal(groups.owner[0].nav.length, 4, 'تنقّل صاحب المحل يجب أن يكون ٤ وجهات');
+  assert.equal(groups.driver[0].nav.length, 2, 'تنقّل المندوب يجب أن يكون وجهتين');
+  for (const role of Object.keys(groups)) {
+    for (const entry of groups[role]) {
+      assert.deepEqual(entry.nav, groups[role][0].nav, `${entry.file}: قائمة تنقل مختلفة داخل دور ${role}`);
+    }
   }
+  assert.notDeepEqual(groups.owner[0].nav, groups.customer[0].nav, 'تنقّل صاحب المحل لا يجب أن يطابق تنقّل العميل');
 });
 
 test('كل صفحة فيها شريط علوي وطريق للرئيسية', () => {

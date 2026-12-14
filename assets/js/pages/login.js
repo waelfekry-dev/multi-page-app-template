@@ -1,4 +1,4 @@
-import { signIn } from '../store.js';
+import { ROLE_HOME, signIn } from '../store.js';
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 
 export function validate(doc) {
@@ -32,9 +32,11 @@ export function submitLogin(env = {}) {
     return { ok: false, errors };
   }
   showErrors(doc, {});
-  const session = signIn(storage, { phone: doc.querySelector('#f-phone').value.trim() });
+  const roleInput = doc.querySelector('input[name="role"]:checked');
+  const session = signIn(storage, { phone: doc.querySelector('#f-phone').value.trim(), role: roleInput ? roleInput.value : 'customer' });
   const next = new URLSearchParams(search || '').get('next');
-  const url = next && /^[a-z-]+\.html/.test(next) ? next : 'account.html';
+  const fallback = ROLE_HOME[session.role] || 'account.html';
+  const url = next && /^[a-z-]+\.html/.test(next) ? next : fallback;
   navigate(url);
   return { ok: true, session, url };
 }
