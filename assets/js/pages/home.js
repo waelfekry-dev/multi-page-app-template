@@ -79,7 +79,7 @@ export function renderOfferSlides(doc, track, offers, categories = [], today = n
     const badge = offer.kind === 'percent' ? `خصم ${offer.value}%` : `${offer.value} ج.م`;
     slide.innerHTML = [
       offer.photo
-        ? `<span class="slide-bg" style="background-image:url('${escapeHtml(offer.photo)}')"></span>`
+        ? `<img class="slide-photo" src="${escapeHtml(offer.photo)}" alt="" loading="eager" referrerpolicy="no-referrer">`
         : `<span class="slide-art" style="--a:#7a2d48;--b:#3d1526">${icon('gift')}</span>`,
       '<span class="slide-body">',
       `<span class="slide-badge">${escapeHtml(badge)}</span>`,

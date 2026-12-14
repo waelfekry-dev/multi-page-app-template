@@ -75,7 +75,7 @@ test('الرئيسية: بانرات العروض بالصورة والاسم و
   const slides = [...document.querySelectorAll('#home-track .slide')];
   assert.equal(slides.length, 3);
   assert.equal(document.querySelector('#home-slider').hidden, false);
-  assert.ok(slides[0].querySelector('.slide-bg'), 'صورة العرض خلفية البانر');
+  assert.ok(slides[0].querySelector('.slide-photo'), 'صورة العرض جوه البانر');
   assert.match(slides[0].textContent, /خصم الكنافة/);
   assert.match(slides[0].querySelector('.slide-badge').textContent, /خصم 15%/);
   assert.equal(slides[0].getAttribute('href'), 'category.html?id=shoes', 'عرض القسم يروح لصفحة القسم');
