@@ -31,3 +31,7 @@ test('للجوال والكمبيوتر بُعدان مختلفان لشريط �
   assert.match(css, /--nav-offset:\s*12px/);
   assert.match(css, /:root \{ --nav-offset: 34px; \}/);
 });
+
+test('العناصر المخفية بـhidden لا يظهرها CSS', () => {
+  assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/, 'لا توجد قاعدة [hidden]');
+});

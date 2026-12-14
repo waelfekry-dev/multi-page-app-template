@@ -39,6 +39,9 @@
 }
 
 * { box-sizing: border-box; }
+
+/* العنصر المخفي بـhidden يبقى مخفياً حتى لو كان له display في CSS */
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 
 body {
