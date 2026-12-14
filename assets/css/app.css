@@ -714,6 +714,17 @@ details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
 .offer-name { font-size: 13px; font-weight: 600; }
 
 /* الشريط الجانبي للشاشات الكبيرة بس: على الموبايل التنقل من الشريط السفلي وشبكة التصنيفات */
+/* شريط تصنيفات أفقي للموبايل (بيتزحلق مع الصفحة) */
+.rail-mobile { display: none; }
+@media (max-width: 899px) {
+  .rail-mobile { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; margin: 0 0 6px; scrollbar-width: none; }
+  .rail-mobile::-webkit-scrollbar { display: none; }
+  .rail-mobile a { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 5px; width: 72px; padding: 8px 6px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); color: var(--ink); text-decoration: none; }
+  .rail-mobile-ico { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, var(--a), var(--b)); color: #16224a; }
+  .rail-mobile-ico svg { width: 19px; height: 19px; }
+  .rail-mobile-label { font-size: 11px; font-weight: 600; line-height: 1.25; text-align: center; }
+  .rail-mobile a.is-active { box-shadow: 0 0 0 2px var(--rose), var(--shadow-card); }
+}
 /* mobile-rail-off */
 @media (max-width: 899px) {
   .rail { display: none !important; }
@@ -722,3 +733,9 @@ details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
   body.has-rail .topbar .icon-btn[data-page="home"] { display: inline-flex; }
   body.has-rail .slider { margin-left: 0; padding-left: 0; }
 }
+
+/* شريط تصنيفات صغير بيفلتر شبكة المنتجات */
+.catfilter { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
+.catfilter::-webkit-scrollbar { display: none; }
+.catfilter-chip { flex: 0 0 auto; border: 0; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 700; padding: 8px 14px; border-radius: 999px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card); }
+.catfilter-chip.is-active { background: linear-gradient(135deg, #f2a93b, #e2912a); color: #3a2408; }

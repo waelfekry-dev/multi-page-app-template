@@ -3,17 +3,24 @@ import { ITEMS } from '../data/items.js';
 import { boot, icon, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
 import { liveAds, liveOffers, prepareData } from '../data/live.js';
 
-export function renderCategoryStrip(doc, container, categories) {
+// شريط تصنيفات صغير أفقي بيفلتر شبكة المنتجات في نفس الصفحة.
+export function renderCategoryFilter(doc, container, categories, active = 'all') {
+  if (!container) return 0;
   container.innerHTML = '';
-  categories.forEach((category) => {
-    const tile = doc.createElement('a');
-    tile.className = 'cat-tile';
-    tile.href = `category.html?id=${category.id}`;
-    tile.dataset.nav = '';
-    tile.dataset.page = 'category';
-    tile.innerHTML = `<span class="cat-ico" style="background:linear-gradient(135deg, ${category.a}, ${category.b || category.a})">${icon(category.icon)}</span><span>${category.name}</span>`;
-    container.appendChild(tile);
-  });
+  const chip = (id, label) => {
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.className = 'catfilter-chip' + (id === active ? ' is-active' : '');
+    button.dataset.action = 'filterCategory';
+    button.dataset.category = id;
+    button.setAttribute('role', 'tab');
+    button.setAttribute('aria-selected', String(id === active));
+    button.textContent = label;
+    container.appendChild(button);
+    return button;
+  };
+  chip('all', 'الكل');
+  categories.forEach((category) => chip(category.id, category.name));
   return container.children.length;
 }
 
@@ -65,13 +72,28 @@ export async function init(env = {}) {
 
   hideSkeleton(skeleton);
   content.hidden = false;
-  const tiles = renderCategoryStrip(doc, doc.querySelector('#home-categories'), CATEGORIES);
-  const top = ITEMS.filter((item) => item.rating >= 4.5).slice(0, 4);
+  const filter = doc.querySelector('#home-catfilter');
+  const grid = doc.querySelector('#home-items');
   const ads = renderAds(doc, doc.querySelector('#home-ads'), liveAds());
-  const offers = renderOffers(doc, doc.querySelector('#home-offers'), liveOffers());
-  const cards = renderItemGrid(doc, doc.querySelector('#home-items'), top, CATEGORIES, storage);
-  wireCardActions(doc, doc.querySelector('#home-items'), storage);
-  return { tiles, cards, ads, offers };
+  let active = 'all';
+  const draw = () => {
+    const list = active === 'all' ? ITEMS : ITEMS.filter((item) => item.category === active);
+    const cards = renderItemGrid(doc, grid, list, CATEGORIES, storage);
+    renderCategoryFilter(doc, filter, CATEGORIES, active);
+    return cards;
+  };
+  const cards = draw();
+  wireCardActions(doc, grid, storage);
+  if (filter) {
+    filter.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-action="filterCategory"]');
+      if (!button) return;
+      active = button.dataset.category || 'all';
+      draw();
+      wireCardActions(doc, grid, storage);
+    });
+  }
+  return { cards, chips: filter ? filter.children.length : 0, ads };
 }
 
 if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();

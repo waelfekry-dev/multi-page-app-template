@@ -2,7 +2,7 @@
 
 هذا الملف مُولَّد آلياً بأمر `npm run build` من ملفات الصفحات نفسها. لا تعدّله بيدك: أي تعديل يدوي سيمسحه البناء التالي، والاختبار `tests/docs.test.mjs` سيفشل إذا كان الملف غير مطابق.
 
-عدد الصفحات: 19 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 42
+عدد الصفحات: 19 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 38
 
 ## الصفحات
 
@@ -45,11 +45,7 @@
 | الصفحة | الزر (النص الظاهر) | النوع | المسار / الوظيفة | ملف الكود |
 | --- | --- | --- | --- | --- |
 | `index.html` | ابحث باسم العنصر… | رابط صفحة | `search.html` | `index.html` |
-| `index.html` | توصيل للمنازل | رابط صفحة | `items.html` | `index.html` |
-| `index.html` | حلويات طازة | رابط صفحة | `items.html` | `index.html` |
-| `index.html` | كل التصنيفات | رابط صفحة | `categories.html` | `index.html` |
-| `index.html` | الكل | رابط صفحة | `categories.html` | `index.html` |
-| `index.html` | الكل | رابط صفحة | `items.html` | `index.html` |
+| `index.html` | كل المنتجات | رابط صفحة | `items.html` | `index.html` |
 | `index.html` |  | رابط صفحة | `item.html` | `index.html` |
 | `index.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
 | `index.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |

@@ -4,15 +4,29 @@ import { loadPage, click, noLoad } from '../helpers/dom.mjs';
 import { addToCart, writeSettings } from '../../assets/js/store.js';
 import { init } from '../../assets/js/pages/home.js';
 
-test('الرئيسية: تحمّل الهيكل ثم تعرض التصنيفات وأهم العناصر', async () => {
+test('الرئيسية: تحمّل الهيكل ثم تعرض شبكة المنتجات وشرائح التصنيفات', async () => {
   const { document, storage } = loadPage('index.html');
   const result = await init({ document, storage, load: noLoad });
 
   assert.equal(document.querySelector('h1').textContent.trim(), 'الرئيسية');
-  assert.equal(result.tiles, 6);
-  assert.equal(result.cards, 4);
+  assert.equal(result.chips, 7, 'شريط التصنيفات: الكل + ٦ تصنيفات');
+  assert.equal(result.cards, 24, 'الشبكة تعرض كل أصناف التشكيلة');
   assert.equal(document.querySelector('#home-content').hidden, false);
   assert.equal(document.querySelector('#home-skeleton').hidden, true);
+  assert.equal(document.querySelector('#home-slider'), null, 'البانرات الكبيرة اتشالت');
+  assert.equal(document.querySelector('#home-categories'), null, 'شبكة التصنيفات اتشالت');
+});
+
+test('الرئيسية: شريحة تصنيف تفلتر الشبكة', async () => {
+  const { dom, document, storage } = loadPage('index.html');
+  await init({ document, storage, load: noLoad });
+  const chip = [...document.querySelectorAll('.catfilter-chip')].find((button) => button.dataset.category === 'shoes');
+  click(dom, chip);
+  const cards = [...document.querySelectorAll('#home-items .item-card')];
+  assert.ok(cards.length > 0 && cards.length < 24, 'الشبكة اتفلترت');
+  assert.ok(cards.every((card) => card.textContent.includes('أحذية')));
+  const activeChip = document.querySelector('.catfilter-chip.is-active');
+  assert.equal(activeChip.dataset.category, 'shoes');
 });
 
 test('الرئيسية: عداد السلة يعكس ما في التخزين', async () => {
