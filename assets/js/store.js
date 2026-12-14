@@ -1,3 +1,4 @@
+import { usersApiEnabled, loginRequest, signupRequest, setPasswordRequest, listUsersRequest } from './data/users-api.js';
 import { sheetOrders } from './data/live.js';
 // حالة التطبيق: السلة، المفضلة، الإعدادات، الجلسة، الطلبات، الإشعارات.
 // كلها محفوظة في تخزين المتصفح المحلي، ولا تُرسل إلى أي مكان.
@@ -331,4 +332,46 @@ export function markNotificationsRead(storage, ids) {
 export function unreadNotifications(storage, notifications) {
   const read = new Set(readReadNotifications(storage));
   return notifications.filter((item) => !read.has(item.id)).length;
+}
+
+// ---------- الدخول عبر خدمة المستخدمين (Apps Script) ----------
+// fetchImpl === null يعني مسار محلي (بيستخدمه الاختبار والعمل بدون خدمة).
+export function usersOnline(options = {}) {
+  if (options.fetchImpl === null) return false;
+  return usersApiEnabled();
+}
+
+export async function authenticate(storage, phone, password, options = {}) {
+  const clean = String(phone == null ? '' : phone).trim();
+  if (!usersOnline(options)) return verifyLogin(storage, clean, password);
+  const result = await loginRequest({ phone: clean, password }, { fetchImpl: options.fetchImpl });
+  if (result && result.ok && result.user) {
+    return { ok: true, user: { phone: result.user.phone, name: result.user.name, role: result.user.role || 'customer' } };
+  }
+  return { ok: false, field: (result && result.field) || 'phone', error: (result && result.error) || 'خدمة المستخدمين مش متاحة دلوقتي. حاول تاني.' };
+}
+
+export async function registerOnline(storage, { phone, name, password }, options = {}) {
+  if (!usersOnline(options)) return addUser(storage, { phone, name, role: 'customer', password });
+  const result = await signupRequest({ phone: String(phone || '').trim(), name: String(name || '').trim(), password }, { fetchImpl: options.fetchImpl });
+  if (result && result.ok && result.user) {
+    return { ok: true, user: { phone: result.user.phone, name: result.user.name, role: result.user.role || 'customer' } };
+  }
+  return { ok: false, field: (result && result.field) || 'phone', error: (result && result.error) || 'خدمة المستخدمين مش متاحة دلوقتي. حاول تاني.' };
+}
+
+export async function changePasswordOnline(storage, phone, current, next, options = {}) {
+  if (!usersOnline(options)) return changeOwnPassword(storage, phone, current, next);
+  const result = await setPasswordRequest({ phone: String(phone || '').trim(), current, next }, { fetchImpl: options.fetchImpl });
+  if (result && result.ok) return { ok: true };
+  return { ok: false, field: (result && result.field) || 'password', error: (result && result.error) || 'تعذر تغيير كلمة السر دلوقتي. حاول تاني.' };
+}
+
+export async function listServerUsers(storage, options = {}) {
+  if (!usersOnline(options)) return { ok: false, error: 'خدمة المستخدمين غير مضبوطة.' };
+  const pinHash = readOwnerPinHash(storage);
+  if (!pinHash) return { ok: false, error: 'افتح باب المالك برمزك الأول.' };
+  const result = await listUsersRequest({ pinHash }, { fetchImpl: options.fetchImpl });
+  if (result && result.ok) return { ok: true, users: Array.isArray(result.users) ? result.users : [] };
+  return { ok: false, error: (result && result.error) || 'تعذر تحميل قائمة المستخدمين.' };
 }

@@ -1,4 +1,4 @@
-import { addUser, changeOwnPassword, readSession, setUserName, signIn, signOut } from '../store.js';
+import { addUser, changePasswordOnline, readSession, setUserName, signIn, signOut } from '../store.js';
 import { ROLE_LABEL } from '../data/users.js';
 import { boot, escapeHtml, icon, loadDelay, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
@@ -111,7 +111,7 @@ export function openPanel(doc, storage, name) {
   return renderAccount({ document: doc, storage });
 }
 
-export function savePassword(env = {}) {
+export async function savePassword(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const session = readSession(storage);
@@ -121,7 +121,7 @@ export function savePassword(env = {}) {
   const fail = (message) => { if (err) err.textContent = message; toast(doc, 'راجع البيانات'); return { ok: false, error: message }; };
   if (next.length < 4) return fail('كلمة السر قصيرة (4 أحرف على الأقل).');
   if (next !== confirm) return fail('التأكيد لا يطابق كلمة السر.');
-  const result = changeOwnPassword(storage, session.phone, field(doc, '#acct-current'), next);
+  const result = await changePasswordOnline(storage, session.phone, field(doc, '#acct-current'), next, { fetchImpl: env.fetchImpl });
   if (!result.ok) return fail(result.error);
   if (err) err.textContent = '';
   toast(doc, 'تم تغيير كلمة السر');
@@ -188,7 +188,7 @@ export async function init(env = {}) {
     else if (action === 'askCreate') openPanel(doc, storage, 'create');
     else if (action === 'askSignOut') openPanel(doc, storage, 'signout');
     else if (action === 'closePanel') openPanel(doc, storage, '');
-    else if (action === 'savePassword') savePassword({ document: doc, storage });
+    else if (action === 'savePassword') savePassword({ document: doc, storage, fetchImpl: env.fetchImpl });
     else if (action === 'saveProfile') saveProfile({ document: doc, storage });
     else if (action === 'saveCreate') saveCreate({ document: doc, storage });
     else if (action === 'signOut') signOutFromAccount({ document: doc, storage });

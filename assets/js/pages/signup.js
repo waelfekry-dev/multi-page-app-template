@@ -1,4 +1,4 @@
-import { EGYPT_PHONE, addUser, ROLE_HOME, signIn } from '../store.js';
+import { EGYPT_PHONE, ROLE_HOME, registerOnline, signIn } from '../store.js';
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
@@ -25,7 +25,7 @@ export function showErrors(doc, errors) {
   return Object.keys(errors).length;
 }
 
-export function submitSignup(env = {}) {
+export async function submitSignup(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const navigate = env.navigate ?? ((url) => { globalThis.location.assign(url); });
@@ -35,16 +35,15 @@ export function submitSignup(env = {}) {
     toast(doc, 'راجع البيانات');
     return { ok: false, errors };
   }
-  const result = addUser(storage, {
+  const result = await registerOnline(storage, {
     phone: doc.querySelector('#s-phone').value.trim(),
     name: doc.querySelector('#s-name').value.trim(),
-    role: 'customer',
     password: doc.querySelector('#s-password').value,
-  });
+  }, { fetchImpl: env.fetchImpl });
   if (!result.ok) {
-    showErrors(doc, { phone: result.error });
+    showErrors(doc, { [result.field || 'phone']: result.error });
     toast(doc, 'راجع البيانات');
-    return { ok: false, errors: { phone: result.error } };
+    return { ok: false, errors: { [result.field || 'phone']: result.error } };
   }
   showErrors(doc, {});
   const session = signIn(storage, { phone: result.user.phone, role: result.user.role, name: result.user.name });
@@ -68,9 +67,9 @@ export async function init(env = {}) {
   hideSkeleton(skeleton);
   wrapper.hidden = false;
   const form = doc.querySelector('#signup-form');
-  if (form) form.addEventListener('submit', (event) => { event.preventDefault(); submitSignup({ document: doc, storage, navigate: env.navigate }); });
+  if (form) form.addEventListener('submit', (event) => { event.preventDefault(); submitSignup({ document: doc, storage, navigate: env.navigate, fetchImpl: env.fetchImpl }); });
   doc.addEventListener('click', (event) => {
-    if (event.target.closest('[data-action="submitSignup"]')) submitSignup({ document: doc, storage, navigate: env.navigate });
+    if (event.target.closest('[data-action="submitSignup"]')) submitSignup({ document: doc, storage, navigate: env.navigate, fetchImpl: env.fetchImpl });
   });
   return true;
 }

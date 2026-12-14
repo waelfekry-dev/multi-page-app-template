@@ -1,4 +1,5 @@
-import { ROLE_HOME, checkOwnerPin, clearOwnerPin, readOwnerPinHash, readUsers, setOwnerPin, signIn } from '../store.js';
+import { ROLE_HOME, checkOwnerPin, clearOwnerPin, hashOwnerPin, readOwnerPinHash, readUsers, setOwnerPin, signIn } from '../store.js';
+import { registerOwnerPinRequest } from '../data/users-api.js';
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
@@ -51,8 +52,14 @@ export async function unlock(env = {}) {
   const storage = env.storage ?? globalThis.localStorage;
   const navigate = env.navigate ?? ((url) => { globalThis.location.assign(url); });
   const err = doc.querySelector('#pin-err');
-  const check = await checkOwnerPin(storage, doc.querySelector('#pin-input').value);
+  const pin = doc.querySelector('#pin-input').value;
+  const check = await checkOwnerPin(storage, pin);
   if (!check.ok) { if (err) err.textContent = check.error; toast(doc, 'الرمز غير صحيح'); return { ok: false, error: check.error }; }
+  // تسجيل هاش الرمز على السيرفر مرة واحدة (أول مرة) عشان قايمة المستخدمين تتفتح للمالك بس.
+  try {
+    const pinHash = await hashOwnerPin(pin);
+    await registerOwnerPinRequest({ pinHash }, { fetchImpl: env.fetchImpl });
+  } catch (error) { /* الخدمة مش متاحة: باب المالك المحلي بيفضل شغال */ }
   const owner = ownerUser(storage);
   if (!owner) { if (err) err.textContent = 'لا يوجد حساب صاحب محل في التطبيق.'; return { ok: false, error: 'لا يوجد حساب صاحب محل.' }; }
   const session = signIn(storage, { phone: owner.phone, role: 'owner', name: owner.name });

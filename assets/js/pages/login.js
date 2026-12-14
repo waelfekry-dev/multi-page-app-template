@@ -1,4 +1,4 @@
-import { ROLE_HOME, signIn, verifyLogin } from '../store.js';
+import { ROLE_HOME, authenticate, signIn } from '../store.js';
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
@@ -21,7 +21,7 @@ export function showErrors(doc, errors) {
   return Object.keys(errors).length;
 }
 
-export function submitLogin(env = {}) {
+export async function submitLogin(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const navigate = env.navigate ?? ((url) => { globalThis.location.assign(url); });
@@ -34,7 +34,7 @@ export function submitLogin(env = {}) {
   }
   showErrors(doc, {});
   const phone = doc.querySelector('#f-phone').value.trim();
-  const check = verifyLogin(storage, phone, doc.querySelector('#f-password').value);
+  const check = await authenticate(storage, phone, doc.querySelector('#f-password').value, { fetchImpl: env.fetchImpl });
   if (!check.ok) {
     showErrors(doc, { [check.field]: check.error });
     toast(doc, 'راجع البيانات');
@@ -68,9 +68,9 @@ export async function init(env = {}) {
   hideSkeleton(skeleton);
   wrapper.hidden = false;
   const form = doc.querySelector('#login-form');
-  if (form) form.addEventListener('submit', (event) => { event.preventDefault(); submitLogin({ document: doc, storage, navigate: env.navigate, search: env.search }); });
+  if (form) form.addEventListener('submit', (event) => { event.preventDefault(); submitLogin({ document: doc, storage, navigate: env.navigate, search: env.search, fetchImpl: env.fetchImpl }); });
   doc.addEventListener('click', (event) => {
-    if (event.target.closest('[data-action="submitLogin"]')) submitLogin({ document: doc, storage, navigate: env.navigate, search: env.search });
+    if (event.target.closest('[data-action="submitLogin"]')) submitLogin({ document: doc, storage, navigate: env.navigate, search: env.search, fetchImpl: env.fetchImpl });
   });
   return true;
 }

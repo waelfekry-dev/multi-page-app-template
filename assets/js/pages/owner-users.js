@@ -1,5 +1,5 @@
 import { ROLE_LABEL } from '../data/users.js';
-import { readUsers, setUserPassword } from '../store.js';
+import { listServerUsers, readUsers, setUserPassword } from '../store.js';
 import { boot, escapeHtml, guardRole, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
@@ -44,6 +44,37 @@ export function renderUsers(env = {}) {
     list.appendChild(row);
   });
   return users.length;
+}
+
+export function renderServerUsers(env, result) {
+  const doc = env.document ?? globalThis.document;
+  const section = doc.querySelector('#server-users-section');
+  const box = doc.querySelector('#server-users');
+  if (!box || !section) return 0;
+  section.hidden = false;
+  if (!result.ok) {
+    box.innerHTML = `<p class="hint">${escapeHtml(result.error || 'تعذر تحميل القائمة.')}</p>`;
+    return 0;
+  }
+  if (!result.users.length) {
+    box.innerHTML = '<p class="hint">لا يوجد مسجلون بعد.</p>';
+    return 0;
+  }
+  box.innerHTML = result.users.map((user) => [
+    '<div class="list-row">',
+    `<span class="grow"><span class="title">${escapeHtml(user.name || '')}</span>`,
+    `<span class="muted small" style="display:block">${escapeHtml(user.phone || '')} · ${escapeHtml(ROLE_LABEL[user.role] || user.role || '')}`,
+    `${user.created_at ? ' · ' + escapeHtml(String(user.created_at).slice(0, 10)) : ''}</span></span>`,
+    '</div>',
+  ].join('')).join('');
+  return result.users.length;
+}
+
+export async function loadServerUsers(env = {}) {
+  const storage = env.storage ?? globalThis.localStorage;
+  const result = await listServerUsers(storage, { fetchImpl: env.fetchImpl });
+  renderServerUsers(env, result);
+  return result;
 }
 
 export function openPassword(env, phone) {
@@ -100,7 +131,10 @@ export async function init(env = {}) {
     const save = event.target.closest('[data-action="savePassword"]');
     if (save) savePassword(state, save.dataset.phone);
   });
-  return { allowed: true, users: renderUsers(state) };
+  const localUsers = renderUsers(state);
+  // قايمة المسجلين الحقيقيين من خدمة المستخدمين (بتفتح بهاش رمز المالك).
+  await loadServerUsers({ document: doc, storage, fetchImpl: env.fetchImpl });
+  return { allowed: true, users: localUsers };
 }
 
 if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();
