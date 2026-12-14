@@ -1,0 +1,228 @@
+package app.template.webview;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+/**
+ * غلاف بسيط: يعرض الموقع داخل WebView، ويعرض رقم الإصدار دائماً،
+ * وزر التحديث ينزّل نسخة أحدث ويثبّتها فوق الحالية (نفس التوقيع ورقم إصدار أعلى).
+ */
+public class MainActivity extends Activity {
+
+    private static final String START_URL = "https://waelfekry-dev.github.io/multi-page-app-template/";
+    private static final String VERSION_URL = START_URL + "android/version.json";
+
+    private WebView web;
+    private TextView chip;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private String versionName = "1.0.0";
+    private int versionCode = 1;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        readVersion();
+
+        FrameLayout root = new FrameLayout(this);
+        web = new WebView(this);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+        settings.setSupportZoom(false);
+        settings.setUserAgentString(settings.getUserAgentString() + " Shell/" + versionName + " (" + versionCode + ")");
+        web.setWebViewClient(new WebViewClient());
+        web.setWebChromeClient(new WebChromeClient());
+        web.loadUrl(START_URL);
+        root.addView(web, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        chip = new TextView(this);
+        chip.setText("⟳  v" + versionName);
+        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        chip.setTextColor(Color.WHITE);
+        chip.setGravity(Gravity.CENTER);
+        chip.setPadding(dp(10), dp(6), dp(10), dp(6));
+        GradientDrawable pill = new GradientDrawable();
+        pill.setColor(Color.parseColor("#CC16307B"));
+        pill.setCornerRadius(dp(20));
+        pill.setStroke(dp(1), Color.parseColor("#66FFFFFF"));
+        chip.setBackground(pill);
+        chip.setElevation(dp(6));
+        FrameLayout.LayoutParams chipParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        chipParams.gravity = Gravity.TOP | Gravity.START;
+        chipParams.setMargins(dp(10), dp(28), dp(10), dp(10));
+        root.addView(chip, chipParams);
+
+        chip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                checkForUpdate();
+            }
+        });
+        chip.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View view) {
+                Toast.makeText(MainActivity.this,
+                        "الإصدار " + versionName + " (رقم " + versionCode + ")", Toast.LENGTH_LONG).show();
+                return true;
+            }
+        });
+
+        setContentView(root);
+    }
+
+    private void readVersion() {
+        try {
+            versionName = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            versionCode = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+        } catch (Exception ignored) {
+            // تبقى القيم الافتراضية
+        }
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density);
+    }
+
+    private void setChipText(final String text) {
+        ui.post(new Runnable() {
+            @Override
+            public void run() {
+                chip.setText(text);
+            }
+        });
+    }
+
+    private void toast(final String text) {
+        ui.post(new Runnable() {
+            @Override
+            public void run() {
+                Toast.makeText(MainActivity.this, text, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void checkForUpdate() {
+        setChipText("⟳  جارٍ الفحص…");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                HttpURLConnection connection = null;
+                try {
+                    connection = (HttpURLConnection) new URL(VERSION_URL).openConnection();
+                    connection.setConnectTimeout(15000);
+                    connection.setReadTimeout(15000);
+                    connection.setRequestProperty("Cache-Control", "no-cache");
+                    InputStream in = connection.getInputStream();
+                    StringBuilder body = new StringBuilder();
+                    byte[] buffer = new byte[4096];
+                    int read;
+                    while ((read = in.read(buffer)) > 0) body.append(new String(buffer, 0, read, "UTF-8"));
+                    in.close();
+                    JSONObject json = new JSONObject(body.toString());
+                    final int remoteCode = json.optInt("versionCode", versionCode);
+                    final String remoteName = json.optString("versionName", versionName);
+                    final String apkUrl = json.optString("apkUrl", "");
+                    if (remoteCode <= versionCode || apkUrl.length() == 0) {
+                        setChipText("⟳  v" + versionName);
+                        toast("أنت على أحدث إصدار (v" + versionName + ")");
+                        return;
+                    }
+                    toast("يوجد تحديث " + remoteName + " — جارٍ التنزيل");
+                    downloadAndInstall(apkUrl, remoteName);
+                } catch (Exception error) {
+                    setChipText("⟳  v" + versionName);
+                    toast("تعذر فحص التحديث: " + error.getMessage());
+                } finally {
+                    if (connection != null) connection.disconnect();
+                }
+            }
+        }).start();
+    }
+
+    private void downloadAndInstall(String apkUrl, String remoteName) {
+        try {
+            File target = new File(getCacheDir(), "update.apk");
+            HttpURLConnection connection = (HttpURLConnection) new URL(apkUrl).openConnection();
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(30000);
+            connection.setRequestProperty("Cache-Control", "no-cache");
+            connection.connect();
+            int total = connection.getContentLength();
+            InputStream in = connection.getInputStream();
+            FileOutputStream out = new FileOutputStream(target);
+            byte[] buffer = new byte[8192];
+            int read;
+            long done = 0;
+            while ((read = in.read(buffer)) > 0) {
+                out.write(buffer, 0, read);
+                done += read;
+                if (total > 0) setChipText("⟳  " + (done * 100 / total) + "%");
+            }
+            out.close();
+            in.close();
+            connection.disconnect();
+            setChipText("⟳  v" + versionName);
+            installApk(target, remoteName);
+        } catch (Exception error) {
+            setChipText("⟳  v" + versionName);
+            toast("تعذر تنزيل التحديث: " + error.getMessage());
+        }
+    }
+
+    private void installApk(File apk, String remoteName) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+            toast("اسمح بتثبيت التطبيقات من هذا المصدر ثم اضغط ⟳ مرة أخرى");
+            Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
+            settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(settings);
+            return;
+        }
+        Uri uri = ApkProvider.uriFor(this, apk);
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(uri, "application/vnd.android.package-archive");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        toast("تثبيت الإصدار " + remoteName);
+        startActivity(intent);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (web != null && web.canGoBack()) {
+            web.goBack();
+            return;
+        }
+        super.onBackPressed();
+    }
+}
