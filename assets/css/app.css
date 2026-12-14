@@ -713,25 +713,12 @@ details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
 .offer-badge { background: #f2a93b; color: #3a2408; font-weight: 800; border-radius: 999px; padding: 2px 9px; font-size: 12.5px; }
 .offer-name { font-size: 13px; font-weight: 600; }
 
-/* الشريط الجانبي للشاشات الكبيرة بس: على الموبايل التنقل من الشريط السفلي وشبكة التصنيفات */
-/* شريط تصنيفات أفقي للموبايل (بيتزحلق مع الصفحة) */
-.rail-mobile { display: none; }
+/* العمود الجانبي ظاهر في كل المقاسات، على الموبايل كمان (ثابت على الشمال) */
 @media (max-width: 899px) {
-  .rail-mobile { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; margin: 0 0 6px; scrollbar-width: none; }
-  .rail-mobile::-webkit-scrollbar { display: none; }
-  .rail-mobile a { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 5px; width: 72px; padding: 8px 6px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); color: var(--ink); text-decoration: none; }
-  .rail-mobile-ico { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, var(--a), var(--b)); color: #16224a; }
-  .rail-mobile-ico svg { width: 19px; height: 19px; }
-  .rail-mobile-label { font-size: 11px; font-weight: 600; line-height: 1.25; text-align: center; }
-  .rail-mobile a.is-active { box-shadow: 0 0 0 2px var(--rose), var(--shadow-card); }
-}
-/* mobile-rail-off */
-@media (max-width: 899px) {
-  .rail { display: none !important; }
-  body.has-rail .app { padding-left: 0; }
-  body.has-rail .topbar { margin-left: 0; border-radius: 0 0 26px 26px; }
-  body.has-rail .topbar .icon-btn[data-page="home"] { display: inline-flex; }
-  body.has-rail .slider { margin-left: 0; padding-left: 0; }
+  /* الشريط السفلي يبدأ بعد العمود، فمافيش أي أيقونة في العمود بتتغطى */
+  body.has-rail .bottomnav { left: var(--rail); }
+  /* والعمود يسيب مساحة أسفل عشان آخر أيقونة تبان كاملة */
+  .rail { padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 16px); }
 }
 
 /* شريط تصنيفات صغير بيفلتر شبكة المنتجات */

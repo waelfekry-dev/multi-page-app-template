@@ -220,38 +220,6 @@ const CUSTOMER_PAGES = new Set([
 ]);
 
 // عمود التصنيفات الجانبي: تنقّل دائم في صفحات العميل، ولكل تصنيف صورته الدائرية.
-// شريط تصنيفات أفقي للموبايل: بيتزحلق مع الصفحة، مش ثابت، ومش بيغطي أي محتوى.
-export function renderRailMobile(doc, pageId, activeCategoryId = '') {
-  if (!CUSTOMER_PAGES.has(pageId)) return false;
-  const main = doc.querySelector('main');
-  if (!main) return false;
-  const existing = doc.querySelector('.rail-mobile');
-  if (existing) existing.remove();
-  const bar = doc.createElement('nav');
-  bar.className = 'rail-mobile';
-  bar.setAttribute('aria-label', 'التصنيفات');
-  const chip = (href, page, label, art, active) => `
-    <a href="${href}" data-nav data-page="${page}"${active ? ' class="is-active" aria-current="page"' : ''}>
-      <span class="rail-mobile-ico" style="--a:${art.a};--b:${art.b}">${icon(art.icon)}</span>
-      <span class="rail-mobile-label">${escapeHtml(label)}</span>
-    </a>`;
-  const homeArt = { a: '#ffe9c2', b: '#ffd18a', icon: 'home' };
-  const favArt = { a: '#ffd9e6', b: '#ffb7d0', icon: 'heart' };
-  bar.innerHTML = [
-    chip('index.html', 'home', 'الرئيسية', homeArt, pageId === 'home'),
-    ...CATEGORIES.map((category) => chip(
-      `category.html?id=${category.id}`,
-      'category',
-      category.name,
-      category,
-      pageId === 'category' && activeCategoryId === category.id,
-    )),
-    chip('favorites.html', 'favorites', 'المفضلة', favArt, pageId === 'favorites'),
-  ].join('');
-  main.insertBefore(bar, main.firstChild);
-  return true;
-}
-
 export function renderRail(doc, pageId, activeCategoryId = '') {
   if (!CUSTOMER_PAGES.has(pageId)) return false;
   if (doc.querySelector('.rail')) return true;
@@ -297,7 +265,6 @@ export function boot(doc, storage, pageId, options = {}) {
   setActiveNav(doc, pageId);
   renderBrand(doc);
   renderRail(doc, pageId, options.categoryId || '');
-  renderRailMobile(doc, pageId, options.categoryId || '');
   applyTheme(doc, storage);
   applyLang(doc, storage);
   renderDataSourceBanner(doc, options.retryHref || '');
