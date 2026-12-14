@@ -100,7 +100,9 @@ export async function prepareData(env = {}) {
     state.message = '';
     return dataSourceState();
   }
-  const fetcher = env.fetch || globalThis.fetch;
+  // في المتصفح نستخدم fetch العامة، وفي الاختبارات لا نلمس الشبكة إلا لو مُرِّر fetch صريح.
+  const inBrowser = typeof globalThis.window !== 'undefined' && typeof globalThis.window.fetch === 'function';
+  const fetcher = env.fetch || (inBrowser ? globalThis.window.fetch.bind(globalThis.window) : null);
   if (typeof fetcher !== 'function') {
     state.status = 'demo';
     state.message = '';

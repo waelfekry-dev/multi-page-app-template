@@ -170,3 +170,10 @@ test('الصفحة تعرض شريط خطأ ظاهر عندما يفشل الم�
   assert.match(banner.textContent, /إعادة المحاولة/);
   restoreDemo();
 });
+
+test('الاختبارات لا تلمس الشبكة أبداً: بلا fetch صريح لا يوجد أي طلب', async () => {
+  restoreDemo();
+  const state = await prepareData({});
+  assert.equal(state.status, 'demo');
+  assert.equal(ITEMS.length, 24);
+});
