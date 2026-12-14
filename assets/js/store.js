@@ -1,3 +1,4 @@
+import { sheetOrders } from './data/live.js';
 // حالة التطبيق: السلة، المفضلة، الإعدادات، الجلسة، الطلبات، الإشعارات.
 // كلها محفوظة في تخزين المتصفح المحلي، ولا تُرسل إلى أي مكان.
 const KEYS = {
@@ -139,8 +140,13 @@ export function signOut(storage) {
 
 /* ===== الطلبات ===== */
 export function readOrders(storage) {
-  const orders = readJson(storage, KEYS.orders, []);
-  return Array.isArray(orders) ? orders : [];
+  const local = readJson(storage, KEYS.orders, []);
+  const orders = Array.isArray(local) ? local.slice() : [];
+  // طلبات المصدر (الورقة) تُضاف للقراءة فقط؛ الطلبات المحلية تبقى قابلة للإضافة والتعديل.
+  sheetOrders().forEach((order) => {
+    if (order && order.id && !orders.some((entry) => entry.id === order.id)) orders.push(order);
+  });
+  return orders;
 }
 
 export function nextOrderId(storage) {

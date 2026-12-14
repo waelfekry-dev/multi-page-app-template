@@ -1,5 +1,6 @@
 import { readSettings, writeSettings } from '../store.js';
 import { applyLang, applyTheme, boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 export function syncForm(doc, storage) {
   const settings = readSettings(storage);
@@ -46,6 +47,7 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  await prepareData(env);
   boot(doc, storage, 'settings');
   const skeleton = doc.querySelector('#settings-skeleton');
   const wrapper = doc.querySelector('#settings-wrap');

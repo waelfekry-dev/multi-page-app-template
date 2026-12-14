@@ -1,5 +1,6 @@
 import { ROLE_HOME, signIn } from '../store.js';
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 export function validate(doc) {
   const errors = {};
@@ -45,6 +46,7 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  await prepareData(env);
   boot(doc, storage, 'login');
   const skeleton = doc.querySelector('#login-skeleton');
   const wrapper = doc.querySelector('#login-wrap');

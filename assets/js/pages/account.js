@@ -1,5 +1,6 @@
 import { readSession, signOut } from '../store.js';
 import { boot, escapeHtml, icon, loadDelay, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 export function renderAccount(env = {}) {
   const doc = env.document ?? globalThis.document;
@@ -45,6 +46,7 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  await prepareData(env);
   boot(doc, storage, 'account');
   const skeleton = doc.querySelector('#account-skeleton');
   showSkeleton(doc, skeleton, { cards: 1, lines: 1 });

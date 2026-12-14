@@ -2,6 +2,7 @@ import { CATEGORIES, findCategory } from '../data/categories.js';
 import { findItem } from '../data/items.js';
 import { clearCart, readCart, removeFromCart, setLineQty } from '../store.js';
 import { boot, escapeHtml, icon, loadDelay, price, renderBadges, showSkeleton, hideSkeleton, thumbStyle, toast, emptyState } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 export const DELIVERY = 25;
 
@@ -109,6 +110,7 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  await prepareData(env);
   boot(doc, storage, 'cart');
   const skeleton = doc.querySelector('#cart-skeleton');
   const wrapper = doc.querySelector('#cart-wrap');

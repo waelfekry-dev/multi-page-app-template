@@ -3,3 +3,12 @@ export const APP = {
   version: '2.0.0',
   description: 'قالب تطبيق متجر بصفحات مستقلة: تصفح، بحث، مفضلة، سلة، طلب، حساب وإعدادات.',
 };
+
+// مصدر البيانات: انشر أوراق Google Sheets بصيغة CSV وضع روابطها هنا.
+// اتركها فارغة ليعمل التطبيق ببيانات العرض المرفقة في assets/js/data/.
+export const DATA = {
+  products: '',
+  categories: '',
+  orders: '',
+  cacheMinutes: 10,
+};

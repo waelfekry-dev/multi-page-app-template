@@ -1,6 +1,7 @@
 import { NOTIFICATIONS } from '../data/notifications.js';
 import { markNotificationsRead, readReadNotifications } from '../store.js';
 import { boot, emptyState, icon, loadDelay, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 export function renderNotifications(env = {}) {
   const doc = env.document ?? globalThis.document;
@@ -49,6 +50,7 @@ export async function init(env = {}) {
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
   doc.__notifications = NOTIFICATIONS;
+  await prepareData(env);
   boot(doc, storage, 'notifications');
   const skeleton = doc.querySelector('#notif-skeleton');
   showSkeleton(doc, skeleton, { cards: 1, lines: 2 });

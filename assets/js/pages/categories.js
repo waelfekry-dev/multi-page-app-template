@@ -1,6 +1,7 @@
 import { CATEGORIES } from '../data/categories.js';
 import { itemsByCategory } from '../data/items.js';
 import { boot, icon, loadDelay, showSkeleton, hideSkeleton } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 export function renderCategories(doc, container, categories) {
   container.innerHTML = '';
@@ -24,6 +25,7 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  await prepareData(env);
   boot(doc, storage, 'categories');
   const skeleton = doc.querySelector('#categories-skeleton');
   const grid = doc.querySelector('#categories');

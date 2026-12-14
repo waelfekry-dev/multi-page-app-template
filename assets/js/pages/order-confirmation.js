@@ -1,5 +1,6 @@
 import { findOrder } from '../store.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton } from '../ui.js';
+import { prepareData } from '../data/live.js';
 import { PAYMENT_LABELS } from './checkout.js';
 
 export function readOrderId(search) {
@@ -52,6 +53,7 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  await prepareData(env);
   boot(doc, storage, 'confirmation');
   const skeleton = doc.querySelector('#confirmation-skeleton');
   const box = doc.querySelector('#confirmation');

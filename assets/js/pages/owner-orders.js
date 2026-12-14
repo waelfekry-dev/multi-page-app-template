@@ -1,5 +1,6 @@
 import { readOrders, writeOrders } from '../store.js';
 import { boot, emptyState, escapeHtml, guardRole, icon, loadDelay, price, showSkeleton, hideSkeleton, toast } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 const NEXT = { new: 'preparing', preparing: 'delivering', delivering: 'delivered', delivered: 'delivered' };
 const LABEL = { new: 'جديد', preparing: 'قيد التجهيز', delivering: 'في الطريق', delivered: 'تم التسليم' };
@@ -48,6 +49,7 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  await prepareData(env);
   boot(doc, storage, 'owner-orders');
   const gate = guardRole(doc, storage, 'owner', 'صاحب المحل');
   if (!gate.allowed) return { allowed: false };

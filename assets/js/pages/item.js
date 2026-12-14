@@ -2,6 +2,7 @@ import { CATEGORIES, findCategory } from '../data/categories.js';
 import { findItem } from '../data/items.js';
 import { addToCart, isFavorite, toggleFavorite } from '../store.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, price, renderBadges, showSkeleton, hideSkeleton, stars, thumbStyle, toast } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 export function readId(search) {
   return new URLSearchParams(search || '').get('id');
@@ -78,6 +79,7 @@ export async function init(env = {}) {
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
   const search = env.search ?? (globalThis.location ? globalThis.location.search : '');
+  await prepareData(env);
   boot(doc, storage, 'item');
 
   const skeleton = doc.querySelector('#item-skeleton');

@@ -1,6 +1,7 @@
 import { CATEGORIES, findCategory } from '../data/categories.js';
 import { addOrder, clearCart, nextOrderId, readSession } from '../store.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton, thumbStyle, toast } from '../ui.js';
+import { prepareData } from '../data/live.js';
 import { DELIVERY, cartLines } from './cart.js';
 
 export const PAYMENT_LABELS = { cod: 'الدفع عند الاستلام', card: 'بطاقة (تجريبي)', wallet: 'محفظة إلكترونية (تجريبي)' };
@@ -106,6 +107,7 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  await prepareData(env);
   boot(doc, storage, 'checkout');
   const skeleton = doc.querySelector('#checkout-skeleton');
   const wrapper = doc.querySelector('#checkout-wrap');

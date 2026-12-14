@@ -1,6 +1,7 @@
 import { CATEGORIES } from '../data/categories.js';
 import { ITEMS, searchItems } from '../data/items.js';
 import { boot, emptyState, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 export function runSearch(env = {}) {
   const doc = env.document ?? globalThis.document;
@@ -32,6 +33,7 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  await prepareData(env);
   boot(doc, storage, 'search');
   const skeleton = doc.querySelector('#search-skeleton');
   const grid = doc.querySelector('#results');

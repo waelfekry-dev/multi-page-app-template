@@ -1,6 +1,7 @@
 import { CATEGORIES, findCategory } from '../data/categories.js';
 import { itemsByCategory } from '../data/items.js';
 import { boot, emptyState, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 export function readId(search) {
   return new URLSearchParams(search || '').get('id');
@@ -11,6 +12,7 @@ export async function init(env = {}) {
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
   const search = env.search ?? (globalThis.location ? globalThis.location.search : '');
+  await prepareData(env);
   boot(doc, storage, 'category', { categoryId: readId(search) });
 
   const skeleton = doc.querySelector('#category-skeleton');

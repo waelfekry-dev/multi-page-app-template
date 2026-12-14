@@ -1,6 +1,7 @@
 import { CATEGORIES } from '../data/categories.js';
 import { ITEMS } from '../data/items.js';
 import { boot, icon, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 export function renderCategoryStrip(doc, container, categories) {
   container.innerHTML = '';
@@ -20,6 +21,7 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  await prepareData(env);
   boot(doc, storage, 'home');
 
   const skeleton = doc.querySelector('#home-skeleton');

@@ -1,6 +1,7 @@
 import { CATEGORIES } from '../data/categories.js';
 import { ITEMS } from '../data/items.js';
 import { boot, emptyState, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 export function renderChips(doc, container, categories, activeId = '') {
   container.innerHTML = '';
@@ -27,6 +28,7 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  await prepareData(env);
   boot(doc, storage, 'items');
   renderChips(doc, doc.querySelector('#items-chips'), CATEGORIES);
 

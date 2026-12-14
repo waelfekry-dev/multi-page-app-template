@@ -1,6 +1,7 @@
 import { addToCart, cartCount, favoriteCount, readSettings, readSession, isFavorite, toggleFavorite, unreadNotifications } from './store.js';
 import { t } from './i18n.js';
 import { CATEGORIES } from './data/categories.js';
+import { renderDataSourceBanner } from './data/live.js';
 
 const PATHS = {
   home: '<path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/>',
@@ -227,6 +228,7 @@ export function boot(doc, storage, pageId, options = {}) {
   renderRail(doc, pageId, options.categoryId || '');
   applyTheme(doc, storage);
   applyLang(doc, storage);
+  renderDataSourceBanner(doc, options.retryHref || '');
   renderBadges(doc, storage);
   return readSettings(storage);
 }

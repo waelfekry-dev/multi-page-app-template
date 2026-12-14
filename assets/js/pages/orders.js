@@ -1,5 +1,6 @@
 import { readOrders, readSession } from '../store.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 const STATUS = {
   new: { label: 'جديد', cls: 'ok' },
@@ -64,6 +65,7 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  await prepareData(env);
   boot(doc, storage, 'orders');
   const skeleton = doc.querySelector('#orders-skeleton');
   showSkeleton(doc, skeleton, { cards: 1, lines: 2 });

@@ -2,6 +2,7 @@ import { CATEGORIES } from '../data/categories.js';
 import { ITEMS } from '../data/items.js';
 import { readFavorites } from '../store.js';
 import { boot, emptyState, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 export function renderFavorites(env = {}) {
   const doc = env.document ?? globalThis.document;
@@ -30,6 +31,7 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  await prepareData(env);
   boot(doc, storage, 'favorites');
   const skeleton = doc.querySelector('#favorites-skeleton');
   const grid = doc.querySelector('#favorites');

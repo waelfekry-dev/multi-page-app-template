@@ -602,6 +602,7 @@ html { scroll-padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 28px); }
 @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
 
 .banner { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-soft); }
+.banner .grow { flex: 1; min-width: 0; }
 .banner.ok { background: color-mix(in srgb, var(--green) 14%, var(--surface)); }
 .banner.warn { background: color-mix(in srgb, var(--gold) 18%, var(--surface)); }
 

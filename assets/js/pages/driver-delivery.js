@@ -1,5 +1,6 @@
 import { findOrder, readOrders, writeOrders } from '../store.js';
 import { boot, emptyState, escapeHtml, guardRole, loadDelay, price, showSkeleton, hideSkeleton, toast } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 export function readId(search) {
   return new URLSearchParams(search || '').get('id');
@@ -46,6 +47,7 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  await prepareData(env);
   boot(doc, storage, 'driver-delivery');
   const gate = guardRole(doc, storage, 'driver', 'المندوب');
   if (!gate.allowed) return { allowed: false };

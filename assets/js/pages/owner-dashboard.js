@@ -1,5 +1,6 @@
 import { readOrders } from '../store.js';
 import { boot, escapeHtml, guardRole, icon, loadDelay, price, showSkeleton, hideSkeleton } from '../ui.js';
+import { prepareData } from '../data/live.js';
 
 export function stats(env = {}) {
   const storage = env.storage ?? globalThis.localStorage;
@@ -32,6 +33,7 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  await prepareData(env);
   boot(doc, storage, 'owner-dashboard');
   const gate = guardRole(doc, storage, 'owner', 'صاحب المحل');
   if (!gate.allowed) return { allowed: false };
