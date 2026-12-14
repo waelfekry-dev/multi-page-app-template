@@ -780,3 +780,7 @@ details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
 .slide-badge { justify-self: start; padding: 3px 10px; border-radius: 999px; background: #f2a93b; color: #3a2408; font-size: 11.5px; font-weight: 800; }
 /* صورة العرض داخل البانر */
 .slide-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* صورة أول منتج في دايرة التصنيف: نفس المقاس بالظبط */
+.rail-ico.has-photo { padding: 0; overflow: hidden; background: var(--surface-2); }
+.rail-ico.has-photo img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 999px; }

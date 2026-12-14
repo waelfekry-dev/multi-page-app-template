@@ -166,3 +166,36 @@ test('الرئيسية: التشكيلة بتعرض أصناف تصنيف «ال
   assert.equal(all.getAttribute('href'), 'category.html?id=7', 'شوف الكل يفتح تصنيف التشكيلة');
   assert.match(all.textContent, /شوف الكل/);
 });
+
+test('القايمة الجانبية: دايرة التصنيف بقت صورة أول منتج، ولو مفيش صور تفضل الأيقونة', async () => {
+  const cats = [...CATEGORIES];
+  const items = [...ITEMS];
+  applySheetData({
+    categories: [
+      { id: '7', name: 'التشكيله', icon: 'box', a: '#f9a8d4', b: '#ffffff' },
+      { id: '4', name: 'شرقى', icon: 'box', a: '#e9d5ff', b: '#ffffff' },
+    ],
+    items: [
+      { id: 'a1', name: 'دونات', category: '7', price: 20, rating: 4, photo: 'https://example.test/donut.jpg' },
+      { id: 'b1', name: 'بسبوسة', category: '4', price: 30, rating: 4 },
+    ],
+    ads: [],
+    offers: [],
+    settings: {},
+  });
+  const { document, storage } = loadPage('index.html');
+  await init({ document, storage, load: noLoad });
+  applySheetData({ categories: cats, items, ads: [], offers: [], settings: {} });
+
+  const links = [...document.querySelectorAll('.rail a')];
+  const takkila = links.find((a) => a.getAttribute('href') === 'category.html?id=7');
+  assert.ok(takkila, 'التشكيله في القايمة');
+  const img = takkila.querySelector('.rail-ico.has-photo img');
+  assert.ok(img, 'دايرة التصنيف فيها صورة');
+  assert.equal(img.getAttribute('src'), 'https://example.test/donut.jpg');
+  assert.equal(img.getAttribute('referrerpolicy'), 'no-referrer');
+
+  const sharqi = links.find((a) => a.getAttribute('href') === 'category.html?id=4');
+  assert.equal(sharqi.querySelector('.rail-ico.has-photo'), null, 'مفيش صورة للقسم اللي مفيهوش صور');
+  assert.ok(sharqi.querySelector('.rail-ico svg'), 'فضلت الأيقونة');
+});

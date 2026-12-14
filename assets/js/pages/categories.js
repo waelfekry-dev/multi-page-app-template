@@ -1,19 +1,23 @@
 import { CATEGORIES } from '../data/categories.js';
 import { itemsByCategory } from '../data/items.js';
-import { boot, icon, loadDelay, showSkeleton, hideSkeleton } from '../ui.js';
+import { boot, escapeHtml, icon, loadDelay, showSkeleton, hideSkeleton } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
 export function renderCategories(doc, container, categories) {
   container.innerHTML = '';
   categories.forEach((category) => {
-    const count = itemsByCategory(category.id).length;
+    const items = itemsByCategory(category.id);
+    const count = items.length;
+    const photoItem = items.find((item) => item && item.photo);
     const card = doc.createElement('a');
     card.className = 'card cat-card';
     card.href = `category.html?id=${category.id}`;
     card.dataset.nav = '';
     card.dataset.page = 'category';
     card.innerHTML = [
-      `<div class="thumb" style="--a:${category.a};--b:${category.b}">${icon(category.icon)}</div>`,
+      `<div class="thumb" style="--a:${category.a};--b:${category.b}">${photoItem
+        ? `<img class="thumb-img" src="${escapeHtml(photoItem.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+        : icon(category.icon)}</div>`,
       `<div class="card-body"><h3>${category.name}</h3><p class="muted small">${count} صنف</p></div>`,
     ].join('');
     container.appendChild(card);

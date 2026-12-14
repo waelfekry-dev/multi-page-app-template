@@ -1,7 +1,7 @@
 import { addToCart, cartCount, favoriteCount, readSettings, readSession, isFavorite, toggleFavorite, unreadNotifications } from './store.js';
 import { t } from './i18n.js';
 import { CATEGORIES } from './data/categories.js';
-import { findItem } from './data/items.js';
+import { findItem, itemsByCategory } from './data/items.js';
 import { renderDataSourceBanner } from './data/live.js';
 
 const PATHS = {
@@ -130,6 +130,19 @@ export function hideSkeleton(container) {
   return true;
 }
 
+// أول صورة منتج في التصنيف: بتتحط مكان الأيقونة في القوائم الجانبية.
+export function categoryPhoto(categoryId) {
+  const first = itemsByCategory(categoryId).find((item) => item && item.photo);
+  return first ? first.photo : '';
+}
+
+// شكل دايرة التصنيف: صورة أول منتج، ولو مفيش صورة تفضل الأيقونة زي ما هي.
+export function railIconHtml(category) {
+  const photo = categoryPhoto(category.id);
+  if (!photo) return `<span class="rail-ico" style="--a:${category.a};--b:${category.b}">${icon(category.icon)}</span>`;
+  return `<span class="rail-ico has-photo" style="--a:${category.a};--b:${category.b}"><img src="${escapeHtml(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`;
+}
+
 export function thumbStyle(category) {
   return `--a:${category.a};--b:${category.b}`;
 }
@@ -232,7 +245,7 @@ export function renderRail(doc, pageId, activeCategoryId = '') {
   rail.setAttribute('aria-label', 'التصنيفات');
   const tile = (href, page, label, art, active) => `
     <a href="${href}" data-nav data-page="${page}"${active ? ' class="is-active" aria-current="page"' : ''}>
-      <span class="rail-ico" style="--a:${art.a};--b:${art.b}">${icon(art.icon)}</span>
+      ${art.photo !== false && art.id ? railIconHtml(art) : `<span class="rail-ico" style="--a:${art.a};--b:${art.b}">${icon(art.icon)}</span>`}
       <span>${escapeHtml(label)}</span>
     </a>`;
   const homeArt = { a: '#ffe9c2', b: '#ffd18a', icon: 'home' };
