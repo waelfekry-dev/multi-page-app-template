@@ -63,7 +63,9 @@ function rows() {
   for (var i = 0; i < values.length; i += 1) {
     var row = values[i];
     if (!row[0]) continue;
-    out.push({ rowIndex: i + 2, phone: String(row[0]).trim(), name: String(row[1] || ''), role: String(row[2] || 'customer'),
+    var rawPhone = String(row[0]).trim();
+    if (/^1[0-9]{9}$/.test(rawPhone)) rawPhone = '0' + rawPhone;
+    out.push({ rowIndex: i + 2, phone: rawPhone, name: String(row[1] || ''), role: String(row[2] || 'customer'),
       hash: String(row[3] || ''), salt: String(row[4] || ''), created_at: String(row[5] || ''),
       status: String(row[6] || 'active'), attempts: Number(row[7] || 0) });
   }
@@ -88,13 +90,19 @@ function hash(password, salt) {
 function makeSalt() { return Utilities.getUuid().replace(/-/g, ''); }
 
 function writeRow(user) {
-  sheet().getRange(user.rowIndex, 1, 1, HEADERS.length).setValues([[
+  var range = sheet().getRange(user.rowIndex, 1, 1, HEADERS.length);
+  range.setNumberFormat('@');
+  range.setValues([[
     user.phone, user.name, user.role, user.hash, user.salt, user.created_at, user.status, user.attempts,
   ]]);
 }
 
 function appendUser(user) {
-  sheet().appendRow([user.phone, user.name, user.role, user.hash, user.salt, user.created_at, user.status, user.attempts]);
+  var tab = sheet();
+  var rowIndex = Math.max(tab.getLastRow() + 1, 2);
+  var range = tab.getRange(rowIndex, 1, 1, HEADERS.length);
+  range.setNumberFormat('@');
+  range.setValues([[user.phone, user.name, user.role, user.hash, user.salt, user.created_at, user.status, user.attempts]]);
 }
 
 function signup(params) {
