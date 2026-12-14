@@ -7,8 +7,8 @@ export const APP = {
 // مصدر البيانات: انشر أوراق Google Sheets بصيغة CSV وضع روابطها هنا.
 // اتركها فارغة ليعمل التطبيق ببيانات العرض المرفقة في assets/js/data/.
 export const DATA = {
-  products: '',
-  categories: '',
-  orders: '',
+  products: 'https://docs.google.com/spreadsheets/d/1Pkq5VKQTyhsFTS2hBEpx-DTDASsppVMHpSpWgNhfk60/gviz/tq?tqx=out:csv&gid=1735729201',
+  categories: 'https://docs.google.com/spreadsheets/d/1Pkq5VKQTyhsFTS2hBEpx-DTDASsppVMHpSpWgNhfk60/gviz/tq?tqx=out:csv&gid=68984251',
+  orders: 'https://docs.google.com/spreadsheets/d/1Pkq5VKQTyhsFTS2hBEpx-DTDASsppVMHpSpWgNhfk60/gviz/tq?tqx=out:csv&gid=841767070',
   cacheMinutes: 10,
 };
