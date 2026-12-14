@@ -4,6 +4,7 @@
  * كلمات السر تتخزن مُهشّرة (SHA-256 + salt لكل مستخدم) ولا ترجع للمتصفح أبداً.
  */
 
+var SPREADSHEET_ID = '17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw';
 var SHEET_NAME = 'المستخدمين';
 var HEADERS = ['phone', 'name', 'role', 'password_hash', 'salt', 'created_at', 'status', 'failed_attempts'];
 var MAX_ATTEMPTS = 5;
@@ -41,7 +42,9 @@ function handle(e, params) {
 }
 
 function sheet() {
-  var book = SpreadsheetApp.getActiveSpreadsheet();
+  var book = null;
+  try { book = SpreadsheetApp.getActiveSpreadsheet(); } catch (err) { book = null; }
+  if (!book) book = SpreadsheetApp.openById(SPREADSHEET_ID);
   var tab = book.getSheetByName(SHEET_NAME);
   if (!tab) {
     tab = book.insertSheet(SHEET_NAME);
