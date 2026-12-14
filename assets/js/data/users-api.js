@@ -1,0 +1,60 @@
+// عميل خدمة المستخدمين: يتكلم مع Apps Script web app (تسجيل، دخول، تغيير كلمة سر، قائمة المستخدمين).
+// بلا رابط مضبوط في config.js يرجّع enabled=false فيكمل التطبيق بالحسابات المحلية على الجهاز.
+import { USERS_URL } from '../config.js';
+
+export function usersApiUrl() {
+  return typeof USERS_URL === 'string' ? USERS_URL.trim() : '';
+}
+
+export function usersApiEnabled() {
+  return usersApiUrl().length > 0;
+}
+
+function encodeBody(payload) {
+  const params = new URLSearchParams();
+  Object.entries(payload || {}).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) params.set(key, String(value));
+  });
+  return params;
+}
+
+export async function callUsers(action, payload = {}, options = {}) {
+  const url = options.url ?? usersApiUrl();
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  if (!url) return { ok: false, error: 'خدمة المستخدمين غير مضبوطة.' };
+  if (typeof fetchImpl !== 'function') return { ok: false, error: 'لا يمكن الاتصال بالخدمة الآن.' };
+  let response;
+  try {
+    response = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body: encodeBody({ action, ...payload }).toString(),
+    });
+  } catch (error) {
+    return { ok: false, error: 'تعذر الاتصال بخدمة المستخدمين. راجع الإنترنت وحاول تاني.' };
+  }
+  if (!response || !response.ok) return { ok: false, error: 'خدمة المستخدمين مش متاحة دلوقتي. حاول تاني.' };
+  let data;
+  try {
+    data = await response.json();
+  } catch (error) {
+    return { ok: false, error: 'رد غير مفهوم من خدمة المستخدمين.' };
+  }
+  return data && typeof data === 'object' ? data : { ok: false, error: 'رد فارغ من خدمة المستخدمين.' };
+}
+
+export function signupRequest({ phone, name, password }, options) {
+  return callUsers('signup', { phone, name, password }, options);
+}
+
+export function loginRequest({ phone, password }, options) {
+  return callUsers('login', { phone, password }, options);
+}
+
+export function setPasswordRequest({ phone, current, next, ownerCode }, options) {
+  return callUsers('setPassword', { phone, current, next, ownerCode }, options);
+}
+
+export function listUsersRequest({ ownerCode }, options) {
+  return callUsers('listUsers', { ownerCode }, options);
+}
