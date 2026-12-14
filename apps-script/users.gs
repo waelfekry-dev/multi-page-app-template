@@ -29,7 +29,8 @@ function handle(e, params) {
     else if (action === 'login') result = login(params);
     else if (action === 'setPassword') result = setPassword(params);
     else if (action === 'listUsers') result = listUsers(params);
-    else if (action === 'registerOwnerPin') result = registerOwnerPin(params);
+    else if (action === 'myOrders') result = myOrders(params);
+    else if (action === 'myNotifications') result = myNotifications(params);
     else result = { ok: false, error: 'action غير معروف' };
   } catch (err) {
     result = { ok: false, error: 'خطأ في الخدمة: ' + err };
@@ -140,7 +141,7 @@ function login(params) {
       return { ok: false, field: 'password', error: 'كلمة السر غير صحيحة.' };
     }
     if (user.attempts > 0) { user.attempts = 0; writeRow(user); }
-    return { ok: true, user: { phone: user.phone, name: user.name, role: user.role } };
+    return { ok: true, token: issueToken(user.phone), user: { phone: user.phone, name: user.name, role: user.role } };
   } finally { lock.releaseLock(); }
 }
 
@@ -220,3 +221,106 @@ function setOwnerCode(code) {
 }
 
 function ownerCode() { return PropertiesService.getScriptProperties().getProperty('OWNER_CODE') || ''; }
+
+// ---------- جلسات وطلبات وإشعارات العميل ----------
+var TOKEN_HOURS = 12;
+
+function issueToken(phone) {
+  var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  CacheService.getScriptCache().put('tok:' + token, String(phone), TOKEN_HOURS * 3600);
+  return token;
+}
+
+function phoneFromToken(token) {
+  var clean = String(token || '').trim();
+  if (!clean) return '';
+  var phone = CacheService.getScriptCache().get('tok:' + clean);
+  return phone ? String(phone) : '';
+}
+
+function bookOf() {
+  var book = null;
+  try { book = SpreadsheetApp.getActiveSpreadsheet(); } catch (err) { book = null; }
+  if (!book) book = SpreadsheetApp.openById(SPREADSHEET_ID);
+  return book;
+}
+
+function settingsMap() {
+  var tab = bookOf().getSheetByName('الإعدادات');
+  if (!tab || tab.getLastRow() < 2) return {};
+  var width = Math.min(2, tab.getLastColumn());
+  var values = tab.getRange(2, 1, tab.getLastRow() - 1, width).getValues();
+  var map = {};
+  values.forEach(function (row) {
+    var key = String(row[0] || '').trim();
+    var value = String(row[1] || '').trim();
+    if (key) map[key] = value;
+  });
+  return map;
+}
+
+function driverPhone() {
+  var settings = settingsMap();
+  var raw = String(settings['رقم المندوب'] || settings['driver_phone'] || '').replace(/[^0-9+]/g, '');
+  return raw.length >= 8 ? raw : '';
+}
+
+function myOrders(params) {
+  var phone = phoneFromToken(params.token);
+  if (!phone) return { ok: false, error: 'الجلسة انتهت. سجّل الدخول تاني.' };
+  var tab = bookOf().getSheetByName('الطلبات');
+  if (!tab || tab.getLastRow() < 2) return { ok: true, orders: [], driverPhone: driverPhone() };
+  var width = tab.getLastColumn();
+  var header = tab.getRange(1, 1, 1, width).getValues()[0].map(function (cell) { return String(cell || '').trim(); });
+  var index = function (names) {
+    for (var i = 0; i < names.length; i += 1) {
+      var at = header.indexOf(names[i]);
+      if (at >= 0) return at;
+    }
+    return -1;
+  };
+  var col = {
+    id: index(['id', 'الكود']), created: index(['created_at', 'التاريخ']),
+    name: index(['customer_name', 'اسم العميل']), phone: index(['customer_phone', 'هاتف العميل', 'رقم العميل']),
+    city: index(['city', 'المدينة']), address: index(['address', 'العنوان']),
+    payment: index(['payment', 'الدفع']), status: index(['status', 'الحالة']),
+    itemId: index(['item_id', 'كود الصنف']), itemName: index(['item_name', 'اسم الصنف']),
+    itemPrice: index(['item_price', 'سعر الصنف']), itemQty: index(['item_qty', 'الكمية']),
+  };
+  if (col.phone < 0) return { ok: false, error: 'عمود رقم العميل ناقص في تبويب الطلبات.' };
+  var rows = tab.getRange(2, 1, tab.getLastRow() - 1, width).getValues();
+  var byId = {};
+  rows.forEach(function (row) {
+    var rowPhone = normalizePhone(row[col.phone]);
+    if (!rowPhone || rowPhone !== phone) return;
+    var id = String(row[col.id] || '').trim();
+    if (!id) return;
+    if (!byId[id]) {
+      byId[id] = {
+        id: id, createdAt: String(row[col.created] || ''), status: String(row[col.status] || 'new'),
+        payment: String(row[col.payment] || 'cash'),
+        address: { name: String(row[col.name] || ''), phone: rowPhone, city: String(row[col.city] || ''), address: String(row[col.address] || '') },
+        items: [],
+      };
+    }
+    var itemName = String(row[col.itemName] || '').trim();
+    if (itemName) byId[id].items.push({ id: String(row[col.itemId] || ''), name: itemName, price: Number(row[col.itemPrice] || 0), qty: Number(row[col.itemQty] || 1) });
+  });
+  var list = Object.keys(byId).map(function (id) { return byId[id]; });
+  return { ok: true, driverPhone: driverPhone(), orders: list };
+}
+
+function myNotifications(params) {
+  var result = myOrders(params);
+  if (!result.ok) return result;
+  var labels = { new: 'تم استلام الطلب', preparing: 'طلبك قيد التجهيز', delivering: 'طلبك في الطريق', delivered: 'تم تسليم الطلب' };
+  var list = result.orders.map(function (order) {
+    return {
+      id: 'n-' + order.id, type: 'order', orderId: order.id,
+      title: labels[order.status] || 'تحديث على الطلب',
+      text: 'طلب ' + order.id + (result.driverPhone && order.status === 'delivering' ? ' — مندوب التوصيل ' + result.driverPhone : ''),
+      driverPhone: result.driverPhone || '', createdAt: order.createdAt,
+    };
+  });
+  return { ok: true, notifications: list };
+}
