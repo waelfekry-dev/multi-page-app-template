@@ -21,7 +21,7 @@ test('السلة: تعرض الأسطر والإجمالي مع التوصيل',
   assert.equal(lines, 2);
   assert.equal(document.querySelectorAll('#cart-lines .cart-line').length, 2);
   assert.equal(totals(storage).subtotal, 320 * 2 + 180);
-  assert.equal(document.querySelector('#sum-total').textContent, `${320 * 2 + 180 + 25}.00 $`);
+  assert.equal(document.querySelector('#sum-total').textContent, `${320 * 2 + 180 + 25}.00 ج.م`);
 });
 
 test('السلة: زيادة وتقليل الكمية', async () => {

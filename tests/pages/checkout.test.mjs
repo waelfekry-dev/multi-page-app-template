@@ -16,7 +16,7 @@ test('الدفع: يعرض ملخص العناصر والإجمالي', async ()
   addToCart(storage, 'p-01', 2);
   await init({ document, storage, load: noLoad });
   assert.equal(document.querySelectorAll('#checkout-items .cart-line').length, 1);
-  assert.equal(document.querySelector('#sum-total').textContent, `${320 * 2 + 25}.00 $`);
+  assert.equal(document.querySelector('#sum-total').textContent, `${320 * 2 + 25}.00 ج.م`);
 });
 
 test('الدفع: يرفض الحقول الناقصة ويشرح السبب', async () => {

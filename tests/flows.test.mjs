@@ -35,8 +35,8 @@ test('تدفق الشراء: إضافة من القائمة ← السلة ← �
   carry(items.storage, cart.storage);
   const lines = await initCart({ document: cart.document, storage: cart.storage, load: noLoad });
   assert.equal(lines, 1);
-  assert.equal(cart.document.querySelector('#sum-subtotal').textContent, '1440.00 $');
-  assert.equal(cart.document.querySelector('#sum-total').textContent, '1465.00 $');
+  assert.equal(cart.document.querySelector('#sum-subtotal').textContent, '1440.00 ج.م');
+  assert.equal(cart.document.querySelector('#sum-total').textContent, '1465.00 ج.م');
 
   const checkout = loadPage('checkout.html');
   carry(cart.storage, checkout.storage);
@@ -118,7 +118,7 @@ test('تدفق السلة: حساب المجموع والتوصيل', async () =
   const cart = loadPage('cart.html');
   cart.storage.setItem('demo-app:cart', JSON.stringify([{ id: 'p-02', qty: 3 }]));
   await initCart({ document: cart.document, storage: cart.storage, load: noLoad });
-  assert.equal(cart.document.querySelector('#sum-subtotal').textContent, '540.00 $');
-  assert.equal(cart.document.querySelector('#sum-delivery').textContent, '25.00 $');
-  assert.equal(cart.document.querySelector('#sum-total').textContent, '565.00 $');
+  assert.equal(cart.document.querySelector('#sum-subtotal').textContent, '540.00 ج.م');
+  assert.equal(cart.document.querySelector('#sum-delivery').textContent, '25.00 ج.م');
+  assert.equal(cart.document.querySelector('#sum-total').textContent, '565.00 ج.م');
 });

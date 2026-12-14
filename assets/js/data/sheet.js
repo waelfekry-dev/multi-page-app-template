@@ -10,6 +10,83 @@ export const SHEET_SHAPE = {
   ],
 };
 
+// أسماء الأعمدة العربية مقبولة كما الإنجليزية: أي عنوان في الصف الأول يطابق أحد الأسماء
+// البديلة يُقرأ كالعمود نفسه، فيقدر صاحب المتجر يكتب ويقرأ الورقة بالعربي.
+export const HEADER_ALIASES = {
+  id: ['id', 'الكود', 'كود', 'المعرف'],
+  name: ['name', 'الاسم', 'اسم'],
+  icon: ['icon', 'الأيقونة', 'أيقونة'],
+  color_a: ['color_a', 'اللون الأول', 'لون أول'],
+  color_b: ['color_b', 'اللون الثاني', 'لون ثاني'],
+  category: ['category', 'التصنيف', 'القسم'],
+  price: ['price', 'السعر'],
+  old_price: ['old_price', 'السعر القديم', 'السعر قبل الخصم'],
+  rating: ['rating', 'التقييم'],
+  description: ['description', 'الوصف'],
+  created_at: ['created_at', 'التاريخ', 'تاريخ الطلب'],
+  customer_name: ['customer_name', 'اسم العميل', 'العميل'],
+  customer_phone: ['customer_phone', 'هاتف العميل', 'رقم العميل', 'الهاتف'],
+  city: ['city', 'المدينة'],
+  address: ['address', 'العنوان'],
+  payment: ['payment', 'الدفع', 'طريقة الدفع'],
+  status: ['status', 'الحالة'],
+  item_id: ['item_id', 'كود الصنف', 'كود العنصر'],
+  item_name: ['item_name', 'اسم الصنف', 'اسم العنصر'],
+  item_price: ['item_price', 'سعر الصنف', 'سعر الوحدة'],
+  item_qty: ['item_qty', 'الكمية'],
+};
+
+// الاسم الظاهر في رسائل الخطأ: عربي ومعه اسم العمود الإنجليزي بين قوسين.
+export const HEADER_LABELS = {
+  id: 'الكود (id)',
+  name: 'الاسم (name)',
+  icon: 'الأيقونة (icon)',
+  color_a: 'اللون الأول (color_a)',
+  color_b: 'اللون الثاني (color_b)',
+  category: 'التصنيف (category)',
+  price: 'السعر (price)',
+  old_price: 'السعر القديم (old_price)',
+  rating: 'التقييم (rating)',
+  description: 'الوصف (description)',
+  created_at: 'التاريخ (created_at)',
+  customer_name: 'اسم العميل (customer_name)',
+  customer_phone: 'هاتف العميل (customer_phone)',
+  city: 'المدينة (city)',
+  address: 'العنوان (address)',
+  payment: 'الدفع (payment)',
+  status: 'الحالة (status)',
+  item_id: 'كود الصنف (item_id)',
+  item_name: 'اسم الصنف (item_name)',
+  item_price: 'سعر الصنف (item_price)',
+  item_qty: 'الكمية (item_qty)',
+};
+
+// توحيد شكل العنوان قبل المطابقة: بلا تشكيل ولا تطويل، والألف والياء والتاء المربوطة بشكل واحد.
+function normalizeHeader(value) {
+  return String(value == null ? '' : value)
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+const CANONICAL_BY_HEADER = (() => {
+  const map = new Map();
+  Object.entries(HEADER_ALIASES).forEach(([canonical, names]) => {
+    map.set(normalizeHeader(canonical), canonical);
+    names.forEach((name) => map.set(normalizeHeader(name), canonical));
+  });
+  return map;
+})();
+
+// يحوّل عنوان عمود (عربي أو إنجليزي) إلى اسمه الداخلي، ويترك غير المعروف كما هو.
+export function canonicalHeader(value) {
+  return CANONICAL_BY_HEADER.get(normalizeHeader(value)) || String(value == null ? '' : value).trim();
+}
+
 export const DELIVERY_FEE = 25;
 
 export class SheetError extends Error {
@@ -53,10 +130,14 @@ export function toObjects(kind, rows) {
   const required = SHEET_SHAPE[kind];
   if (!required) throw new SheetError(kind, ['ورقة غير معروفة']);
   if (!rows || rows.length === 0) throw new SheetError(kind, ['الورقة فارغة']);
-  const header = rows[0].map((value) => String(value).trim());
+  const rawHeader = rows[0].map((value) => String(value == null ? '' : value).trim());
+  const header = rawHeader.map(canonicalHeader);
+  const label = (column) => HEADER_LABELS[column] || column;
   const missing = required.filter((column) => !header.includes(column));
-  if (missing.length > 0) throw new SheetError(kind, [`أعمدة ناقصة: ${missing.join(', ')}`]);
-  const extraIgnored = header.filter((column) => column && !required.includes(column));
+  if (missing.length > 0) throw new SheetError(kind, [`أعمدة ناقصة: ${missing.map(label).join('، ')}`]);
+  const duplicated = required.filter((column) => header.filter((cell) => cell === column).length > 1);
+  if (duplicated.length > 0) throw new SheetError(kind, [`أعمدة مكرّرة: ${duplicated.map(label).join('، ')}`]);
+  const extraIgnored = rawHeader.filter((cell, index) => cell && !required.includes(header[index]));
   const objects = rows.slice(1).map((values) => {
     const entry = {};
     required.forEach((column) => {

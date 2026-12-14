@@ -13,6 +13,6 @@ test('لوحة التحكم: صاحب المحل يرى الأرقام وأحد�
   assert.equal(result.allowed, true);
   assert.equal(result.orders, 1);
   assert.equal(document.querySelector('#stat-orders').textContent, '1');
-  assert.equal(document.querySelector('#stat-revenue').textContent, '665.00 $');
+  assert.equal(document.querySelector('#stat-revenue').textContent, '665.00 ج.م');
   assert.equal(document.querySelectorAll('#owner-recent .list-row').length, 1);
 });

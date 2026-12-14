@@ -37,7 +37,7 @@ export function escapeHtml(value) {
 }
 
 export function price(value) {
-  return `${Number(value).toFixed(2)} $`;
+  return `${Number(value).toFixed(2)} ج.م`;
 }
 
 export function loadDelay(ms = 220) {

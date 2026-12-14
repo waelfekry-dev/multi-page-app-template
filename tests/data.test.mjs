@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './helpers/dom.mjs';
-import { parseCsv, toObjects, mapProducts, mapCategories, loadSheetData, SHEET_SHAPE, SheetError } from '../assets/js/data/sheet.js';
+import { parseCsv, toObjects, mapProducts, mapCategories, loadSheetData, SHEET_SHAPE, SheetError, canonicalHeader } from '../assets/js/data/sheet.js';
 import { prepareData, dataSourceState, sheetOrders, applySheetData, clearCache } from '../assets/js/data/live.js';
 import { ITEMS } from '../assets/js/data/items.js';
 import { CATEGORIES } from '../assets/js/data/categories.js';
@@ -41,7 +41,7 @@ test('قالب الأوراق فيه كل الأعمدة المطلوبة بال
   Object.entries(SHEET_SHAPE).forEach(([kind, columns]) => {
     const { objects } = toObjects(kind, parseCsv(template(kind)));
     assert.ok(objects.length > 0, `${kind}: القالب بلا صفوف`);
-    const header = parseCsv(template(kind))[0].map((value) => value.trim());
+    const header = parseCsv(template(kind))[0].map(canonicalHeader);
     columns.forEach((column) => assert.ok(header.includes(column), `${kind}: عمود ناقص ${column}`));
   });
 });
@@ -131,7 +131,7 @@ test('فشل المصدر: التطبيق يكمل ببيانات العرض و�
 test('تغيّر شكل الورقة في المصدر الحقيقي يُعامل كخطأ ولا يدخل بيانات ناقصة', async () => {
   restoreDemo();
   clearCache();
-  const brokenProducts = template('products').replace('id,name,category,price,', 'id,name,category,');
+  const brokenProducts = template('products').replace('الكود,الاسم,التصنيف,السعر,', 'الكود,الاسم,التصنيف,');
   const fetcher = fakeFetcher({
     [URLS.categories]: template('categories'),
     [URLS.products]: brokenProducts,
@@ -176,4 +176,56 @@ test('الاختبارات لا تلمس الشبكة أبداً: بلا fetch �
   const state = await prepareData({});
   assert.equal(state.status, 'demo');
   assert.equal(ITEMS.length, 24);
+});
+
+test('القالب في المستودع صف عناوينه بالعربي', () => {
+  assert.deepEqual(parseCsv(template('categories'))[0], ['الكود', 'الاسم', 'الأيقونة', 'اللون الأول', 'اللون الثاني']);
+  assert.deepEqual(parseCsv(template('products'))[0], ['الكود', 'الاسم', 'التصنيف', 'السعر', 'السعر القديم', 'التقييم', 'الوصف']);
+  assert.equal(parseCsv(template('orders'))[0].length, 12);
+});
+
+test('العناوين العربية تُقرأ كما الإنجليزية: نفس العناصر ونفس الأسعار', async () => {
+  const arabic = {
+    categories: 'الكود,الاسم,الأيقونة,اللون الأول,اللون الثاني\nclothes,ملابس,shirt,#c7d2fe,#a5b4fc\nshoes,أحذية,shoe,#bfdbfe,#93c5fd\n',
+    products: 'الكود,الاسم,التصنيف,السعر,السعر القديم,التقييم,الوصف\np-01,قميص قطن كلاسيكي,clothes,320,400,4.6,وصف\np-02,تيشيرت أساسي,clothes,180,,4.4,وصف\n',
+    orders: 'الكود,التاريخ,اسم العميل,هاتف العميل,المدينة,العنوان,الدفع,الحالة,كود الصنف,اسم الصنف,سعر الصنف,الكمية\nDEMO-1,2026-12-14T09:20:00.000Z,اسم تجريبي,01000000000,مدينة تجريبية,شارع تجريبي 12,cash,new,p-01,قميص قطن كلاسيكي,320,2\n',
+  };
+  const data = await loadSheetData(fakeFetcher({
+    [URLS.categories]: arabic.categories,
+    [URLS.products]: arabic.products,
+    [URLS.orders]: arabic.orders,
+  }), URLS);
+  assert.equal(data.categories.length, 2);
+  assert.equal(data.categories[0].name, 'ملابس');
+  assert.equal(data.items.length, 2);
+  assert.equal(data.items[0].name, 'قميص قطن كلاسيكي');
+  assert.equal(data.items[0].price, 320);
+  assert.equal(data.items[0].oldPrice, 400);
+  assert.equal(data.items[0].rating, 4.6);
+  assert.equal(data.orders.length, 1);
+  assert.equal(data.orders[0].address.name, 'اسم تجريبي');
+  assert.equal(data.orders[0].address.phone, '01000000000');
+  assert.equal(data.orders[0].items[0].qty, 2);
+  assert.equal(data.orders[0].total, 320 * 2 + 25);
+});
+
+test('أسماء بديلة أقصر (اسم، السعر، الصنف) مقبولة أيضاً', () => {
+  const short = 'id,اسم,التصنيف,السعر,old_price,rating,description\np-01,عنصر,clothes,100,,4,وصف\n';
+  const { objects } = toObjects('products', parseCsv(short));
+  assert.equal(objects[0].name, 'عنصر');
+  assert.equal(objects[0].price, '100');
+});
+
+test('عمود مكرر (عربي وإنجليزي معاً) يُرفض بدل قراءة عمود خطأ', () => {
+  const dup = 'id,الكود,name,category,price,old_price,rating,description\np-01,p-01,اسم,clothes,320,,4.5,وصف\n';
+  assert.throws(() => toObjects('products', parseCsv(dup)), /مكرّرة/);
+});
+
+test('رسالة العمود الناقص بالعربي ومعه اسم العمود الإنجليزي', () => {
+  const broken = 'الكود,الاسم,التصنيف,السعر القديم,التقييم,الوصف\np-01,اسم,clothes,,4.5,وصف\n';
+  assert.throws(() => toObjects('products', parseCsv(broken)), (error) => {
+    assert.match(error.message, /السعر/);
+    assert.match(error.message, /price/);
+    return true;
+  });
 });
