@@ -1,4 +1,4 @@
-import { usersApiEnabled, loginRequest, signupRequest, setPasswordRequest } from './data/users-api.js';
+import { usersApiEnabled, loginRequest, signupRequest, setPasswordRequest, myOrdersRequest } from './data/users-api.js';
 import { sheetOrders } from './data/live.js';
 // حالة التطبيق: السلة، المفضلة، الإعدادات، الجلسة، الطلبات، الإشعارات.
 // كلها محفوظة في تخزين المتصفح المحلي، ولا تُرسل إلى أي مكان.
@@ -303,7 +303,7 @@ export async function authenticate(storage, phone, password, options = {}) {
   if (!usersOnline(options)) return verifyLogin(storage, clean, password);
   const result = await loginRequest({ phone: clean, password }, { fetchImpl: options.fetchImpl });
   if (result && result.ok && result.user) {
-    return { ok: true, user: { phone: result.user.phone, name: result.user.name, role: result.user.role || 'customer' } };
+    return { ok: true, token: result.token || '', user: { phone: result.user.phone, name: result.user.name, role: result.user.role || 'customer' } };
   }
   return { ok: false, field: (result && result.field) || 'phone', error: (result && result.error) || 'خدمة المستخدمين مش متاحة دلوقتي. حاول تاني.' };
 }
@@ -322,4 +322,36 @@ export async function changePasswordOnline(storage, phone, current, next, option
   const result = await setPasswordRequest({ phone: String(phone || '').trim(), current, next }, { fetchImpl: options.fetchImpl });
   if (result && result.ok) return { ok: true };
   return { ok: false, field: (result && result.field) || 'password', error: (result && result.error) || 'تعذر تغيير كلمة السر دلوقتي. حاول تاني.' };
+}
+
+// ---------- توكن جلسة العميل (بيجي من الخدمة عند الدخول) ----------
+const TOKEN_KEY = 'demo-app:token';
+
+export function readSessionToken(storage) {
+  try {
+    return String(storage.getItem(TOKEN_KEY) || '');
+  } catch (error) {
+    return '';
+  }
+}
+
+export function writeSessionToken(storage, token) {
+  try {
+    if (token) storage.setItem(TOKEN_KEY, String(token));
+    else storage.removeItem(TOKEN_KEY);
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+// طلبات العميل من السيرفر: الفلترة برقم صاحب الجلسة على السيرفر مش على الجهاز.
+export async function loadCustomerOrders(storage, options = {}) {
+  const token = readSessionToken(storage);
+  if (!token || !usersOnline(options)) return { ok: false, offline: true };
+  const result = await myOrdersRequest({ token }, { fetchImpl: options.fetchImpl });
+  if (result && result.ok) {
+    return { ok: true, orders: Array.isArray(result.orders) ? result.orders : [], driverPhone: result.driverPhone || '' };
+  }
+  return { ok: false, error: (result && result.error) || 'تعذر تحميل طلباتك دلوقتي.' };
 }

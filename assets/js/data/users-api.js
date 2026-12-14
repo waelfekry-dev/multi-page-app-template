@@ -55,3 +55,11 @@ export function setPasswordRequest({ phone, current, next }, options) {
   return callUsers('setPassword', { phone, current, next }, options);
 }
 
+
+export function myOrdersRequest({ token }, options) {
+  return callUsers('myOrders', { token }, options);
+}
+
+export function myNotificationsRequest({ token }, options) {
+  return callUsers('myNotifications', { token }, options);
+}

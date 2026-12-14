@@ -17,4 +17,4 @@ export const DATA = {
 };
 
 // خدمة المستخدمين (Apps Script web app). اتركها فارغة ليعمل التطبيق بحسابات محلية على الجهاز.
-export const USERS_URL = 'https://script.google.com/macros/s/AKfycbw2u0WaSSfOgRG_ZuR0Id58z_hUXdD4Yx0hIHOqETnlCNUxMuKazjJSUqQ04v50Njzh/exec';
+export const USERS_URL = 'https://script.google.com/macros/s/AKfycby93UxpyayDz17ykYzN3a6VRN8nj-2pi3AnBsqgd_ofhW5Gt5AXwdij_bkJIihSyiwx/exec';

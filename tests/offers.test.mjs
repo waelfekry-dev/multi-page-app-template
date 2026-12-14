@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadPage, noLoad } from './helpers/dom.mjs';
 import { applyOffers, mapAds, mapOffers, mapSettings, parseCsv, toObjects, offerForItem } from '../assets/js/data/sheet.js';
 import { renderAds, renderOffers } from '../assets/js/pages/home.js';
-import { signIn } from '../assets/js/store.js';
+import { signIn, writeSessionToken, loadCustomerOrders } from '../assets/js/store.js';
 import { applySheetData, liveDriverPhone } from '../assets/js/data/live.js';
 import { init as initOrder } from '../assets/js/pages/order.js';
 
@@ -105,4 +105,37 @@ test('صفحة الطلب: رقم المندوب وزرار الاتصال يظ�
   await initOrder({ document: second.document, storage: second.storage, load: noLoad, search: '?id=DEMO-1' });
   assert.equal(second.document.querySelector('a[href^="tel:"]'), null);
   assert.doesNotMatch(second.document.querySelector('#order').textContent, /مندوب التوصيل/);
+});
+
+test('الطلبات من السيرفر: كل عميل يشوف طلباته هو بس (فلترة بالتوكن)', async () => {
+  const { document, storage } = loadPage('orders.html');
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
+  writeSessionToken(storage, 'tok-abc');
+  const sink = {};
+  const fetchImpl = async (url, options) => {
+    sink.body = options.body;
+    return {
+      ok: true,
+      json: async () => ({
+        ok: true,
+        driverPhone: '01099998888',
+        orders: [{ id: 'DEMO-9', status: 'delivering', payment: 'cash', address: { name: 'عميل', phone: '01000000001', city: '', address: '' }, items: [{ name: 'تورتة', price: 200, qty: 1 }], createdAt: '' }],
+      }),
+    };
+  };
+  const init = (await import('../assets/js/pages/orders.js')).init;
+  const result = await init({ document, storage, load: noLoad, fetchImpl });
+  assert.equal(result.orders, 1);
+  assert.match(sink.body, /action=myOrders/);
+  assert.match(sink.body, /token=tok-abc/);
+  assert.match(document.querySelector('#orders-list').textContent, /DEMO-9/);
+});
+
+test('الطلبات من السيرفر: توكن مرفوض يظهر رسالة مش قايمة طلبات محلية', async () => {
+  const { storage } = loadPage('orders.html');
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
+  writeSessionToken(storage, 'tok-bad');
+  const result = await loadCustomerOrders(storage, { fetchImpl: async () => ({ ok: true, json: async () => ({ ok: false, error: 'الجلسة انتهت. سجّل الدخول تاني.' }) }) });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /الجلسة انتهت/);
 });
