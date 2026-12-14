@@ -1,4 +1,4 @@
-import { ROLE_HOME, signIn } from '../store.js';
+import { ROLE_HOME, signIn, verifyLogin } from '../store.js';
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
@@ -33,8 +33,20 @@ export function submitLogin(env = {}) {
     return { ok: false, errors };
   }
   showErrors(doc, {});
-  const roleInput = doc.querySelector('input[name="role"]:checked');
-  const session = signIn(storage, { phone: doc.querySelector('#f-phone').value.trim(), role: roleInput ? roleInput.value : 'customer' });
+  const phone = doc.querySelector('#f-phone').value.trim();
+  const check = verifyLogin(storage, phone, doc.querySelector('#f-password').value);
+  if (!check.ok) {
+    showErrors(doc, { [check.field]: check.error });
+    toast(doc, 'راجع البيانات');
+    return { ok: false, errors: { [check.field]: check.error } };
+  }
+  if (check.user.role === 'owner') {
+    const message = 'صاحب المحل يدخل من بابه الخاص (رمز المالك).';
+    showErrors(doc, { phone: message });
+    toast(doc, 'راجع البيانات');
+    return { ok: false, errors: { phone: message } };
+  }
+  const session = signIn(storage, { phone: check.user.phone, role: check.user.role, name: check.user.name });
   const next = new URLSearchParams(search || '').get('next');
   const fallback = ROLE_HOME[session.role] || 'account.html';
   const url = next && /^[a-z-]+\.html/.test(next) ? next : fallback;

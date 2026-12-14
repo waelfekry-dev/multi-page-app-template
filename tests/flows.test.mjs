@@ -67,18 +67,18 @@ test('تدفق الدخول: تسجيل الدخول ثم ظهور الحساب 
   const login = loadPage('login.html');
   const navigations = [];
   await initLogin({ document: login.document, storage: login.storage, load: noLoad, navigate: (url) => navigations.push(url), search: '' });
-  login.document.querySelector('#f-phone').value = '01000000000';
+  login.document.querySelector('#f-phone').value = '01000000001';
   login.document.querySelector('#f-password').value = '1234';
   click(login.dom, login.document.querySelector('[data-action="submitLogin"]'));
 
-  assert.equal(readSession(login.storage).phone, '01000000000');
+  assert.equal(readSession(login.storage).phone, '01000000001');
   assert.deepEqual(navigations, ['account.html']);
 
   const account = loadPage('account.html');
   carry(login.storage, account.storage);
   await initAccount({ document: account.document, storage: account.storage, load: noLoad });
   assert.equal(account.document.querySelector('#profile').hidden, false);
-  assert.match(account.document.querySelector('#profile').textContent, /01000000000/);
+  assert.match(account.document.querySelector('#profile').textContent, /01000000001/);
 });
 
 test('تدفق البحث: كتابة كلمة ثم فتح النتيجة', async () => {

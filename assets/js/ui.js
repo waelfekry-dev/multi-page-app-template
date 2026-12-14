@@ -138,6 +138,15 @@ export function qtyLabel(qty, unit) {
   return `${value} كيلو`;
 }
 
+
+// سعر البطاقة الضيقة: نص مختصر «عند الطلب» بدل الجملة الطويلة اللي بتتقص جوه الكارت.
+export function cardPrice(item) {
+  if (!item || item.price === null || item.price === undefined || item.price === '') {
+    return '<span class="price on-request">عند الطلب</span>';
+  }
+  return price(item.price);
+}
+
 export function stars(rating) {
   const value = Number(rating);
   // بلا تقييم: لا نجمة ولا صفر — البطاقة تفضل نضيفة.
@@ -170,7 +179,7 @@ export function itemCard(doc, item, category, storage) {
     : icon(category.icon);
   card.querySelector('[data-field="name"]').textContent = item.name;
   card.querySelector('[data-field="category"]').textContent = item.unit === 'كيلو' ? `${category.name} · كيلو` : category.name;
-  card.querySelector('[data-field="price"]').innerHTML = `${price(item.price)}${item.oldPrice ? `<span class="price old">${price(item.oldPrice)}</span>` : ''}`;
+  card.querySelector('[data-field="price"]').innerHTML = `${cardPrice(item)}${item.oldPrice ? `<span class="price old">${price(item.oldPrice)}</span>` : ''}`;
   card.querySelector('[data-field="rating"]').innerHTML = stars(item.rating);
   const add = card.querySelector('[data-action="addToCartFromCard"]');
   if (add) add.dataset.id = item.id;
@@ -240,8 +249,28 @@ export function renderBrand(doc) {
   return true;
 }
 
+export function wireOwnerTap(doc, navigate) {
+  const title = doc.querySelector('.topbar-title');
+  if (!title || title.dataset.ownerTap === 'on') return false;
+  title.dataset.ownerTap = 'on';
+  let taps = 0;
+  let timer = null;
+  title.addEventListener('click', () => {
+    taps += 1;
+    if (timer) globalThis.clearTimeout(timer);
+    if (taps >= 3) {
+      taps = 0;
+      navigate('owner.html');
+      return;
+    }
+    timer = globalThis.setTimeout(() => { taps = 0; }, 900);
+  });
+  return true;
+}
+
 export function boot(doc, storage, pageId, options = {}) {
   setActiveNav(doc, pageId);
+  wireOwnerTap(doc, options.navigate || ((url) => { if (globalThis.location) globalThis.location.assign(url); }));
   renderBrand(doc);
   renderRail(doc, pageId, options.categoryId || '');
   applyTheme(doc, storage);

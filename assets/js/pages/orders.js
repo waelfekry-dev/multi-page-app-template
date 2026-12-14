@@ -34,7 +34,7 @@ export function renderOrders(env = {}) {
     empty.appendChild(emptyState(doc, {
       ico: 'box',
       title: 'لا توجد طلبات بعد',
-      text: 'أول طلب تجريبي سيظهر هنا.',
+      text: 'أول طلب هيظهر هنا.',
       actionLabel: 'تصفح العناصر',
       actionHref: 'items.html',
       actionPage: 'items',

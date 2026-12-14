@@ -1,4 +1,4 @@
-// ترجمة واجهة القالب. المحتوى التجريبي يبقى بالعربية.
+// ترجمة واجهة القالب.
 export const DICT = {
   ar: {
     'nav.home': 'الرئيسية',
@@ -23,6 +23,8 @@ export const DICT = {
     'page.order': 'تفاصيل الطلب',
     'page.account': 'الحساب',
     'page.login': 'تسجيل الدخول',
+    'page.signup': 'إنشاء حساب',
+    'page.owner': 'باب صاحب المحل',
     'page.settings': 'الإعدادات',
     'page.notifications': 'الإشعارات',
     'page.help': 'المساعدة',
@@ -30,6 +32,7 @@ export const DICT = {
     'page.owner-dashboard': 'لوحة التحكم',
     'page.owner-orders': 'طلبات المحل',
     'page.owner-items': 'أصناف المحل',
+    'page.owner-users': 'المستخدمون',
     'page.driver-home': 'توصيلاتي',
     'page.driver-delivery': 'تفاصيل التوصيل',
     'action.addToCart': 'أضف للسلة',
@@ -66,6 +69,8 @@ export const DICT = {
     'page.order': 'Order details',
     'page.account': 'Account',
     'page.login': 'Sign in',
+    'page.signup': 'Create account',
+    'page.owner': 'Owner sign in',
     'page.settings': 'Settings',
     'page.notifications': 'Notifications',
     'page.help': 'Help',
@@ -73,6 +78,7 @@ export const DICT = {
     'page.owner-dashboard': 'Dashboard',
     'page.owner-orders': 'Shop orders',
     'page.owner-items': 'Shop items',
+    'page.owner-users': 'Users',
     'page.driver-home': 'My deliveries',
     'page.driver-delivery': 'Delivery details',
     'action.addToCart': 'Add to cart',
