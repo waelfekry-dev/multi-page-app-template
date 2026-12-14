@@ -24,15 +24,22 @@ export function renderCategoryFilter(doc, container, categories, active = 'all')
   return container.children.length;
 }
 
-export function renderAds(doc, container, ads) {
+export function renderAds(doc, container, ads, categories = []) {
   if (!container) return 0;
   const active = (ads || []).filter((ad) => ad && (ad.text || ad.photo));
   container.innerHTML = '';
   container.hidden = active.length === 0;
   active.forEach((ad) => {
-    const card = doc.createElement(ad.link ? 'a' : 'div');
+    const raw = String(ad.link || '').trim();
+    const category = (categories || []).find((entry) => raw && (entry.id === raw || entry.name === raw));
+    const href = category ? `category.html?id=${category.id}` : (/^https?:\/\//i.test(raw) ? raw : '');
+    const card = doc.createElement(href ? 'a' : 'div');
     card.className = 'ad-card';
-    if (ad.link) { card.href = ad.link; card.rel = 'noopener'; card.target = '_blank'; }
+    if (href) {
+      card.href = href;
+      if (category) { card.dataset.nav = ''; card.dataset.page = 'category'; }
+      else { card.rel = 'noopener'; card.target = '_blank'; }
+    }
     card.innerHTML = [
       ad.photo ? `<img class="ad-img" src="${ad.photo}" alt="" loading="lazy">` : '',
       ad.text ? `<span class="ad-text">${ad.text}</span>` : '',
@@ -47,12 +54,19 @@ export function renderOffers(doc, container, offers) {
   const active = (offers || []).filter((offer) => offer && (offer.name || offer.desc));
   container.innerHTML = '';
   container.hidden = active.length === 0;
+  const section = container.closest('#home-offers-section');
+  if (section) section.hidden = active.length === 0;
   active.forEach((offer) => {
-    const chip = doc.createElement('div');
-    chip.className = 'offer-chip';
-    const badge = offer.kind === 'percent' ? `${offer.value}%` : `${offer.value} ج.م`;
-    chip.innerHTML = `<span class="offer-badge">${badge}</span><span class="offer-name">${offer.name || offer.desc}</span>`;
-    container.appendChild(chip);
+    const card = doc.createElement('div');
+    card.className = 'offer-card';
+    const value = offer.kind === 'percent' ? `خصم ${offer.value}%` : `${offer.value} ج.م`;
+    card.innerHTML = [
+      offer.photo ? `<img class="offer-img" src="${offer.photo}" alt="" loading="lazy">` : '',
+      `<span class="offer-badge">${value}</span>`,
+      `<span class="offer-name">${offer.name || offer.desc}</span>`,
+      offer.desc ? `<span class="offer-desc">${offer.desc}</span>` : '',
+    ].join('');
+    container.appendChild(card);
   });
   return active.length;
 }
@@ -74,7 +88,8 @@ export async function init(env = {}) {
   content.hidden = false;
   const filter = doc.querySelector('#home-catfilter');
   const grid = doc.querySelector('#home-items');
-  const ads = renderAds(doc, doc.querySelector('#home-ads'), liveAds());
+  const ads = renderAds(doc, doc.querySelector('#home-ads'), liveAds(), CATEGORIES);
+  const offers = renderOffers(doc, doc.querySelector('#home-offers'), liveOffers());
   let active = 'all';
   const draw = () => {
     const list = active === 'all' ? ITEMS : ITEMS.filter((item) => item.category === active);
@@ -93,7 +108,7 @@ export async function init(env = {}) {
       wireCardActions(doc, grid, storage);
     });
   }
-  return { cards, chips: filter ? filter.children.length : 0, ads };
+  return { cards, chips: filter ? filter.children.length : 0, ads, offers };
 }
 
 if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();

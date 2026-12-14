@@ -117,7 +117,14 @@ export function readDataConfig(overrides = {}) {
 // تُستدعى في أول init لكل صفحة. بلا روابط مضبوطة تبقى البيانات التجريبية كما هي.
 export async function prepareData(env = {}) {
   const config = readDataConfig(env.dataConfig || {});
-  const urls = { products: config.products, categories: config.categories, orders: config.orders };
+  const urls = {
+    products: config.products,
+    categories: config.categories,
+    orders: config.orders,
+    offers: config.offers || '',
+    ads: config.ads || '',
+    settings: config.settings || '',
+  };
   if (!urls.products || !urls.categories) {
     state.status = 'demo';
     state.message = '';

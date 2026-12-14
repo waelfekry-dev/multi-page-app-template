@@ -151,6 +151,14 @@ export function cardPrice(item) {
   return price(item.price);
 }
 
+// شارة الخصم: نسبة محسوبة من السعر القديم.
+export function discountBadge(item) {
+  if (!item || !item.oldPrice || !item.price || Number(item.oldPrice) <= Number(item.price)) return '';
+  const percent = Math.round((1 - Number(item.price) / Number(item.oldPrice)) * 100);
+  if (!Number.isFinite(percent) || percent <= 0) return '';
+  return `<span class="badge-off">خصم ${percent}%</span>`;
+}
+
 export function stars(rating) {
   const value = Number(rating);
   // بلا تقييم: لا نجمة ولا صفر — البطاقة تفضل نضيفة.
@@ -183,7 +191,7 @@ export function itemCard(doc, item, category, storage) {
     : icon(category.icon);
   card.querySelector('[data-field="name"]').textContent = item.name;
   card.querySelector('[data-field="category"]').textContent = item.unit === 'كيلو' ? `${category.name} · كيلو` : category.name;
-  card.querySelector('[data-field="price"]').innerHTML = `${cardPrice(item)}${item.oldPrice ? `<span class="price old">${price(item.oldPrice)}</span>` : ''}`;
+  card.querySelector('[data-field="price"]').innerHTML = `${cardPrice(item)}${item.oldPrice ? `<span class="price old">${price(item.oldPrice)}</span>` : ''}${discountBadge(item)}`;
   card.querySelector('[data-field="rating"]').innerHTML = stars(item.rating);
   const add = card.querySelector('[data-action="addToCartFromCard"]');
   if (add) add.dataset.id = item.id;

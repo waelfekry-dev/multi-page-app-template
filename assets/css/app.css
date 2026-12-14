@@ -739,3 +739,13 @@ details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
 .catfilter::-webkit-scrollbar { display: none; }
 .catfilter-chip { flex: 0 0 auto; border: 0; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 700; padding: 8px 14px; border-radius: 999px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card); }
 .catfilter-chip.is-active { background: linear-gradient(135deg, #f2a93b, #e2912a); color: #3a2408; }
+
+/* قسم العروض: كروت منفصلة عن الإعلانات */
+.offers-row { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
+.offers-row::-webkit-scrollbar { display: none; }
+.offer-card { flex: 0 0 62%; display: flex; flex-direction: column; gap: 6px; background: linear-gradient(135deg, #fff6e6, #ffe6bd); border-radius: 18px; padding: 12px; box-shadow: var(--shadow-card); }
+.offer-img { width: 100%; height: 84px; object-fit: cover; border-radius: 12px; }
+.offer-badge { align-self: flex-start; background: #f2a93b; color: #3a2408; font-weight: 800; font-size: 12.5px; border-radius: 999px; padding: 3px 10px; }
+.offer-name { font-size: 13.5px; font-weight: 700; color: #3a2408; }
+.offer-desc { font-size: 11.5px; color: #6b5330; }
+.badge-off { display: inline-block; margin-inline-start: 6px; background: #e11d48; color: #fff; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px; vertical-align: middle; }
