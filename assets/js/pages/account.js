@@ -90,6 +90,8 @@ export function renderAccount(env = {}) {
     '<div class="acct-pass" id="acct-pass" aria-label="كلمة السر مخفية">••••••••</div>',
     '</div>',
     '</div>',
+    '<div class="acct-top"><button class="btn btn-danger btn-block" type="button" data-action="askSignOut">تسجيل الخروج</button></div>',
+    '<div id="acct-panel"></div>',
     '<div class="section-head" style="margin-top:18px"><h2>الإعدادات</h2></div>',
     '<div class="list">',
     `<a class="list-row" href="edit-profile.html" data-nav data-page="edit-profile"><span class="cat-ico">${icon('user')}</span><span class="grow"><span class="title">تعديل البيانات الشخصية</span></span><span class="chev">‹</span></a>`,
@@ -105,7 +107,6 @@ export function renderAccount(env = {}) {
     `<a class="list-row" href="notifications.html" data-nav data-page="notifications"><span class="cat-ico">${icon('bell')}</span><span class="grow"><span class="title">الإشعارات</span></span><span class="chev">‹</span></a>`,
     `<a class="list-row" href="settings.html" data-nav data-page="settings"><span class="cat-ico">${icon('grid')}</span><span class="grow"><span class="title">إعدادات المتجر</span></span><span class="chev">‹</span></a>`,
     '</div>',
-    '<div id="acct-panel"></div>',
     '<button class="btn btn-ghost btn-block" style="margin-top:16px" type="button" data-action="askSignOut">تسجيل الخروج</button>',
   ].join('');
   doc.querySelector('#acct-panel').innerHTML = panelHtml(doc, session);

@@ -91,3 +91,21 @@ test('الحساب: تغيير المظهر من الإعدادات بيطبق �
   assert.equal(document.documentElement.dataset.theme, 'dark');
   assert.equal(readSettings(storage).theme, 'dark');
 });
+
+test('الحساب: زرار تسجيل الخروج واضح فوق قبل الإعدادات وبيأكد', async () => {
+  const { dom, document, storage } = loadPage('account.html');
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'وائل' });
+  await init({ document, storage, load: noLoad, fetchImpl: null });
+
+  const top = document.querySelector('#profile .acct-top [data-action="askSignOut"]');
+  assert.ok(top, 'زرار الخروج فوق موجود');
+  assert.match(top.className, /btn-danger/, 'بلون مميز');
+  const heads = [...document.querySelectorAll('#profile .section-head')];
+  const firstHead = heads[0];
+  assert.ok(top.compareDocumentPosition(firstHead) & 4, 'الزرار قبل قسم الإعدادات');
+
+  click(dom, top);
+  await flush();
+  assert.ok(document.querySelector('#profile [data-action="signOut"]'), 'بيطلب تأكيد قبل الخروج');
+  assert.equal(readSession(storage) === null, false, 'لسه ما خرجش');
+});

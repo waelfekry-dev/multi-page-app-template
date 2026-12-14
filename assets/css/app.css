@@ -498,6 +498,8 @@ html { scroll-padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 28px); }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 6px 14px rgba(18, 32, 74, .3);
 }
 .btn-ghost { background: transparent; box-shadow: none; border-color: transparent; color: var(--blue-1); }
+.btn-danger { background: linear-gradient(180deg, #e5484d, #c9333a); color: #fff; box-shadow: 0 8px 18px rgba(197, 40, 48, .28); }
+.acct-top { margin-top: 14px; }
 :root[data-theme="dark"] .btn-ghost { color: var(--gold); }
 .btn-block { width: 100%; }
 .btn-sm { padding: 7px 12px; font-size: 12.5px; border-radius: 11px; }
