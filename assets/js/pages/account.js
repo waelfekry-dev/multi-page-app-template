@@ -98,8 +98,7 @@ export function renderAccount(env = {}) {
     `<a class="list-row" href="change-password.html" data-nav data-page="change-password"><span class="cat-ico">${icon('lock')}</span><span class="grow"><span class="title">تغيير كلمة السر</span></span><span class="chev">‹</span></a>`,
     `<div class="list-row"><span class="cat-ico">${icon('moon')}</span><span class="grow"><span class="title">المظهر</span><span class="acct-theme"><label class="radio-card"><input type="radio" name="acct-theme" value="light"${theme === 'light' ? ' checked' : ''}><span>فاتح</span></label><label class="radio-card"><input type="radio" name="acct-theme" value="dark"${theme === 'dark' ? ' checked' : ''}><span>غامق</span></label></span></span></div>`,
     `<a class="list-row" href="delete-data.html" data-nav data-page="delete-data"><span class="cat-ico">${icon('trash')}</span><span class="grow"><span class="title">حذف البيانات أو مسح التخزين المؤقت</span></span><span class="chev">‹</span></a>`,
-    `<div class="list-row"><span class="cat-ico">${icon('info')}</span><span class="grow"><span class="title">الإصدار</span></span><span class="pill" id="acct-version">${escapeHtml(APP.version)}</span></div>`,
-    `<a class="list-row" href="privacy.html" data-nav data-page="privacy"><span class="cat-ico">${icon('shield')}</span><span class="grow"><span class="title">سياسة الخصوصية</span></span><span class="chev">‹</span></a>`,
+    `<div class="list-row" id="acct-version-row"><span class="cat-ico">${icon('info')}</span><span class="grow"><span class="title">الإصدار</span></span><span class="pill" id="acct-version">${escapeHtml(APP.version)}</span><span class="upd-slot" id="acct-update-slot"></span></div>`,
     '</div>',
     '<div class="list" style="margin-top:12px">',
     `<a class="list-row" href="orders.html" data-nav data-page="orders"><span class="cat-ico">${icon('box')}</span><span class="grow"><span class="title">طلباتي</span></span><span class="chev">‹</span></a>`,
@@ -108,9 +107,56 @@ export function renderAccount(env = {}) {
     `<a class="list-row" href="settings.html" data-nav data-page="settings"><span class="cat-ico">${icon('grid')}</span><span class="grow"><span class="title">إعدادات المتجر</span></span><span class="chev">‹</span></a>`,
     '</div>',
     '<button class="btn btn-ghost btn-block" style="margin-top:16px" type="button" data-action="askSignOut">تسجيل الخروج</button>',
+    '<div class="acct-foot"><a class="acct-privacy" href="privacy.html" data-nav data-page="privacy">سياسة الخصوصية</a></div>',
   ].join('');
   doc.querySelector('#acct-panel').innerHTML = panelHtml(doc, session);
   return { session: session.phone };
+}
+
+// سطر «الإصدار» هو مكان التحديث: لو فيه إصدار أحدث بيقول «فيه تحديث جديد» وبيحدّث التطبيق.
+export function renderUpdateSlot(doc, latest) {
+  const slot = doc.querySelector('#acct-update-slot');
+  if (!slot) return { update: false };
+  const remoteCode = Number(latest && latest.versionCode ? latest.versionCode : 0);
+  const remoteName = String((latest && latest.versionName) || '');
+  const isNewer = remoteCode > Number(APP.versionCode || 0) || (remoteCode === Number(APP.versionCode || 0) && remoteName && remoteName !== APP.version);
+  if (!isNewer) {
+    slot.innerHTML = '';
+    return { update: false, version: APP.version };
+  }
+  const apk = String((latest && latest.apkUrl) || '').trim();
+  slot.innerHTML = [
+    '<span class="pill upd">فيه تحديث جديد</span>',
+    apk
+      ? `<a class="btn btn-sm btn-primary" id="acct-update" href="${escapeHtml(apk)}" target="_blank" rel="noopener" data-action="updateApp">تحديث التطبيق</a>`
+      : '<span class="pill">الإصدار الجديد جاهز</span>',
+  ].join('');
+  return { update: true, version: remoteName, apkUrl: apk };
+}
+
+// بيقرأ ملف الإصدار المنشور مرة واحدة عند فتح الصفحة.
+export async function checkForUpdate(doc, options = {}) {
+  const fetchImpl = options.fetchImpl === null
+    ? null
+    : (options.fetchImpl || (typeof globalThis.fetch === 'function' ? globalThis.fetch : null));
+  if (!fetchImpl) return { update: false, skipped: true };
+  try {
+    const url = `${APP.versionUrl}${APP.versionUrl.includes('?') ? '&' : '?'}t=${Date.now()}`;
+    const response = await fetchImpl(url, { cache: 'no-store' });
+    if (!response || !response.ok) return { update: false, error: 'unreachable' };
+    const latest = await response.json();
+    return renderUpdateSlot(doc, latest);
+  } catch (error) {
+    return { update: false, error: 'failed' };
+  }
+}
+
+export function updateApp(doc) {
+  const link = doc.querySelector('#acct-update');
+  if (!link) return { ok: false };
+  const href = link.getAttribute('href');
+  if (href && globalThis.location) globalThis.location.assign(href);
+  return { ok: true, url: href };
 }
 
 export function openPanel(doc, storage, name) {
@@ -206,8 +252,11 @@ export async function init(env = {}) {
     else if (action === 'saveProfile') saveProfile({ document: doc, storage });
     else if (action === 'saveCreate') saveCreate({ document: doc, storage });
     else if (action === 'signOut') signOutFromAccount({ document: doc, storage });
+    else if (action === 'updateApp') updateApp(doc);
   });
-  return renderAccount({ document: doc, storage });
+  const result = renderAccount({ document: doc, storage });
+  await checkForUpdate(doc, { fetchImpl: env.fetchImpl });
+  return result;
 }
 
 if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();

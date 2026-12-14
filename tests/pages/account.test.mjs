@@ -55,27 +55,64 @@ test('الحساب: فوق الصفحة الاسم والرقم وكلمة ال�
   assert.equal(/[0-9a-z]/i.test(pass), false, 'مفيش أي حرف من كلمة السر ظاهر');
 });
 
-test('الحساب: ترتيب الإعدادات الستة زي المطلوب', async () => {
+test('الحساب: ترتيب الإعدادات وسياسة الخصوصية سطر صغير في الآخر', async () => {
   const { document, storage } = loadPage('account.html');
   signIn(storage, { phone: '01000000001', role: 'customer', name: 'وائل' });
   await init({ document, storage, load: noLoad, fetchImpl: null });
 
   const titles = [...document.querySelectorAll('#profile .list-row .title')]
     .map((el) => el.textContent.trim())
-    .slice(0, 6);
+    .slice(0, 5);
   assert.deepEqual(titles, [
     'تعديل البيانات الشخصية',
     'تغيير كلمة السر',
     'المظهر',
     'حذف البيانات أو مسح التخزين المؤقت',
     'الإصدار',
-    'سياسة الخصوصية',
   ]);
   const links = [...document.querySelectorAll('#profile a')].map((a) => a.getAttribute('href'));
   for (const href of ['edit-profile.html', 'change-password.html', 'delete-data.html', 'privacy.html']) {
     assert.ok(links.includes(href), `رابط ${href}`);
   }
   assert.equal(document.querySelector('#acct-version').textContent.trim(), APP_VERSION);
+
+  // سياسة الخصوصية: مش في القايمة، وبتيجي بعد زرار الخروج، وسطر صغير من غير كارت
+  const privacy = document.querySelector('#profile .acct-privacy');
+  assert.ok(privacy, 'سطر سياسة الخصوصية موجود');
+  assert.equal(privacy.closest('.list'), null, 'مش جوه كارت/قايمة');
+  assert.equal(privacy.closest('.list-row'), null);
+  const signOut = [...document.querySelectorAll('#profile [data-action="askSignOut"]')].pop();
+  assert.ok(signOut.compareDocumentPosition(privacy) & 4, 'بعد زرار الخروج');
+  assert.equal([...document.querySelectorAll('#profile .list-row')].some((row) => /سياسة الخصوصية/.test(row.textContent)), false);
+});
+
+test('الحساب: سطر الإصدار بيقول «فيه تحديث جديد» لما ينزل إصدار أحدث', async () => {
+  const { document, storage } = loadPage('account.html');
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'وائل' });
+  const fetchImpl = async () => ({
+    ok: true,
+    json: async () => ({ versionCode: 2, versionName: '1.0.1', apkUrl: 'https://example.test/app.apk' }),
+  });
+  await init({ document, storage, load: noLoad, fetchImpl });
+
+  const row = document.querySelector('#acct-version-row');
+  assert.match(row.textContent, /فيه تحديث جديد/);
+  const update = document.querySelector('#acct-update');
+  assert.ok(update, 'زرار التحديث جوه سطر الإصدار');
+  assert.equal(update.getAttribute('href'), 'https://example.test/app.apk');
+  assert.equal(update.dataset.action, 'updateApp');
+});
+
+test('الحساب: مفيش تحديث لما الإصدار المنشور هو نفسه', async () => {
+  const { document, storage } = loadPage('account.html');
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'وائل' });
+  const fetchImpl = async () => ({
+    ok: true,
+    json: async () => ({ versionCode: 1, versionName: APP_VERSION, apkUrl: 'https://example.test/app.apk' }),
+  });
+  await init({ document, storage, load: noLoad, fetchImpl });
+  assert.equal(document.querySelector('#acct-update'), null);
+  assert.equal(/فيه تحديث جديد/.test(document.querySelector('#profile').textContent), false);
 });
 
 test('الحساب: تغيير المظهر من الإعدادات بيطبق فورًا ويُحفظ', async () => {

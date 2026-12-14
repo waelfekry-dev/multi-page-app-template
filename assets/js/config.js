@@ -1,6 +1,9 @@
 // إعدادات القالب العامة. لا يوجد اسم تطبيق مكتوب هنا: أضفه بنفسك عند الحاجة.
 export const APP = {
   version: '1.0.0',
+  versionCode: 1,
+  // ملف الإصدار المنشور: بيتقرأ عشان صفحة الحساب تقول «فيه تحديث جديد» لما ينزل إصدار.
+  versionUrl: 'https://waelfekry-dev.github.io/multi-page-app-template/android/version.json',
   description: 'قالب تطبيق متجر بصفحات مستقلة: تصفح، بحث، مفضلة، سلة، طلب، حساب وإعدادات.',
 };
 
