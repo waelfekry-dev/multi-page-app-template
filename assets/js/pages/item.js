@@ -18,7 +18,7 @@ export function renderItem(doc, item, category, storage) {
   const fav = isFavorite(storage, item.id);
   box.dataset.state = 'found';
   box.innerHTML = [
-    `<div class="thumb lg" style="${thumbStyle(category)}">${icon(category.icon)}</div>`,
+    `<div class="thumb lg" style="${thumbStyle(category)}">${item.photo ? `<img class="thumb-img" src="${escapeHtml(item.photo)}" alt="${escapeHtml(item.name)}" referrerpolicy="no-referrer">` : icon(category.icon)}</div>`,
     '<div class="stack-sm" style="margin-top:14px">',
     `<div class="row-between"><h2>${escapeHtml(item.name)}</h2>${stars(item.rating)}</div>`,
     `<p class="muted small">${escapeHtml(category.name)}${item.unit === 'كيلو' ? ' · الوحدة: كيلو' : ''}</p>`,
@@ -103,7 +103,6 @@ export async function init(env = {}) {
   await load();
   hideSkeleton(skeleton);
   box.hidden = false;
-  box.dataset.qty = '1';
 
   const item = findItem(readId(search));
   if (!item) {

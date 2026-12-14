@@ -3,7 +3,7 @@
 
 export const SHEET_SHAPE = {
   categories: ['id', 'name', 'icon', 'color_a', 'color_b'],
-  products: ['id', 'name', 'category', 'price', 'old_price', 'rating', 'description', 'unit'],
+  products: ['id', 'name', 'category', 'price', 'old_price', 'rating', 'description', 'unit', 'photo'],
   orders: [
     'id', 'created_at', 'customer_name', 'customer_phone', 'city', 'address', 'payment', 'status',
     'item_id', 'item_name', 'item_price', 'item_qty',
@@ -24,6 +24,7 @@ export const HEADER_ALIASES = {
   rating: ['rating', 'التقييم'],
   description: ['description', 'الوصف'],
   unit: ['unit', 'الوحدة', 'الوحده', 'وحدة', 'وحده'],
+  photo: ['photo', 'رابط الصورة', 'الصورة', 'صورة', 'image'],
   created_at: ['created_at', 'التاريخ', 'تاريخ الطلب'],
   customer_name: ['customer_name', 'اسم العميل', 'العميل'],
   customer_phone: ['customer_phone', 'هاتف العميل', 'رقم العميل', 'الهاتف'],
@@ -50,6 +51,7 @@ export const HEADER_LABELS = {
   rating: 'التقييم (rating)',
   description: 'الوصف (description)',
   unit: 'الوحدة (unit)',
+  photo: 'رابط الصورة (photo)',
   created_at: 'التاريخ (created_at)',
   customer_name: 'اسم العميل (customer_name)',
   customer_phone: 'هاتف العميل (customer_phone)',
@@ -94,6 +96,19 @@ export function canonicalHeader(value) {
 export function unitOf(value) {
   const text = String(value == null ? '' : value).trim();
   return text.includes('كيلو') || /kg/i.test(text) ? 'كيلو' : 'قطعة';
+}
+
+
+// رابط صورة صالح للعرض: يقبل رابط Google Drive العادي ويحوّله لصورة مباشرة، وأي رابط صورة آخر كما هو.
+export function photoUrl(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!raw) return '';
+  const drive = raw.match(/\/file\/d\/([A-Za-z0-9_-]{10,})/) || raw.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+  if (drive && /drive\.google\.com|docs\.google\.com/.test(raw)) {
+    return `https://drive.google.com/thumbnail?id=${drive[1]}&sz=w1000`;
+  }
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return '';
 }
 
 export const DELIVERY_FEE = 25;
@@ -208,6 +223,7 @@ export function mapProducts(objects, categories) {
       rating: rating === null ? 0 : rating,
       desc: row.description || '',
       unit: unitOf(row.unit),
+      photo: photoUrl(row.photo),
     };
   });
   if (problems.length > 0) throw new SheetError('products', problems);

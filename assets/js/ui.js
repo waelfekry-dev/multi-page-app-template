@@ -165,7 +165,9 @@ export function itemCard(doc, item, category, storage) {
   link.setAttribute('href', `item.html?id=${item.id}`);
   const art = card.querySelector('[data-field="art"]');
   art.setAttribute('style', thumbStyle(category));
-  art.innerHTML = icon(category.icon);
+  art.innerHTML = item.photo
+    ? `<img class="thumb-img" src="${escapeHtml(item.photo)}" alt="${escapeHtml(item.name)}" loading="lazy" referrerpolicy="no-referrer">`
+    : icon(category.icon);
   card.querySelector('[data-field="name"]').textContent = item.name;
   card.querySelector('[data-field="category"]').textContent = item.unit === 'كيلو' ? `${category.name} · كيلو` : category.name;
   card.querySelector('[data-field="price"]').innerHTML = `${price(item.price)}${item.oldPrice ? `<span class="price old">${price(item.oldPrice)}</span>` : ''}`;
