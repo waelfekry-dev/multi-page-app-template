@@ -11,7 +11,7 @@ export async function init(env = {}) {
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
   const search = env.search ?? (globalThis.location ? globalThis.location.search : '');
-  boot(doc, storage, 'category');
+  boot(doc, storage, 'category', { categoryId: readId(search) });
 
   const skeleton = doc.querySelector('#category-skeleton');
   const grid = doc.querySelector('#category-items');

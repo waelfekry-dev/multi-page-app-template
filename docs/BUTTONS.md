@@ -2,7 +2,7 @@
 
 هذا الملف مُولَّد آلياً بأمر `npm run build` من ملفات الصفحات نفسها. لا تعدّله بيدك: أي تعديل يدوي سيمسحه البناء التالي، والاختبار `tests/docs.test.mjs` سيفشل إذا كان الملف غير مطابق.
 
-عدد الصفحات: 23 — أزرار التنقل المشترك: 3 — أزرار داخل الصفحات: 38
+عدد الصفحات: 23 — أزرار التنقل المشترك: 3 — أزرار داخل الصفحات: 40
 
 ## الصفحات
 
@@ -43,8 +43,10 @@
 
 | الصفحة | الزر (النص الظاهر) | النوع | المسار / الوظيفة | ملف الكود |
 | --- | --- | --- | --- | --- |
-| `index.html` | تصفح العناصر | رابط صفحة | `items.html` | `index.html` |
-| `index.html` | التصنيفات | رابط صفحة | `categories.html` | `index.html` |
+| `index.html` | ابحث باسم العنصر… | رابط صفحة | `search.html` | `index.html` |
+| `index.html` | توصيل سريع | رابط صفحة | `items.html` | `index.html` |
+| `index.html` | عروض الأسبوع | رابط صفحة | `items.html` | `index.html` |
+| `index.html` | كل التصنيفات | رابط صفحة | `categories.html` | `index.html` |
 | `index.html` | الكل | رابط صفحة | `categories.html` | `index.html` |
 | `index.html` | الكل | رابط صفحة | `items.html` | `index.html` |
 | `index.html` |  | رابط صفحة | `item.html` | `index.html` |

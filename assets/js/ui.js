@@ -1,5 +1,6 @@
 import { addToCart, cartCount, favoriteCount, readSettings, readSession, isFavorite, toggleFavorite, unreadNotifications } from './store.js';
 import { t } from './i18n.js';
+import { CATEGORIES } from './data/categories.js';
 
 const PATHS = {
   home: '<path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/>',
@@ -172,8 +173,58 @@ export function renderItemGrid(doc, container, items, categories, storage) {
   return container.children.length;
 }
 
-export function boot(doc, storage, pageId) {
+
+const CUSTOMER_PAGES = new Set([
+  'home', 'categories', 'category', 'items', 'item', 'search', 'favorites', 'cart', 'checkout',
+  'order-confirmation', 'orders', 'order', 'account', 'login', 'settings', 'notifications', 'help', 'about',
+]);
+
+// عمود التصنيفات الجانبي: تنقّل دائم في صفحات العميل، ولكل تصنيف صورته الدائرية.
+export function renderRail(doc, pageId, activeCategoryId = '') {
+  if (!CUSTOMER_PAGES.has(pageId)) return false;
+  if (doc.querySelector('.rail')) return true;
+  const rail = doc.createElement('nav');
+  rail.className = 'rail';
+  rail.setAttribute('aria-label', 'التصنيفات');
+  const tile = (href, page, label, art, active) => `
+    <a href="${href}" data-nav data-page="${page}"${active ? ' class="is-active" aria-current="page"' : ''}>
+      <span class="rail-ico" style="--a:${art.a};--b:${art.b}">${icon(art.icon)}</span>
+      <span>${escapeHtml(label)}</span>
+    </a>`;
+  const homeArt = { a: '#ffe9c2', b: '#ffd18a', icon: 'home' };
+  const favArt = { a: '#ffd9e6', b: '#ffb7d0', icon: 'heart' };
+  rail.innerHTML = [
+    tile('index.html', 'home', 'الرئيسية', homeArt, pageId === 'home'),
+    ...CATEGORIES.map((category) => tile(
+      `category.html?id=${category.id}`,
+      'category',
+      category.name,
+      category,
+      pageId === 'category' && activeCategoryId === category.id,
+    )),
+    tile('favorites.html', 'favorites', 'المفضلة', favArt, pageId === 'favorites'),
+  ].join('');
+  doc.body.classList.add('has-rail');
+  doc.body.insertBefore(rail, doc.body.firstChild);
+  return true;
+}
+
+// شعار دائري في بداية شريط الغلاف، بلا أي اسم أو علامة.
+export function renderBrand(doc) {
+  const bar = doc.querySelector('.topbar');
+  if (!bar || bar.querySelector('.brand')) return false;
+  const brand = doc.createElement('span');
+  brand.className = 'brand';
+  brand.setAttribute('aria-hidden', 'true');
+  brand.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2.2"/><rect x="13" y="4" width="7" height="7" rx="2.2"/><rect x="4" y="13" width="7" height="7" rx="2.2"/><rect x="13" y="13" width="7" height="7" rx="2.2"/></svg>';
+  bar.insertBefore(brand, bar.firstChild);
+  return true;
+}
+
+export function boot(doc, storage, pageId, options = {}) {
   setActiveNav(doc, pageId);
+  renderBrand(doc);
+  renderRail(doc, pageId, options.categoryId || '');
   applyTheme(doc, storage);
   applyLang(doc, storage);
   renderBadges(doc, storage);
