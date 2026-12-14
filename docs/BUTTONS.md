@@ -44,8 +44,8 @@
 | الصفحة | الزر (النص الظاهر) | النوع | المسار / الوظيفة | ملف الكود |
 | --- | --- | --- | --- | --- |
 | `index.html` | ابحث باسم العنصر… | رابط صفحة | `search.html` | `index.html` |
-| `index.html` | توصيل سريع | رابط صفحة | `items.html` | `index.html` |
-| `index.html` | عروض الأسبوع | رابط صفحة | `items.html` | `index.html` |
+| `index.html` | توصيل للمنازل | رابط صفحة | `items.html` | `index.html` |
+| `index.html` | حلويات طازة | رابط صفحة | `items.html` | `index.html` |
 | `index.html` | كل التصنيفات | رابط صفحة | `categories.html` | `index.html` |
 | `index.html` | الكل | رابط صفحة | `categories.html` | `index.html` |
 | `index.html` | الكل | رابط صفحة | `items.html` | `index.html` |

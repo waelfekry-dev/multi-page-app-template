@@ -8,7 +8,7 @@ import { prepareData, dataSourceState, sheetOrders, applySheetData, clearCache }
 import { ITEMS } from '../assets/js/data/items.js';
 import { CATEGORIES } from '../assets/js/data/categories.js';
 import { readOrders } from '../assets/js/store.js';
-import { price } from '../assets/js/ui.js';
+import { price, stars } from '../assets/js/ui.js';
 
 const template = (name) => readFileSync(path.join(ROOT, 'data', 'sheet-template', `${name}.csv`), 'utf8');
 const docs = readFileSync(path.join(ROOT, 'docs', 'DATA.md'), 'utf8');
@@ -240,4 +240,15 @@ test('صنف بلا سعر يُقرأ عادي ويظهر «السعر عند ا
   assert.equal(price(items[0].price), 'السعر عند الطلب');
   assert.equal(price(0), '0.00 ج.م');
   assert.equal(price(320), '320.00 ج.م');
+});
+
+test('بلا تقييم: لا نجمة ولا صفر، والرئيسية بلا كلام تجريبي', () => {
+  assert.equal(stars(0), '');
+  assert.equal(stars(null), '');
+  assert.equal(stars(''), '');
+  assert.match(stars(4.6), /4\.6/);
+  const home = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(!home.includes('تجريب'), 'الرئيسية لسه فيها كلام تجريبي');
+  assert.ok(home.includes('توصيل للمنازل'), 'الرئيسية بلا نص التوصيل');
+  assert.ok(home.includes('اطلب دلوقتي'), 'الرئيسية بلا زر الطلب');
 });

@@ -127,7 +127,10 @@ export function thumbStyle(category) {
 }
 
 export function stars(rating) {
-  return `<span class="rating"><span class="star">★</span>${Number(rating).toFixed(1)}</span>`;
+  const value = Number(rating);
+  // بلا تقييم: لا نجمة ولا صفر — البطاقة تفضل نضيفة.
+  if (rating === null || rating === undefined || rating === '' || !Number.isFinite(value) || value <= 0) return '';
+  return `<span class="rating"><span class="star">★</span>${value.toFixed(1)}</span>`;
 }
 
 export function emptyState(doc, { ico = 'box', title, text, actionLabel, actionHref, actionPage }) {
