@@ -712,3 +712,13 @@ details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
 .offer-chip { display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(135deg, #fff4e0, #ffe7bd); border-radius: 999px; padding: 7px 12px; white-space: nowrap; }
 .offer-badge { background: #f2a93b; color: #3a2408; font-weight: 800; border-radius: 999px; padding: 2px 9px; font-size: 12.5px; }
 .offer-name { font-size: 13px; font-weight: 600; }
+
+/* الشريط الجانبي للشاشات الكبيرة بس: على الموبايل التنقل من الشريط السفلي وشبكة التصنيفات */
+/* mobile-rail-off */
+@media (max-width: 899px) {
+  .rail { display: none !important; }
+  body.has-rail .app { padding-left: 0; }
+  body.has-rail .topbar { margin-left: 0; border-radius: 0 0 26px 26px; }
+  body.has-rail .topbar .icon-btn[data-page="home"] { display: inline-flex; }
+  body.has-rail .slider { margin-left: 0; padding-left: 0; }
+}

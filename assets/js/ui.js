@@ -25,6 +25,10 @@ const PATHS = {
   bottle: '<path d="M10 3h4v3l2 3v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V9l2-3V3Z"/><path d="M8 13h8"/>',
   glasses: '<circle cx="7" cy="14" r="3"/><circle cx="17" cy="14" r="3"/><path d="M10 14h4"/><path d="m4.5 11 1.5-3h3"/><path d="m19.5 11-1.5-3h-3"/>',
   chevron: '<path d="m14 6-6 6 6 6"/>',
+  cake: '<path d="M4 20h16"/><path d="M5 20v-6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v6"/><path d="M12 8V5"/><path d="M12 3.5v.01"/>',
+  gift: '<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M4 13h16"/><path d="M12 9v11"/>',
+  candy: '<circle cx="12" cy="12" r="5"/><path d="m7 9-3-2v10l3-2"/><path d="m17 9 3-2v10l-3-2"/>',
+  icecream: '<path d="M8 10a4 4 0 0 1 8 0Z"/><path d="M9 10h6l-3 8-3-8Z"/>',
   plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
 };

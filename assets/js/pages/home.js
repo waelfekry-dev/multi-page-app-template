@@ -11,7 +11,7 @@ export function renderCategoryStrip(doc, container, categories) {
     tile.href = `category.html?id=${category.id}`;
     tile.dataset.nav = '';
     tile.dataset.page = 'category';
-    tile.innerHTML = `<span class="cat-ico" style="background:${category.a}">${icon(category.icon)}</span><span>${category.name}</span>`;
+    tile.innerHTML = `<span class="cat-ico" style="background:linear-gradient(135deg, ${category.a}, ${category.b || category.a})">${icon(category.icon)}</span><span>${category.name}</span>`;
     container.appendChild(tile);
   });
   return container.children.length;
