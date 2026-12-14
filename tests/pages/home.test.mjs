@@ -39,14 +39,3 @@ test('الرئيسية: تطبق المظهر الداكن المحفوظ', asyn
   await init({ document, storage, load: noLoad });
   assert.equal(document.documentElement.dataset.theme, 'dark');
 });
-
-test('الرئيسية: مفيش قسم عروض ولا شريط إعلانات، والخصم بيظهر على سعر المنتج', async () => {
-  const { document, storage } = loadPage('index.html');
-  await init({ document, storage, load: noLoad });
-  assert.equal(document.querySelector('#home-ads'), null, 'شريط الإعلانات اتشال من الرئيسية');
-  assert.equal(document.querySelector('#home-offers'), null, 'قسم العروض اتشال من الرئيسية');
-  assert.equal(document.querySelector('#home-offers-section'), null, 'عنوان قسم العروض اتشال');
-  const badge = document.querySelector('#home-items .badge-off');
-  assert.ok(badge, 'الخصم لازم يبان على كارت المنتج');
-  assert.match(badge.textContent, /خصم/);
-});

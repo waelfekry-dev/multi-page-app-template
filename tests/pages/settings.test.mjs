@@ -38,7 +38,7 @@ test('الإعدادات: إعادة الضبط ترجع كل شيء للافت�
 
   click(dom, document.querySelector('[data-action="resetSettings"]'));
 
-  assert.deepEqual(readSettings(storage), { theme: 'light', lang: 'ar', notifyOffers: true, notifyOrders: true, fontSize: 'normal', shopName: '', shopPhone: '' });
+  assert.deepEqual(readSettings(storage), { theme: 'light', lang: 'ar', notifyOffers: true, notifyOrders: true });
   assert.equal(document.documentElement.dataset.theme, 'light');
   assert.equal(document.querySelector('#theme-light').checked, true);
 });

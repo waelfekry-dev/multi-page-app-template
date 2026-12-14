@@ -2,7 +2,7 @@
 
 هذا الملف مُولَّد آلياً بأمر `npm run build` من ملفات الصفحات نفسها. لا تعدّله بيدك: أي تعديل يدوي سيمسحه البناء التالي، والاختبار `tests/docs.test.mjs` سيفشل إذا كان الملف غير مطابق.
 
-عدد الصفحات: 19 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 42
+عدد الصفحات: 23 — أزرار التنقل المشترك: 3 — أزرار داخل الصفحات: 40
 
 ## الصفحات
 
@@ -15,6 +15,8 @@
 | `categories` | /categories.html | التصنيفات | `categories.html` | `assets/js/pages/categories.js` | `tests/pages/categories.test.mjs` |
 | `category` | /category.html | التصنيف | `category.html` | `assets/js/pages/category.js` | `tests/pages/category.test.mjs` |
 | `checkout` | /checkout.html | إتمام الطلب | `checkout.html` | `assets/js/pages/checkout.js` | `tests/pages/checkout.test.mjs` |
+| `driver-delivery` | /driver-delivery.html | تفاصيل التوصيل | `driver-delivery.html` | `assets/js/pages/driver-delivery.js` | `tests/pages/driver-delivery.test.mjs` |
+| `driver-home` | /driver-home.html | توصيلاتي | `driver-home.html` | `assets/js/pages/driver-home.js` | `tests/pages/driver-home.test.mjs` |
 | `favorites` | /favorites.html | المفضلة | `favorites.html` | `assets/js/pages/favorites.js` | `tests/pages/favorites.test.mjs` |
 | `help` | /help.html | المساعدة | `help.html` | `assets/js/pages/help.js` | `tests/pages/help.test.mjs` |
 | `item` | /item.html | تفاصيل العنصر | `item.html` | `assets/js/pages/item.js` | `tests/pages/item.test.mjs` |
@@ -24,21 +26,18 @@
 | `order-confirmation` | /order-confirmation.html | تم الطلب | `order-confirmation.html` | `assets/js/pages/order-confirmation.js` | `tests/pages/order-confirmation.test.mjs` |
 | `order` | /order.html | تفاصيل الطلب | `order.html` | `assets/js/pages/order.js` | `tests/pages/order.test.mjs` |
 | `orders` | /orders.html | طلباتي | `orders.html` | `assets/js/pages/orders.js` | `tests/pages/orders.test.mjs` |
+| `owner-dashboard` | /owner-dashboard.html | لوحة التحكم | `owner-dashboard.html` | `assets/js/pages/owner-dashboard.js` | `tests/pages/owner-dashboard.test.mjs` |
+| `owner-items` | /owner-items.html | أصناف المحل | `owner-items.html` | `assets/js/pages/owner-items.js` | `tests/pages/owner-items.test.mjs` |
+| `owner-orders` | /owner-orders.html | طلبات المحل | `owner-orders.html` | `assets/js/pages/owner-orders.js` | `tests/pages/owner-orders.test.mjs` |
 | `search` | /search.html | البحث | `search.html` | `assets/js/pages/search.js` | `tests/pages/search.test.mjs` |
 | `settings` | /settings.html | الإعدادات | `settings.html` | `assets/js/pages/settings.js` | `tests/pages/settings.test.mjs` |
-| `signup` | /signup.html | إنشاء حساب | `signup.html` | `assets/js/pages/signup.js` | `tests/pages/signup.test.mjs` |
 
 ## التنقل المشترك (يظهر في كل الصفحات)
 
 | الزر (النص الظاهر) | النوع | المسار | ملف الكود |
 | --- | --- | --- | --- |
 | الرئيسية | رابط صفحة | `index.html` | HTML في كل صفحة |
-| الإشعارات | رابط صفحة | `notifications.html` | HTML في كل صفحة |
 | الحساب | رابط صفحة | `account.html` | HTML في كل صفحة |
-| التصنيفات | رابط صفحة | `categories.html` | HTML في كل صفحة |
-| البحث | رابط صفحة | `search.html` | HTML في كل صفحة |
-| المفضلة | رابط صفحة | `favorites.html` | HTML في كل صفحة |
-| السلة | رابط صفحة | `cart.html` | HTML في كل صفحة |
 
 ## أزرار كل صفحة
 
@@ -72,20 +71,18 @@
 | `items.html` |  | رابط صفحة | `item.html` | `items.html` |
 | `items.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
 | `items.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
-| `login.html` | إنشاء حساب جديد | رابط صفحة | `signup.html` | `login.html` |
 | `login.html` | دخول | إجراء داخل الصفحة | `submitLogin()` | `assets/js/pages/login.js` |
 | `notifications.html` | تعليم الكل كمقروء | إجراء داخل الصفحة | `markAllRead()` | `assets/js/pages/notifications.js` |
 | `order.html` | دخول | رابط صفحة | `login.html?next=orders.html` | `order.html` |
 | `orders.html` | دخول | رابط صفحة | `login.html?next=orders.html` | `orders.html` |
+| `owner-dashboard.html` | إدارة الطلبات | رابط صفحة | `owner-orders.html` | `owner-dashboard.html` |
+| `owner-dashboard.html` | إدارة الأصناف | رابط صفحة | `owner-items.html` | `owner-dashboard.html` |
 | `search.html` |  | رابط صفحة | `item.html` | `search.html` |
 | `search.html` | مسح | إجراء داخل الصفحة | `clearSearch()` | `assets/js/pages/search.js` |
 | `search.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
 | `search.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
-| `settings.html` | تغيير كلمة السر‹ | رابط صفحة | `account.html` | `settings.html` |
 | `settings.html` | حفظ | إجراء داخل الصفحة | `saveSettings()` | `assets/js/pages/settings.js` |
 | `settings.html` | إعادة الضبط | إجراء داخل الصفحة | `resetSettings()` | `assets/js/pages/settings.js` |
-| `signup.html` | ادخل من هنا | رابط صفحة | `login.html` | `signup.html` |
-| `signup.html` | إنشاء الحساب | إجراء داخل الصفحة | `submitSignup()` | `assets/js/pages/signup.js` |
 
 ملاحظة: الأزرار المعرَّفة داخل `<template>` في صفحتها تُبنى مرة لكل عنصر أو سطر، ومسارها يتغيّر بالمعرّف (مثل `item.html?id=demo-1`).
 

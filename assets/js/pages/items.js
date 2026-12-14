@@ -42,7 +42,7 @@ export async function init(env = {}) {
   const cards = renderItemGrid(doc, grid, ITEMS, CATEGORIES, storage);
   wireCardActions(doc, grid, storage);
   if (cards === 0) {
-    grid.appendChild(emptyState(doc, { ico: 'box', title: 'لا توجد عناصر', text: 'لا توجد أصناف لعرضها.' }));
+    grid.appendChild(emptyState(doc, { ico: 'box', title: 'لا توجد عناصر', text: 'البيانات التجريبية فارغة.' }));
   }
   return cards;
 }

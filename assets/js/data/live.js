@@ -8,9 +8,6 @@ import { loadSheetData, SheetError } from './sheet.js';
 const CACHE_KEY = 'demo-app:sheet-cache';
 
 const state = {
-  offers: [],
-  ads: [],
-  settings: {},
   status: 'demo',
   message: '',
   loadedAt: null,
@@ -19,23 +16,6 @@ const state = {
 
 export function dataSourceState() {
   return { ...state };
-}
-
-export function liveSettings() {
-  return { ...state.settings };
-}
-
-export function liveDriverPhone() {
-  const raw = String(state.settings.driver_phone || '').replace(/[^0-9+]/g, '');
-  return raw.length >= 8 ? raw : '';
-}
-
-export function liveOffers() {
-  return state.offers.slice();
-}
-
-export function liveAds() {
-  return state.ads.slice();
 }
 
 export function sheetOrders() {
@@ -56,9 +36,6 @@ export function applySheetData(data) {
     replaceContents(ITEMS, data.items);
   }
   state.orders = Array.isArray(data.orders) ? data.orders : [];
-  state.offers = Array.isArray(data.offers) ? data.offers : [];
-  state.ads = Array.isArray(data.ads) ? data.ads : [];
-  state.settings = data.settings && typeof data.settings === 'object' ? { ...data.settings } : {};
   return data;
 }
 
@@ -117,14 +94,7 @@ export function readDataConfig(overrides = {}) {
 // تُستدعى في أول init لكل صفحة. بلا روابط مضبوطة تبقى البيانات التجريبية كما هي.
 export async function prepareData(env = {}) {
   const config = readDataConfig(env.dataConfig || {});
-  const urls = {
-    products: config.products,
-    categories: config.categories,
-    orders: config.orders,
-    offers: config.offers || '',
-    ads: config.ads || '',
-    settings: config.settings || '',
-  };
+  const urls = { products: config.products, categories: config.categories, orders: config.orders };
   if (!urls.products || !urls.categories) {
     state.status = 'demo';
     state.message = '';

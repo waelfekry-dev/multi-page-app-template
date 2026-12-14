@@ -1,20 +1,19 @@
 import { NOTIFICATIONS } from '../data/notifications.js';
-import { loadCustomerNotifications, markNotificationsRead, readReadNotifications } from '../store.js';
+import { markNotificationsRead, readReadNotifications } from '../store.js';
 import { boot, emptyState, icon, loadDelay, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
 export function renderNotifications(env = {}) {
-  const source = Array.isArray(env.notifications) ? env.notifications : NOTIFICATIONS;
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const read = new Set(readReadNotifications(storage));
   const list = doc.querySelector('#notif-list');
   const empty = doc.querySelector('#notif-empty');
   list.innerHTML = '';
-  doc.__notifications = source;
+  doc.__notifications = NOTIFICATIONS;
   renderBadges(doc, storage);
 
-  if (source.length === 0) {
+  if (NOTIFICATIONS.length === 0) {
     list.hidden = true;
     empty.hidden = false;
     empty.innerHTML = '';
@@ -23,7 +22,7 @@ export function renderNotifications(env = {}) {
   }
   list.hidden = false;
   empty.hidden = true;
-  source.forEach((item) => {
+  NOTIFICATIONS.forEach((item) => {
     const row = doc.createElement('div');
     row.className = 'list-row';
     row.dataset.notifId = item.id;
@@ -35,7 +34,7 @@ export function renderNotifications(env = {}) {
     ].join('');
     list.appendChild(row);
   });
-  return source.length;
+  return NOTIFICATIONS.length;
 }
 
 export function markAllRead(env = {}) {
@@ -57,13 +56,10 @@ export async function init(env = {}) {
   showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
   await load();
   hideSkeleton(skeleton);
-  const online = await loadCustomerNotifications(storage, { fetchImpl: env.fetchImpl });
-  const state = { document: doc, storage, notifications: online.ok ? online.notifications : undefined };
-  renderNotifications(state);
   doc.addEventListener('click', (event) => {
     if (event.target.closest('[data-action="markAllRead"]')) markAllRead({ document: doc, storage });
   });
-  return renderNotifications(state);
+  return renderNotifications({ document: doc, storage });
 }
 
 if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();

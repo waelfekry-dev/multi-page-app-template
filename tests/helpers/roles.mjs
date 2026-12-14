@@ -14,4 +14,6 @@ export const DEMO_ORDER = {
 };
 
 export function asCustomer(storage) { signIn(storage, { phone: '01000000001', role: 'customer' }); }
+export function asOwner(storage) { signIn(storage, { phone: '01000000002', role: 'owner' }); }
+export function asDriver(storage) { signIn(storage, { phone: '01000000003', role: 'driver' }); }
 export function withOrder(storage, order = DEMO_ORDER) { addOrder(storage, order); return order; }

@@ -14,7 +14,7 @@ export function renderCategories(doc, container, categories) {
     card.dataset.page = 'category';
     card.innerHTML = [
       `<div class="thumb" style="--a:${category.a};--b:${category.b}">${icon(category.icon)}</div>`,
-      `<div class="card-body"><h3>${category.name}</h3><p class="muted small">${count} صنف</p></div>`,
+      `<div class="card-body"><h3>${category.name}</h3><p class="muted small">${count} عنصر تجريبي</p></div>`,
     ].join('');
     container.appendChild(card);
   });

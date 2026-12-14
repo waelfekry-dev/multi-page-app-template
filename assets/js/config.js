@@ -10,11 +10,5 @@ export const DATA = {
   products: 'https://docs.google.com/spreadsheets/d/17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw/gviz/tq?tqx=out:csv&gid=895020995',
   categories: 'https://docs.google.com/spreadsheets/d/17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw/gviz/tq?tqx=out:csv&gid=1005415248',
   orders: 'https://docs.google.com/spreadsheets/d/17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw/gviz/tq?tqx=out:csv&gid=579636179',
-  offers: 'https://docs.google.com/spreadsheets/d/17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw/gviz/tq?tqx=out:csv&sheet=%D8%A7%D9%84%D8%B9%D8%B1%D9%88%D8%B6',
-  ads: 'https://docs.google.com/spreadsheets/d/17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw/gviz/tq?tqx=out:csv&sheet=%D8%A7%D9%84%D8%A5%D8%B9%D9%84%D8%A7%D9%86%D8%A7%D8%AA',
-  settings: 'https://docs.google.com/spreadsheets/d/17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw/gviz/tq?tqx=out:csv&sheet=%D8%A7%D9%84%D8%A5%D8%B9%D8%AF%D8%A7%D8%AF%D8%A7%D8%AA',
   cacheMinutes: 10,
 };
-
-// خدمة المستخدمين (Apps Script web app). اتركها فارغة ليعمل التطبيق بحسابات محلية على الجهاز.
-export const USERS_URL = 'https://script.google.com/macros/s/AKfycby93UxpyayDz17ykYzN3a6VRN8nj-2pi3AnBsqgd_ofhW5Gt5AXwdij_bkJIihSyiwx/exec';

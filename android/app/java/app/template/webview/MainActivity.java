@@ -99,22 +99,6 @@ public class MainActivity extends Activity {
             }
         });
 
-        // شارة الإصدار تختفي بعد ٤ ثواني عشان ما تغطيش عنوان الصفحة،
-        // وترجع بالضغط المطوّل في أي مكان على الشاشة.
-        web.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View view) {
-                showChip();
-                return true;
-            }
-        });
-        chip.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                hideChip();
-            }
-        }, 4000);
-
         setContentView(root);
     }
 
@@ -129,28 +113,6 @@ public class MainActivity extends Activity {
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density);
-    }
-
-    private void hideChip() {
-        if (chip == null) return;
-        chip.animate().alpha(0f).setDuration(220).withEndAction(new Runnable() {
-            @Override
-            public void run() {
-                chip.setVisibility(View.GONE);
-            }
-        }).start();
-    }
-
-    private void showChip() {
-        if (chip == null) return;
-        chip.setVisibility(View.VISIBLE);
-        chip.animate().alpha(1f).setDuration(160).start();
-        chip.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                hideChip();
-            }
-        }, 6000);
     }
 
     private void setChipText(final String text) {

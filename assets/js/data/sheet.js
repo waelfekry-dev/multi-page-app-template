@@ -6,11 +6,8 @@ export const SHEET_SHAPE = {
   products: ['id', 'name', 'category', 'price', 'old_price', 'rating', 'description', 'unit', 'photo'],
   orders: [
     'id', 'created_at', 'customer_name', 'customer_phone', 'city', 'address', 'payment', 'status',
-    'item_id', 'item_name', 'item_price', 'item_qty', 'driver_phone',
+    'item_id', 'item_name', 'item_price', 'item_qty',
   ],
-  offers: ['id', 'name', 'kind', 'value', 'scope', 'target', 'starts', 'ends', 'status', 'description', 'photo'],
-  ads: ['id', 'text', 'photo', 'link', 'order', 'starts', 'ends', 'status'],
-  settings: ['key', 'value'],
 };
 
 // أسماء الأعمدة العربية مقبولة كما الإنجليزية: أي عنوان في الصف الأول يطابق أحد الأسماء
@@ -39,18 +36,6 @@ export const HEADER_ALIASES = {
   item_name: ['item_name', 'اسم الصنف', 'اسم العنصر'],
   item_price: ['item_price', 'سعر الصنف', 'سعر الوحدة'],
   item_qty: ['item_qty', 'الكمية'],
-  driver_phone: ['driver_phone', 'هاتف المندوب', 'رقم المندوب'],
-  target: ['target', 'الهدف'],
-  kind: ['kind', 'النوع'],
-  value: ['value', 'القيمة'],
-  scope: ['scope', 'ينطبق على', 'ينطبق'],
-  starts: ['starts', 'يبدأ', 'بداية', 'من'],
-  ends: ['ends', 'ينتهي', 'نهاية', 'إلى'],
-  text: ['text', 'النص'],
-  link: ['link', 'الرابط عند الضغط', 'الرابط'],
-  order: ['order', 'الترتيب'],
-  key: ['key', 'المفتاح'],
-  value: ['value', 'القيمة', 'القيمه'],
 };
 
 // الاسم الظاهر في رسائل الخطأ: عربي ومعه اسم العمود الإنجليزي بين قوسين.
@@ -78,18 +63,6 @@ export const HEADER_LABELS = {
   item_name: 'اسم الصنف (item_name)',
   item_price: 'سعر الصنف (item_price)',
   item_qty: 'الكمية (item_qty)',
-  driver_phone: 'هاتف المندوب (driver_phone)',
-  target: 'الهدف (target)',
-  kind: 'النوع (kind)',
-  value: 'القيمة (value)',
-  scope: 'ينطبق على (scope)',
-  starts: 'يبدأ (starts)',
-  ends: 'ينتهي (ends)',
-  text: 'النص (text)',
-  link: 'الرابط عند الضغط (link)',
-  order: 'الترتيب (order)',
-  key: 'المفتاح (key)',
-  value: 'القيمة (value)',
 };
 
 // توحيد شكل العنوان قبل المطابقة: بلا تشكيل ولا تطويل، والألف والياء والتاء المربوطة بشكل واحد.
@@ -278,7 +251,6 @@ export function mapOrders(objects) {
         },
         payment: row.payment || 'cash',
         status: row.status || 'new',
-        driverPhone: String(row.driver_phone || '').replace(/[^0-9+]/g, ''),
       });
     }
     const order = byId.get(row.id);
@@ -306,13 +278,10 @@ export async function loadSheetData(fetcher, urls) {
     }
     return toObjects(kind, parseCsv(await response.text()));
   };
-  const [categoriesSheet, productsSheet, ordersSheet, offersSheet, adsSheet, settingsSheet] = await Promise.all([
+  const [categoriesSheet, productsSheet, ordersSheet] = await Promise.all([
     read('categories', urls.categories),
     read('products', urls.products),
     read('orders', urls.orders),
-    read('offers', urls.offers).catch(() => null),
-    read('ads', urls.ads).catch(() => null),
-    read('settings', urls.settings).catch(() => null),
   ]);
   if (!categoriesSheet || !productsSheet) {
     throw new SheetError('products', ['رابط التصنيفات أو العناصر غير مضبوط']);
@@ -320,148 +289,10 @@ export async function loadSheetData(fetcher, urls) {
   const categories = mapCategories(categoriesSheet.objects);
   const items = mapProducts(productsSheet.objects, categories);
   const orders = ordersSheet ? mapOrders(ordersSheet.objects) : [];
-  const offers = offersSheet ? mapOffers(offersSheet.objects) : [];
-  const ads = adsSheet ? mapAds(adsSheet.objects) : [];
-  const settings = settingsSheet ? mapSettings(settingsSheet.objects) : {};
   return {
     categories,
-    items: applyOffers(items, offers, categories),
+    items,
     orders,
-    offers,
-    ads,
-    settings,
     extraColumns: [...categoriesSheet.extraIgnored, ...productsSheet.extraIgnored],
   };
-}
-
-// ---------- العروض والإعلانات ----------
-// التبويبان اختياريان: لو مش موجودين أو فاضيين التطبيق بيكمل عادي بدون شاشة خطأ.
-
-export function isActiveRow(row, today = new Date()) {
-  const status = String(row.status == null ? '' : row.status).trim().toLowerCase();
-  if (status && /(موقوف|متوقف|غير مفعّل|غير مفعل|منتهي|ملغي|inactive|stopped|off|disabled)/.test(status)) return false;
-  const stamp = today instanceof Date ? today : new Date(today);
-  const parse = (value) => {
-    const text = String(value == null ? '' : value).trim();
-    if (!text) return null;
-    const date = new Date(text);
-    return Number.isNaN(date.getTime()) ? null : date;
-  };
-  const start = parse(row.starts);
-  const end = parse(row.ends);
-  if (start && stamp < start) return false;
-  if (end) {
-    const endOfDay = new Date(end.getTime());
-    if (!/T/.test(String(row.ends))) endOfDay.setHours(23, 59, 59, 999);
-    if (stamp > endOfDay) return false;
-  }
-  return true;
-}
-
-export function mapOffers(objects) {
-  return (objects || []).map((row) => {
-    const rawKind = String(row.kind || '').trim();
-    const isPrice = /(سعر|price|مبلغ|ثابت)/i.test(rawKind);
-    const value = Number(String(row.value || '').replace(',', '.'));
-    return {
-      id: row.id || '',
-      name: row.name || '',
-      kind: isPrice ? 'price' : 'percent',
-      value: Number.isFinite(value) ? value : 0,
-      scope: String(row.scope || 'كل المتجر').trim(),
-      target: String(row.target || '').trim(),
-      starts: row.starts || '',
-      ends: row.ends || '',
-      status: row.status || '',
-      desc: row.description || '',
-      photo: photoUrl(row.photo),
-    };
-  }).filter((offer) => offer.id || offer.name);
-}
-
-export function mapAds(objects) {
-  return (objects || []).map((row) => ({
-    id: row.id || '',
-    text: row.text || '',
-    photo: photoUrl(row.photo),
-    link: /^https?:\/\//i.test(String(row.link || '').trim()) ? String(row.link).trim() : '',
-    order: Number(String(row.order || '').replace(',', '.')) || 0,
-    starts: row.starts || '',
-    ends: row.ends || '',
-    status: row.status || '',
-  })).filter((ad) => ad.text || ad.photo).sort((a, b) => a.order - b.order);
-}
-
-export function offerScope(offer) {
-  const scope = String(offer.scope || '').trim();
-  const target = String(offer.target || '').trim();
-  if (/قسم|category/i.test(scope)) return { kind: 'category', target };
-  if (/صنف|item|product/i.test(scope)) return { kind: 'item', target };
-  if (/كل المتجر|الكل|all/i.test(scope) || (!scope && !target)) return { kind: 'all', target: '' };
-  return { kind: 'target', target: scope };
-}
-
-export function offerForItem(item, offers, categories = [], today = new Date()) {
-  const active = (offers || []).filter((offer) => isActiveRow(offer, today) && offer.value > 0);
-  const category = (categories || []).find((entry) => entry.id === item.category);
-  const isAllTarget = (target) => !target || /الكل|كل المتجر|all/i.test(target);
-  const matches = (offer) => {
-    const { kind, target } = offerScope(offer);
-    if (kind === 'all') return true;
-    if (kind === 'item') return isAllTarget(target) || target === item.id || target === item.name;
-    if (kind === 'category') return Boolean(category) && (isAllTarget(target) || target === category.id || target === category.name);
-    return target === item.id || target === item.name || Boolean(category) && (target === category.id || target === category.name);
-  };
-  const rank = (offer) => {
-    const kind = offerScope(offer).kind;
-    if (kind === 'item') return 0;
-    if (kind === 'category' || kind === 'target') return 1;
-    return 2;
-  };
-  return active.filter(matches).sort((a, b) => rank(a) - rank(b))[0] || null;
-}
-
-export function applyOffers(items, offers, categories, today = new Date()) {
-  return (items || []).map((item) => {
-    const offer = offerForItem(item, offers, categories, today);
-    if (!offer || item.price === null || item.price === undefined) return item;
-    const base = Number(item.price);
-    const next = offer.kind === 'percent'
-      ? Math.max(0, Math.round(base * (1 - offer.value / 100) * 100) / 100)
-      : Math.max(0, offer.value);
-    if (!Number.isFinite(next) || next >= base) return item;
-    return { ...item, price: next, oldPrice: base, offer: { id: offer.id, name: offer.name, kind: offer.kind, value: offer.value } };
-  });
-}
-
-// ---------- إعدادات المتجر ----------
-export const SETTING_ALIASES = {
-  driver_phone: ['driver_phone', 'رقم المندوب', 'هاتف المندوب', 'جوال المندوب', 'مندوب'],
-  shop_name: ['shop_name', 'اسم المحل', 'اسم المتجر'],
-  shop_phone: ['shop_phone', 'رقم المحل', 'رقم استقبال الطلبات', 'هاتف المحل'],
-};
-
-export function canonicalSettingKey(value) {
-  const raw = String(value == null ? '' : value).trim();
-  const lower = raw.toLowerCase();
-  for (const [key, aliases] of Object.entries(SETTING_ALIASES)) {
-    if (aliases.some((alias) => alias.toLowerCase() === lower || alias === raw)) return key;
-  }
-  return raw;
-}
-
-export function mapSettings(objects) {
-  const settings = {};
-  (objects || []).forEach((row) => {
-    const key = canonicalSettingKey(row.key);
-    if (!key) return;
-    const value = String(row.value == null ? '' : row.value).trim();
-    if (value) settings[key] = value;
-  });
-  return settings;
-}
-
-export function driverPhoneFrom(settings) {
-  const raw = String((settings && settings.driver_phone) || '').replace(/[^0-9+]/g, '');
-  return raw.length >= 8 ? raw : '';
 }

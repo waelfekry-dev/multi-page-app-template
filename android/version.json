@@ -1,6 +1,6 @@
 {
-  "versionCode": 2,
-  "versionName": "1.0.1",
+  "versionCode": 1,
+  "versionName": "1.0.0",
   "apkUrl": "https://waelfekry-dev.github.io/multi-page-app-template/android/app.apk",
-  "notes": "شارة الإصدار بقت تختفي بعد ٤ ثواني وترجع بالضغط المطوّل، عشان ما تغطيش عنوان الصفحة."
+  "notes": "أول إصدار: غلاف يعرض الموقع، مع رقم إصدار ظاهر وزر تحديث."
 }

@@ -1,7 +1,7 @@
 import { CATEGORIES, findCategory } from '../data/categories.js';
 import { findItem } from '../data/items.js';
 import { addToCart, isFavorite, toggleFavorite } from '../store.js';
-import { discountBadge, boot, emptyState, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, stars, thumbStyle, toast } from '../ui.js';
+import { boot, emptyState, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, stars, thumbStyle, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
 export function readId(search) {
@@ -22,7 +22,7 @@ export function renderItem(doc, item, category, storage) {
     '<div class="stack-sm" style="margin-top:14px">',
     `<div class="row-between"><h2>${escapeHtml(item.name)}</h2>${stars(item.rating)}</div>`,
     `<p class="muted small">${escapeHtml(category.name)}${item.unit === 'كيلو' ? ' · الوحدة: كيلو' : ''}</p>`,
-    `<div class="row"><span class="price" style="font-size:20px">${price(item.price)}</span>${item.oldPrice ? `<span class="price old">${price(item.oldPrice)}</span>` : ''}${discountBadge(item)}</div>`,
+    `<div class="row"><span class="price" style="font-size:20px">${price(item.price)}</span>${item.oldPrice ? `<span class="price old">${price(item.oldPrice)}</span>` : ''}</div>`,
     `<p>${escapeHtml(item.desc)}</p>`,
     '</div>',
     '<div class="row-between" style="margin-top:16px">',

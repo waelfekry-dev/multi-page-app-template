@@ -4,7 +4,7 @@ import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hid
 import { prepareData } from '../data/live.js';
 import { DELIVERY, cartLines } from './cart.js';
 
-export const PAYMENT_LABELS = { cod: 'الدفع عند الاستلام', card: 'بطاقة', wallet: 'محفظة إلكترونية' };
+export const PAYMENT_LABELS = { cod: 'الدفع عند الاستلام', card: 'بطاقة (تجريبي)', wallet: 'محفظة إلكترونية (تجريبي)' };
 
 export function validate(doc) {
   const errors = {};

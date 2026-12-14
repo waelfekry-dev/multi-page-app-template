@@ -10,26 +10,11 @@ export function syncForm(doc, storage) {
   if (dark) dark.checked = settings.theme === 'dark';
   const lang = doc.querySelector('#set-lang');
   if (lang) lang.value = settings.lang;
-  const font = doc.querySelector('#set-font');
-  if (font) font.value = settings.fontSize;
-  const shopName = doc.querySelector('#set-shop-name');
-  if (shopName) shopName.value = settings.shopName;
-  const shopPhone = doc.querySelector('#set-shop-phone');
-  if (shopPhone) shopPhone.value = settings.shopPhone;
   const offers = doc.querySelector('#set-offers');
   const orders = doc.querySelector('#set-orders');
   if (offers) offers.checked = settings.notifyOffers;
   if (orders) orders.checked = settings.notifyOrders;
   return settings;
-}
-
-const FONT_PX = { small: '14px', normal: '16px', large: '18px' };
-
-export function applyFont(doc, storage) {
-  const settings = readSettings(storage);
-  const root = doc.documentElement;
-  if (root) root.style.fontSize = FONT_PX[settings.fontSize] || FONT_PX.normal;
-  return settings.fontSize;
 }
 
 export function saveSettings(env = {}) {
@@ -40,13 +25,9 @@ export function saveSettings(env = {}) {
     lang: doc.querySelector('#set-lang').value,
     notifyOffers: doc.querySelector('#set-offers').checked,
     notifyOrders: doc.querySelector('#set-orders').checked,
-    fontSize: doc.querySelector('#set-font') ? doc.querySelector('#set-font').value : 'normal',
-    shopName: doc.querySelector('#set-shop-name') ? doc.querySelector('#set-shop-name').value.trim() : '',
-    shopPhone: doc.querySelector('#set-shop-phone') ? doc.querySelector('#set-shop-phone').value.trim() : '',
   });
   applyTheme(doc, storage);
   applyLang(doc, storage);
-  applyFont(doc, storage);
   toast(doc, 'تم حفظ الإعدادات');
   return settings;
 }
@@ -54,11 +35,10 @@ export function saveSettings(env = {}) {
 export function resetSettings(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
-  const settings = writeSettings(storage, { theme: 'light', lang: 'ar', notifyOffers: true, notifyOrders: true, fontSize: 'normal', shopName: '', shopPhone: '' });
+  const settings = writeSettings(storage, { theme: 'light', lang: 'ar', notifyOffers: true, notifyOrders: true });
   syncForm(doc, storage);
   applyTheme(doc, storage);
   applyLang(doc, storage);
-  applyFont(doc, storage);
   toast(doc, 'تمت إعادة الضبط');
   return settings;
 }
@@ -77,7 +57,6 @@ export async function init(env = {}) {
   hideSkeleton(skeleton);
   wrapper.hidden = false;
   syncForm(doc, storage);
-  applyFont(doc, storage);
   doc.addEventListener('click', (event) => {
     const button = event.target.closest('[data-action]');
     if (!button) return;

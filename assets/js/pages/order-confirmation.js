@@ -31,7 +31,7 @@ export function renderConfirmation(env = {}) {
   box.innerHTML = [
     '<div class="banner ok">',
     `<span>${icon('check')}</span>`,
-    `<div><div class="strong">تم تسجيل طلبك</div><div class="muted small">رقم الطلب ${escapeHtml(order.id)}</div></div>`,
+    `<div><div class="strong">تم تسجيل طلبك التجريبي</div><div class="muted small">رقم الطلب ${escapeHtml(order.id)}</div></div>`,
     '</div>',
     '<div class="summary" style="margin-top:14px">',
     `<div class="line"><span>عدد العناصر</span><span>${count}</span></div>`,
