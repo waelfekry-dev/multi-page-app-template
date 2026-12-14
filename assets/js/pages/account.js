@@ -4,6 +4,12 @@ import { ROLE_LABEL } from '../data/users.js';
 import { boot, escapeHtml, icon, loadDelay, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
+// رقم البناء اللي الصفحة اتبنت بيه (بيتكتب وقت البناء في ميتا الصفحة).
+function buildLabel(doc) {
+  const meta = doc.querySelector('meta[name="app-build"]');
+  return meta ? String(meta.getAttribute('content') || '').trim() : '';
+}
+
 function field(doc, id) {
   const input = doc.querySelector(id);
   return input ? input.value.trim() : '';
@@ -98,7 +104,7 @@ export function renderAccount(env = {}) {
     `<a class="list-row" href="change-password.html" data-nav data-page="change-password"><span class="cat-ico">${icon('lock')}</span><span class="grow"><span class="title">تغيير كلمة السر</span></span><span class="chev">‹</span></a>`,
     `<div class="list-row"><span class="cat-ico">${icon('moon')}</span><span class="grow"><span class="title">المظهر</span><span class="acct-theme"><label class="radio-card"><input type="radio" name="acct-theme" value="light"${theme === 'light' ? ' checked' : ''}><span>فاتح</span></label><label class="radio-card"><input type="radio" name="acct-theme" value="dark"${theme === 'dark' ? ' checked' : ''}><span>غامق</span></label></span></span></div>`,
     `<a class="list-row" href="delete-data.html" data-nav data-page="delete-data"><span class="cat-ico">${icon('trash')}</span><span class="grow"><span class="title">حذف البيانات أو مسح التخزين المؤقت</span></span><span class="chev">‹</span></a>`,
-    `<div class="list-row" id="acct-version-row"><span class="cat-ico">${icon('info')}</span><span class="grow"><span class="title">الإصدار</span></span><span class="pill" id="acct-version">${escapeHtml(APP.version)}</span><span class="upd-slot" id="acct-update-slot"></span></div>`,
+    `<div class="list-row" id="acct-version-row"><span class="cat-ico">${icon('info')}</span><span class="grow"><span class="title">الإصدار</span></span><span class="pill" id="acct-version">${escapeHtml(APP.version)}${buildLabel(doc) ? ` (بناء ${escapeHtml(buildLabel(doc))})` : ''}</span><span class="upd-slot" id="acct-update-slot"></span></div>`,
     '</div>',
     '<div class="list" style="margin-top:12px">',
     `<a class="list-row" href="orders.html" data-nav data-page="orders"><span class="cat-ico">${icon('box')}</span><span class="grow"><span class="title">طلباتي</span></span><span class="chev">‹</span></a>`,

@@ -43,9 +43,11 @@ test('تدفق الشراء: إضافة من القائمة ← السلة ← �
   const checkout = loadPage('checkout.html');
   carry(cart.storage, checkout.storage);
   const navigations = [];
-  await initCheckout({ document: checkout.document, storage: checkout.storage, load: noLoad, navigate: (url) => navigations.push(url) });
+  const apiOk = async () => ({ ok: true, json: async () => ({ ok: true, id: 'srv-1' }) });
+  await initCheckout({ document: checkout.document, storage: checkout.storage, load: noLoad, fetchImpl: apiOk, navigate: (url) => navigations.push(url) });
   fillCheckout(checkout.document);
   click(checkout.dom, checkout.document.querySelector('[data-action="placeOrder"]'));
+  await flush();
   await flush();
 
   const orders = readOrders(checkout.storage);

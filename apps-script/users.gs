@@ -31,6 +31,7 @@ function handle(e, params) {
     else if (action === 'listUsers') result = listUsers(params);
     else if (action === 'myOrders') result = myOrders(params);
     else if (action === 'myNotifications') result = myNotifications(params);
+    else if (action === 'createOrder') result = createOrder(params);
     else result = { ok: false, error: 'action غير معروف' };
   } catch (err) {
     result = { ok: false, error: 'خطأ في الخدمة: ' + err };
@@ -41,6 +42,60 @@ function handle(e, params) {
     return ContentService.createTextOutput(callback + '(' + json + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);
   }
   return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+}
+
+// تسجيل طلب جديد في تبويب «الطلبات»: صف لكل صنف في الطلب.
+var ORDERS_SHEET = 'الطلبات';
+var ORDER_HEADERS = ['الكود', 'التاريخ', 'اسم العميل', 'هاتف العميل', 'المدينة', 'العنوان', 'الدفع', 'الحالة',
+  'كود الصنف', 'اسم الصنف', 'سعر الصنف', 'الكمية', 'هاتف المندوب'];
+
+function ordersSheet() {
+  var book = null;
+  try { book = SpreadsheetApp.getActiveSpreadsheet(); } catch (err) { book = null; }
+  if (!book) book = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var tab = book.getSheetByName(ORDERS_SHEET);
+  if (!tab) {
+    tab = book.insertSheet(ORDERS_SHEET);
+    tab.appendRow(ORDER_HEADERS);
+  }
+  if (tab.getLastRow() === 0) tab.appendRow(ORDER_HEADERS);
+  return tab;
+}
+
+function createOrder(params) {
+  var id = String(params.id || '').trim();
+  var items = [];
+  try { items = JSON.parse(String(params.items || '[]')); } catch (err) { items = []; }
+  if (!id) return { ok: false, error: 'الطلب بلا كود.' };
+  if (!items || !items.length) return { ok: false, error: 'الطلب بلا أصناف.' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var tab = ordersSheet();
+    var rows = items.map(function (item) {
+      return [
+        id,
+        String(params.created_at || new Date().toISOString()),
+        String(params.customer_name || ''),
+        String(params.customer_phone || ''),
+        String(params.city || ''),
+        String(params.address || '') + (params.notes ? ' — ملاحظات: ' + params.notes : ''),
+        String(params.payment || 'cod'),
+        'new',
+        String(item.id || ''),
+        String(item.name || ''),
+        String(item.price == null ? '' : item.price),
+        String(item.qty == null ? 1 : item.qty),
+        ''
+      ];
+    });
+    tab.getRange(tab.getLastRow() + 1, 1, rows.length, ORDER_HEADERS.length).setValues(rows);
+    return { ok: true, id: id, rows: rows.length };
+  } catch (err) {
+    return { ok: false, error: 'تعذر تسجيل الطلب: ' + err };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function sheet() {

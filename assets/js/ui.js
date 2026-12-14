@@ -3,6 +3,7 @@ import { t } from './i18n.js';
 import { CATEGORIES } from './data/categories.js';
 import { findItem, itemsByCategory } from './data/items.js';
 import { renderDataSourceBanner } from './data/live.js';
+import { refreshNow, wirePullToRefresh } from './refresh.js';
 
 const PATHS = {
   home: '<path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/>',
@@ -34,6 +35,7 @@ const PATHS = {
   moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/>',
   trash: '<path d="M5 7h14"/><path d="M9 7V5h6v2"/><path d="M7 7l1 13h8l1-13"/><path d="M10 11v5"/><path d="M14 11v5"/>',
   shield: '<path d="M12 3.5 19 6v6c0 4-3 7-7 8.5C8 19 5 16 5 12V6l7-2.5Z"/>',
+  refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4.5h-4.5"/>',
 };
 
 export function icon(name, cls = '') {
@@ -266,6 +268,35 @@ export function renderRail(doc, pageId, activeCategoryId = '') {
   return true;
 }
 
+// تسجيل الـservice worker: أي نسخة جديدة بتظهر أول ما الصفحة تفتح.
+export function registerServiceWorker(view) {
+  try {
+    const nav = view && view.navigator;
+    if (!nav || !('serviceWorker' in nav)) return false;
+    nav.serviceWorker.register('sw.js').then((registration) => {
+      if (registration && typeof registration.update === 'function') registration.update().catch(() => {});
+    }).catch(() => {});
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+// زرار «تحديث» صغير في الهيدر: طريقة مضمونة للتحديث لو السحب مش شغال.
+export function renderRefreshButton(doc) {
+  const actions = doc.querySelector('.topbar-actions');
+  if (!actions || actions.querySelector('[data-action="refreshPage"]')) return false;
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.className = 'icon-btn';
+  button.dataset.action = 'refreshPage';
+  button.setAttribute('aria-label', 'تحديث');
+  button.setAttribute('title', 'تحديث');
+  button.innerHTML = icon('refresh');
+  actions.insertBefore(button, actions.firstChild);
+  return true;
+}
+
 // شعار دائري في بداية شريط الغلاف، بلا أي اسم أو علامة.
 export function renderBrand(doc) {
   const bar = doc.querySelector('.topbar');
@@ -282,6 +313,14 @@ export function boot(doc, storage, pageId, options = {}) {
   setActiveNav(doc, pageId);
   renderBrand(doc);
   renderRail(doc, pageId, options.categoryId || '');
+  renderRefreshButton(doc);
+  registerServiceWorker(doc.defaultView);
+  wirePullToRefresh(doc);
+  doc.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="refreshPage"]');
+    if (!button) return;
+    refreshNow(doc);
+  });
   applyTheme(doc, storage);
   applyLang(doc, storage);
   renderDataSourceBanner(doc, options.retryHref || '');

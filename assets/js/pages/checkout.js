@@ -1,5 +1,6 @@
 import { CATEGORIES, findCategory } from '../data/categories.js';
 import { addOrder, clearCart, nextOrderId, readSession } from '../store.js';
+import { callUsers } from '../data/users-api.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton, thumbStyle, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 import { DELIVERY, cartLines } from './cart.js';
@@ -32,7 +33,28 @@ export function showErrors(doc, errors) {
   return Object.keys(errors).length;
 }
 
-export function placeOrder(env = {}) {
+// إرسال الطلب لخدمة المتجر (Apps Script) عشان يتسجل في تبويب «الطلبات» في الشيت.
+export async function sendOrder(order, env = {}) {
+  const result = await callUsers('createOrder', {
+    id: order.id,
+    created_at: order.createdAt,
+    customer_name: order.address.name,
+    customer_phone: order.address.phone,
+    city: order.address.city,
+    address: order.address.address,
+    notes: order.address.notes || '',
+    payment: order.payment,
+    account: order.account || '',
+    total: String(order.total),
+    items: JSON.stringify(order.items || []),
+  }, { fetchImpl: env.fetchImpl });
+  if (!result || !result.ok) {
+    return { ok: false, error: (result && result.error) || 'تعذر إرسال الطلب للمتجر. حاول تاني.' };
+  }
+  return { ok: true, id: result.id || order.id };
+}
+
+export async function placeOrder(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const navigate = env.navigate ?? ((url) => { globalThis.location.assign(url); });
@@ -70,6 +92,12 @@ export function placeOrder(env = {}) {
     account: session ? session.phone : null,
     status: 'new',
   };
+  // الطلب لازم يوصل للمتجر الأول؛ لو الإرسال فشل السلة بتفضل زي ما هي وبنقول للعميل.
+  const sent = await sendOrder(order, env);
+  if (!sent.ok) {
+    toast(doc, sent.error);
+    return { ok: false, reason: 'not-sent', error: sent.error, order };
+  }
   addOrder(storage, order);
   clearCart(storage);
   const url = `order-confirmation.html?order=${order.id}`;
@@ -140,7 +168,7 @@ export async function init(env = {}) {
     doc.querySelector('#f-name').value = session.name;
   }
   doc.addEventListener('click', (event) => {
-    if (event.target.closest('[data-action="placeOrder"]')) placeOrder({ document: doc, storage, navigate: env.navigate });
+    if (event.target.closest('[data-action="placeOrder"]')) placeOrder({ document: doc, storage, navigate: env.navigate, fetchImpl: env.fetchImpl });
   });
   return { lines };
 }
