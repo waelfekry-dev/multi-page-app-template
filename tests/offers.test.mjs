@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadPage, noLoad } from './helpers/dom.mjs';
 import { applyOffers, mapAds, mapOffers, mapSettings, parseCsv, toObjects, offerForItem } from '../assets/js/data/sheet.js';
 import { renderAds, renderOffers } from '../assets/js/pages/home.js';
-import { signIn, writeSessionToken, loadCustomerOrders } from '../assets/js/store.js';
+import { signIn, writeSessionToken, loadCustomerOrders, loadCustomerNotifications } from '../assets/js/store.js';
 import { applySheetData, liveDriverPhone } from '../assets/js/data/live.js';
 import { init as initOrder } from '../assets/js/pages/order.js';
 
@@ -40,9 +40,9 @@ test('العروض: النسبة خصم، والسعر سعر نهائي، وا�
 
 test('العروض: الأخص بيفوز (صنف قبل قسم قبل كل المتجر)', () => {
   const offers = [
-    { id: 'all', kind: 'percent', value: 5, scope: 'كل المتجر' },
-    { id: 'cat', kind: 'percent', value: 20, scope: '1' },
-    { id: 'item', kind: 'percent', value: 30, scope: 'x' },
+    { id: 'all', kind: 'percent', value: 5, scope: 'كل المتجر', target: 'الكل' },
+    { id: 'cat', kind: 'percent', value: 20, scope: 'قسم', target: '1' },
+    { id: 'item', kind: 'percent', value: 30, scope: 'صنف', target: 'x' },
   ];
   const best = offerForItem({ id: 'x', category: '1', price: 100 }, offers, categories, new Date('2026-12-14'));
   assert.equal(best.id, 'item');
@@ -72,25 +72,21 @@ test('العروض: تظهر كشرائح في الرئيسية', () => {
   assert.equal(box.hidden, true);
 });
 
-test('الإعدادات: رقم المندوب يُقرأ من تبويب الإعدادات فقط', () => {
-  const settings = mapSettings(toObjects('settings', parseCsv('المفتاح,القيمة,ملاحظات\nرقم المندوب,01012345678,\nاسم المحل,حلويات,')).objects);
-  assert.equal(settings.driver_phone, '01012345678');
+test('الإعدادات: تُقرأ مفتاح/قيمة من تبويب الإعدادات', () => {
+  const csv = ['المفتاح,القيمة,ملاحظات', 'اسم المحل,حلويات,', 'رقم المحل,01012345678,'].join('\n');
+  const settings = mapSettings(toObjects('settings', parseCsv(csv)).objects);
   assert.equal(settings.shop_name, 'حلويات');
-  applySheetData({ settings });
-  assert.equal(liveDriverPhone(), '01012345678');
-  applySheetData({ settings: {} });
-  assert.equal(liveDriverPhone(), '');
+  assert.equal(settings.shop_phone, '01012345678');
 });
 
 test('صفحة الطلب: رقم المندوب وزرار الاتصال يظهروا بعد الطلب، ويختفوا لو الرقم فاضي', async () => {
   const order = {
     id: 'DEMO-1', createdAt: new Date().toISOString(), status: 'delivering', payment: 'cash',
     address: { name: 'عميل', phone: '01000000001', city: 'c', address: 'a' },
-    items: [{ id: 'p-01', name: 'صنف', price: 100, qty: 1 }], subtotal: 100, delivery: 25, total: 125,
+    items: [{ id: 'p-01', name: 'صنف', price: 100, qty: 1 }], subtotal: 100, delivery: 25, total: 125, driverPhone: '01012345678',
   };
   const first = loadPage('order.html');
   signIn(first.storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
-  applySheetData({ settings: { driver_phone: '01012345678' } });
   first.storage.setItem('demo-app:orders', JSON.stringify([order]));
   await initOrder({ document: first.document, storage: first.storage, load: noLoad, search: '?id=DEMO-1' });
   const call = first.document.querySelector('a[href^="tel:"]');
@@ -100,8 +96,7 @@ test('صفحة الطلب: رقم المندوب وزرار الاتصال يظ�
 
   const second = loadPage('order.html');
   signIn(second.storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
-  applySheetData({ settings: {} });
-  second.storage.setItem('demo-app:orders', JSON.stringify([order]));
+  second.storage.setItem('demo-app:orders', JSON.stringify([{ ...order, driverPhone: '' }]));
   await initOrder({ document: second.document, storage: second.storage, load: noLoad, search: '?id=DEMO-1' });
   assert.equal(second.document.querySelector('a[href^="tel:"]'), null);
   assert.doesNotMatch(second.document.querySelector('#order').textContent, /مندوب التوصيل/);
@@ -136,6 +131,30 @@ test('الطلبات من السيرفر: توكن مرفوض يظهر رسال�
   signIn(storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
   writeSessionToken(storage, 'tok-bad');
   const result = await loadCustomerOrders(storage, { fetchImpl: async () => ({ ok: true, json: async () => ({ ok: false, error: 'الجلسة انتهت. سجّل الدخول تاني.' }) }) });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /الجلسة انتهت/);
+});
+
+test('الإشعارات من السيرفر: بتوصل بالتوكن وبتعرض إشعارات العميل', async () => {
+  const { document, storage } = loadPage('notifications.html');
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
+  writeSessionToken(storage, 'tok-notif');
+  const sink = {};
+  const fetchImpl = async (url, options) => {
+    sink.body = options.body;
+    return { ok: true, json: async () => ({ ok: true, notifications: [{ id: 'n-DEMO-9', type: 'order', title: 'طلبك في الطريق', text: 'طلب DEMO-9 — مندوب التوصيل 01099998888', driverPhone: '01099998888', createdAt: '' }] }) };
+  };
+  const init = (await import('../assets/js/pages/notifications.js')).init;
+  await init({ document, storage, load: noLoad, fetchImpl });
+  assert.match(sink.body, /action=myNotifications/);
+  assert.match(sink.body, /token=tok-notif/);
+  assert.match(document.querySelector('#notif-list').textContent, /01099998888/);
+});
+
+test('الإشعارات من السيرفر: جلسة منتهية ترجع خطأ واضح', async () => {
+  const { storage } = loadPage('notifications.html');
+  writeSessionToken(storage, 'tok-old');
+  const result = await loadCustomerNotifications(storage, { fetchImpl: async () => ({ ok: true, json: async () => ({ ok: false, error: 'الجلسة انتهت. سجّل الدخول تاني.' }) }) });
   assert.equal(result.ok, false);
   assert.match(result.error, /الجلسة انتهت/);
 });

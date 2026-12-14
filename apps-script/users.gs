@@ -269,7 +269,7 @@ function myOrders(params) {
   var phone = phoneFromToken(params.token);
   if (!phone) return { ok: false, error: 'الجلسة انتهت. سجّل الدخول تاني.' };
   var tab = bookOf().getSheetByName('الطلبات');
-  if (!tab || tab.getLastRow() < 2) return { ok: true, orders: [], driverPhone: driverPhone() };
+  if (!tab || tab.getLastRow() < 2) return { ok: true, orders: [] };
   var width = tab.getLastColumn();
   var header = tab.getRange(1, 1, 1, width).getValues()[0].map(function (cell) { return String(cell || '').trim(); });
   var index = function (names) {
@@ -286,6 +286,7 @@ function myOrders(params) {
     payment: index(['payment', 'الدفع']), status: index(['status', 'الحالة']),
     itemId: index(['item_id', 'كود الصنف']), itemName: index(['item_name', 'اسم الصنف']),
     itemPrice: index(['item_price', 'سعر الصنف']), itemQty: index(['item_qty', 'الكمية']),
+    driver: index(['driver_phone', 'هاتف المندوب', 'رقم المندوب']),
   };
   if (col.phone < 0) return { ok: false, error: 'عمود رقم العميل ناقص في تبويب الطلبات.' };
   var rows = tab.getRange(2, 1, tab.getLastRow() - 1, width).getValues();
@@ -300,6 +301,7 @@ function myOrders(params) {
         id: id, createdAt: String(row[col.created] || ''), status: String(row[col.status] || 'new'),
         payment: String(row[col.payment] || 'cash'),
         address: { name: String(row[col.name] || ''), phone: rowPhone, city: String(row[col.city] || ''), address: String(row[col.address] || '') },
+        driverPhone: col.driver >= 0 ? String(row[col.driver] || '').replace(/[^0-9+]/g, '') : '',
         items: [],
       };
     }
@@ -307,7 +309,7 @@ function myOrders(params) {
     if (itemName) byId[id].items.push({ id: String(row[col.itemId] || ''), name: itemName, price: Number(row[col.itemPrice] || 0), qty: Number(row[col.itemQty] || 1) });
   });
   var list = Object.keys(byId).map(function (id) { return byId[id]; });
-  return { ok: true, driverPhone: driverPhone(), orders: list };
+  return { ok: true, orders: list };
 }
 
 function myNotifications(params) {
@@ -318,8 +320,8 @@ function myNotifications(params) {
     return {
       id: 'n-' + order.id, type: 'order', orderId: order.id,
       title: labels[order.status] || 'تحديث على الطلب',
-      text: 'طلب ' + order.id + (result.driverPhone && order.status === 'delivering' ? ' — مندوب التوصيل ' + result.driverPhone : ''),
-      driverPhone: result.driverPhone || '', createdAt: order.createdAt,
+      text: 'طلب ' + order.id + (order.driverPhone && order.status === 'delivering' ? ' — مندوب التوصيل ' + order.driverPhone : ''),
+      driverPhone: order.driverPhone || '', createdAt: order.createdAt,
     };
   });
   return { ok: true, notifications: list };

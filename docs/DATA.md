@@ -119,6 +119,10 @@ export const DATA = {
 
 **العروض (offers):** `id` · `name` · `kind` · `value` · `scope` · `starts` · `ends` · `status` · `description` · `photo`
 
+عمود `target` («الهدف») = كود القسم أو الصنف اللي ينطبق عليه العرض، أو «الكل».
+
 **الإعلانات (ads):** `id` · `text` · `photo` · `link` · `order` · `starts` · `ends` · `status`
+
+**الطلبات:** عمود `driver_phone` («هاتف المندوب») اختياري في كل صف — رقم مندوب التوصيل اللي بيظهر لصاحب الطلب بس.
 
 **الإعدادات (settings):** `key` · `value` — `driver_phone` (رقم المندوب اللي بيظهر للعميل بعد الطلب)، `shop_name`، `shop_phone`.

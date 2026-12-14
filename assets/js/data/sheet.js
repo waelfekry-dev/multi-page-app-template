@@ -6,9 +6,9 @@ export const SHEET_SHAPE = {
   products: ['id', 'name', 'category', 'price', 'old_price', 'rating', 'description', 'unit', 'photo'],
   orders: [
     'id', 'created_at', 'customer_name', 'customer_phone', 'city', 'address', 'payment', 'status',
-    'item_id', 'item_name', 'item_price', 'item_qty',
+    'item_id', 'item_name', 'item_price', 'item_qty', 'driver_phone',
   ],
-  offers: ['id', 'name', 'kind', 'value', 'scope', 'starts', 'ends', 'status', 'description', 'photo'],
+  offers: ['id', 'name', 'kind', 'value', 'scope', 'target', 'starts', 'ends', 'status', 'description', 'photo'],
   ads: ['id', 'text', 'photo', 'link', 'order', 'starts', 'ends', 'status'],
   settings: ['key', 'value'],
 };
@@ -39,6 +39,8 @@ export const HEADER_ALIASES = {
   item_name: ['item_name', 'اسم الصنف', 'اسم العنصر'],
   item_price: ['item_price', 'سعر الصنف', 'سعر الوحدة'],
   item_qty: ['item_qty', 'الكمية'],
+  driver_phone: ['driver_phone', 'هاتف المندوب', 'رقم المندوب'],
+  target: ['target', 'الهدف'],
   kind: ['kind', 'النوع'],
   value: ['value', 'القيمة'],
   scope: ['scope', 'ينطبق على', 'ينطبق'],
@@ -76,6 +78,8 @@ export const HEADER_LABELS = {
   item_name: 'اسم الصنف (item_name)',
   item_price: 'سعر الصنف (item_price)',
   item_qty: 'الكمية (item_qty)',
+  driver_phone: 'هاتف المندوب (driver_phone)',
+  target: 'الهدف (target)',
   kind: 'النوع (kind)',
   value: 'القيمة (value)',
   scope: 'ينطبق على (scope)',
@@ -274,6 +278,7 @@ export function mapOrders(objects) {
         },
         payment: row.payment || 'cash',
         status: row.status || 'new',
+        driverPhone: String(row.driver_phone || '').replace(/[^0-9+]/g, ''),
       });
     }
     const order = byId.get(row.id);
@@ -364,6 +369,7 @@ export function mapOffers(objects) {
       kind: isPrice ? 'price' : 'percent',
       value: Number.isFinite(value) ? value : 0,
       scope: String(row.scope || 'كل المتجر').trim(),
+      target: String(row.target || '').trim(),
       starts: row.starts || '',
       ends: row.ends || '',
       status: row.status || '',
@@ -386,26 +392,33 @@ export function mapAds(objects) {
   })).filter((ad) => ad.text || ad.photo).sort((a, b) => a.order - b.order);
 }
 
+export function offerScope(offer) {
+  const scope = String(offer.scope || '').trim();
+  const target = String(offer.target || '').trim();
+  if (/قسم|category/i.test(scope)) return { kind: 'category', target };
+  if (/صنف|item|product/i.test(scope)) return { kind: 'item', target };
+  if (/كل المتجر|الكل|all/i.test(scope) || (!scope && !target)) return { kind: 'all', target: '' };
+  return { kind: 'target', target: scope };
+}
+
 export function offerForItem(item, offers, categories = [], today = new Date()) {
   const active = (offers || []).filter((offer) => isActiveRow(offer, today) && offer.value > 0);
   const category = (categories || []).find((entry) => entry.id === item.category);
-  const scopeOf = (offer) => String(offer.scope || 'كل المتجر').trim();
-  const isAll = (scope) => !scope || /كل المتجر|الكل|all/i.test(scope);
+  const isAllTarget = (target) => !target || /الكل|كل المتجر|all/i.test(target);
   const matches = (offer) => {
-    const scope = scopeOf(offer);
-    if (isAll(scope)) return true;
-    if (scope === item.id || scope === item.name) return true;
-    if (category && (scope === category.id || scope === category.name)) return true;
-    return false;
+    const { kind, target } = offerScope(offer);
+    if (kind === 'all') return true;
+    if (kind === 'item') return isAllTarget(target) || target === item.id || target === item.name;
+    if (kind === 'category') return Boolean(category) && (isAllTarget(target) || target === category.id || target === category.name);
+    return target === item.id || target === item.name || Boolean(category) && (target === category.id || target === category.name);
   };
   const rank = (offer) => {
-    const scope = scopeOf(offer);
-    if (scope === item.id || scope === item.name) return 0;
-    if (isAll(scope)) return 2;
-    return 1;
+    const kind = offerScope(offer).kind;
+    if (kind === 'item') return 0;
+    if (kind === 'category' || kind === 'target') return 1;
+    return 2;
   };
-  const candidates = active.filter(matches).sort((a, b) => rank(a) - rank(b));
-  return candidates[0] || null;
+  return active.filter(matches).sort((a, b) => rank(a) - rank(b))[0] || null;
 }
 
 export function applyOffers(items, offers, categories, today = new Date()) {

@@ -1,4 +1,4 @@
-import { usersApiEnabled, loginRequest, signupRequest, setPasswordRequest, myOrdersRequest } from './data/users-api.js';
+import { usersApiEnabled, loginRequest, signupRequest, setPasswordRequest, myOrdersRequest, myNotificationsRequest } from './data/users-api.js';
 import { sheetOrders } from './data/live.js';
 // حالة التطبيق: السلة، المفضلة، الإعدادات، الجلسة، الطلبات، الإشعارات.
 // كلها محفوظة في تخزين المتصفح المحلي، ولا تُرسل إلى أي مكان.
@@ -354,4 +354,13 @@ export async function loadCustomerOrders(storage, options = {}) {
     return { ok: true, orders: Array.isArray(result.orders) ? result.orders : [], driverPhone: result.driverPhone || '' };
   }
   return { ok: false, error: (result && result.error) || 'تعذر تحميل طلباتك دلوقتي.' };
+}
+
+// إشعارات العميل من السيرفر: مشتقة من طلبات صاحب التوكن بس.
+export async function loadCustomerNotifications(storage, options = {}) {
+  const token = readSessionToken(storage);
+  if (!token || !usersOnline(options)) return { ok: false, offline: true };
+  const result = await myNotificationsRequest({ token }, { fetchImpl: options.fetchImpl });
+  if (result && result.ok) return { ok: true, notifications: Array.isArray(result.notifications) ? result.notifications : [] };
+  return { ok: false, error: (result && result.error) || 'تعذر تحميل الإشعارات دلوقتي.' };
 }
