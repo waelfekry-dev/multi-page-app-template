@@ -251,7 +251,7 @@ test('بلا تقييم: لا نجمة ولا صفر، والرئيسية بلا
   const home = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(!home.includes('تجريب'), 'الرئيسية لسه فيها كلام تجريبي');
   assert.ok(home.includes('توصيل للمنازل'), 'الرئيسية بلا نص التوصيل');
-  assert.ok(home.includes('اطلب دلوقتي'), 'الرئيسية بلا زر الطلب');
+  assert.ok(home.includes('home-items'), 'الرئيسية بلا شبكة منتجات');
 });
 
 test('الوحدة: تُقرأ من الشيت، وأي قيمة فيها «كيلو» تبقى كيلو وإلا قطعة', () => {

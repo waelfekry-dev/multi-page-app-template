@@ -2,6 +2,7 @@ import { CATEGORIES } from '../data/categories.js';
 import { ITEMS } from '../data/items.js';
 import { boot, escapeHtml, icon, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
 import { liveAds, liveOffers, liveSettings, prepareData } from '../data/live.js';
+import { isActiveRow, offerScope } from '../data/sheet.js';
 
 // النص الافتراضي للشريط الأصفر لما مفيش نص في الإعدادات.
 export const DEFAULT_STRIP_TEXT = 'توصيل للمنازل أو استلام من المحل';
@@ -22,17 +23,19 @@ export function renderCategoryStrip(doc, container, categories) {
   return container.children.length;
 }
 
-// الشريط الأصفر: نص الترحيب ورقم المحل من تبويب «الإعدادات» في الشيت.
-export function renderStrip(doc, container, settings = {}) {
-  if (!container) return { text: '', phone: '' };
-  const text = String(settings.welcome_text || '').trim() || DEFAULT_STRIP_TEXT;
+// الشريط الأصفر = نصوص تبويب «الإعلانات» بالترتيب، ولو مفيش إعلانات يختفي الشريط.
+export function renderStrip(doc, container, ads, settings = {}) {
+  if (!container) return { text: '', phone: '', count: 0 };
+  const texts = (ads || [])
+    .filter((ad) => ad && String(ad.text || '').trim())
+    .map((ad) => String(ad.text).trim());
+  const track = container.querySelector('[data-field="strip-track"]');
+  const label = container.querySelector('[data-field="strip-text"]');
+  const link = container.querySelector('[data-field="strip-phone"]');
   const phoneRaw = String(settings.shop_phone || '').trim();
   const phone = phoneRaw.replace(/[^0-9+]/g, '');
-  const label = container.querySelector('[data-field="strip-text"]');
-  if (label) label.textContent = text;
-  const link = container.querySelector('[data-field="strip-phone"]');
   if (link) {
-    if (phone.length >= 8) {
+    if (phone.length >= 8 && texts.length > 0) {
       link.href = `tel:${phone}`;
       link.textContent = phoneRaw;
       link.hidden = false;
@@ -42,36 +45,46 @@ export function renderStrip(doc, container, settings = {}) {
       link.hidden = true;
     }
   }
-  return { text, phone: phone.length >= 8 ? phone : '' };
+  if (texts.length === 0) {
+    container.hidden = true;
+    if (track) track.innerHTML = '';
+    return { text: '', phone: '', count: 0 };
+  }
+  container.hidden = false;
+  const text = texts.join('   ✦   ');
+  if (label) label.textContent = text;
+  return { text, phone: phone.length >= 8 ? phone : '', count: texts.length };
 }
 
-// البانرات = إعلانات تبويب «الإعلانات»: الصورة والنص، والضغط يروح لقسم أو رابط خارجي.
-export function renderAdSlides(doc, track, ads, categories = []) {
+// البانرات = عروض تبويب «العروض»: صورة العرض واسمه وقيمة الخصم، والضغط يروح للصنف أو القسم.
+export function renderOfferSlides(doc, track, offers, categories = [], today = new Date()) {
   if (!track) return 0;
-  const active = (ads || []).filter((ad) => ad && (ad.text || ad.photo));
-  if (active.length === 0) {
-    // مفيش إعلانات في الشيت: تفضل بانرات التطبيق نفسها (٣) وبتتقلب عادي.
-    return track.children.length;
-  }
+  const active = (offers || []).filter((offer) => offer
+    && (offer.name || offer.photo)
+    && Number(offer.value) > 0
+    && isActiveRow(offer, today));
   track.innerHTML = '';
-  active.forEach((ad) => {
-    const raw = String(ad.link || '').trim();
-    const category = (categories || []).find((entry) => raw && (entry.id === raw || entry.name === raw));
-    const external = /^https?:\/\//i.test(raw);
-    const href = category ? `category.html?id=${category.id}` : (external ? raw : '');
-    const slide = doc.createElement(href ? 'a' : 'div');
-    slide.className = 'slide' + (ad.photo ? ' has-img' : '');
-    if (href) {
-      slide.href = href;
-      if (category) { slide.dataset.nav = ''; slide.dataset.page = 'category'; }
-      else { slide.rel = 'noopener'; slide.target = '_blank'; }
-    }
+  active.forEach((offer) => {
+    const { kind, target } = offerScope(offer);
+    const category = (categories || []).find((entry) => target && (entry.id === target || entry.name === target));
+    let href = 'items.html';
+    let page = 'items';
+    if (kind === 'category' && category) { href = `category.html?id=${category.id}`; page = 'category'; }
+    else if (kind === 'item' && target) { href = `item.html?id=${encodeURIComponent(target)}`; page = 'item'; }
+    const slide = doc.createElement('a');
+    slide.className = 'slide offer-slide' + (offer.photo ? ' has-img' : '');
+    slide.href = href;
+    slide.dataset.nav = '';
+    slide.dataset.page = page;
+    const badge = offer.kind === 'percent' ? `خصم ${offer.value}%` : `${offer.value} ج.م`;
     slide.innerHTML = [
-      ad.photo
-        ? `<span class="slide-bg" style="background-image:url('${escapeHtml(ad.photo)}')"></span>`
-        : `<span class="slide-art" style="--a:#2a3f8e;--b:#132055">${icon('tag')}</span>`,
+      offer.photo
+        ? `<span class="slide-bg" style="background-image:url('${escapeHtml(offer.photo)}')"></span>`
+        : `<span class="slide-art" style="--a:#7a2d48;--b:#3d1526">${icon('gift')}</span>`,
       '<span class="slide-body">',
-      ad.text ? `<h3>${escapeHtml(ad.text)}</h3>` : '',
+      `<span class="slide-badge">${escapeHtml(badge)}</span>`,
+      offer.name ? `<h3>${escapeHtml(offer.name)}</h3>` : '',
+      offer.desc ? `<p>${escapeHtml(offer.desc)}</p>` : '',
       '<span class="slide-cta">اطلب دلوقتي</span>',
       '</span>',
     ].join('');
@@ -231,17 +244,26 @@ export async function init(env = {}) {
   const slider = doc.querySelector('#home-slider');
   const track = doc.querySelector('#home-track');
   const dots = doc.querySelector('#home-dots');
-  const slides = renderAdSlides(doc, track, liveAds(), CATEGORIES);
+  const slides = renderOfferSlides(doc, track, liveOffers(), CATEGORIES);
   renderDots(doc, dots, slides);
+  if (slider) slider.hidden = slides === 0;
   wireCarousel(doc, slider, track, dots);
 
   const stripBox = doc.querySelector('#home-strip');
-  const strip = renderStrip(doc, stripBox, liveSettings());
-  wireMarquee(doc, stripBox, strip.text);
+  const strip = renderStrip(doc, stripBox, liveAds(), liveSettings());
+  if (strip.count > 0) wireMarquee(doc, stripBox, strip.text);
   const grid = doc.querySelector('#home-items');
-  const cards = renderItemGrid(doc, grid, ITEMS, CATEGORIES, storage);
+  // «التشكيلة» في الرئيسية = أصناف تصنيف «التشكيلة» من تبويب التصنيفات، أول ٨ بس.
+  const takkila = CATEGORIES.find((category) => /تشكيل/.test(String(category.name || '')));
+  const list = takkila ? ITEMS.filter((item) => item.category === takkila.id) : ITEMS;
+  const cards = renderItemGrid(doc, grid, list.slice(0, 8), CATEGORIES, storage);
+  const viewAll = doc.querySelector('#home-view-all');
+  if (viewAll) {
+    viewAll.href = takkila ? `category.html?id=${takkila.id}` : 'items.html';
+    viewAll.dataset.page = takkila ? 'category' : 'items';
+  }
   wireCardActions(doc, grid, storage);
-  return { slides, cards, strip, copies: stripBox ? stripBox.querySelectorAll('.strip-item').length : 0 };
+  return { slides, cards, strip, category: takkila ? takkila.id : '', copies: stripBox ? stripBox.querySelectorAll('.strip-item').length : 0 };
 }
 
 if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();

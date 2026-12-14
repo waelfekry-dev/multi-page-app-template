@@ -4,6 +4,7 @@ import { loadPage, click, noLoad } from '../helpers/dom.mjs';
 import { addToCart, writeSettings } from '../../assets/js/store.js';
 import { init } from '../../assets/js/pages/home.js';
 import { ITEMS } from '../../assets/js/data/items.js';
+import { CATEGORIES } from '../../assets/js/data/categories.js';
 import { applySheetData } from '../../assets/js/data/live.js';
 
 const reset = () => applySheetData({ ads: [], settings: {} });
@@ -14,7 +15,8 @@ test('الرئيسية: البانرات فوق وشبكة «التشكيلة» 
   const result = await init({ document, storage, load: noLoad });
 
   assert.equal(document.querySelector('h1').textContent.trim(), 'الرئيسية');
-  assert.equal(result.cards, ITEMS.length, 'الشبكة فيها كل أصناف التشكيلة');
+  assert.equal(result.cards, 8, 'التشكيلة بتعرض ٨ أصناف بس في الرئيسية');
+  assert.equal(document.querySelectorAll('#home-items .item-card').length, 8);
   assert.equal(document.querySelector('#home-content').hidden, false);
   assert.equal(document.querySelector('#home-skeleton').hidden, true);
   assert.ok(document.querySelector('#home-slider'), 'البانرات موجودة');
@@ -23,64 +25,79 @@ test('الرئيسية: البانرات فوق وشبكة «التشكيلة» 
   assert.deepEqual(heads, ['التشكيلة']);
 });
 
-test('الرئيسية: من غير إعلانات في الشيت تفضل بانرات التطبيق وبتتقلب', async () => {
+test('الرئيسية: من غير إعلانات ولا عروض الشريط والبانرات يختفوا', async () => {
   reset();
   const { document, storage } = loadPage('index.html');
   const result = await init({ document, storage, load: noLoad });
-  assert.equal(result.slides, 3, 'بانرات التطبيق الثلاثة');
-  assert.equal(document.querySelectorAll('#home-track .slide').length, 3);
-  assert.equal(document.querySelectorAll('#home-dots i').length, 3, 'دوت لكل بانر');
-  assert.equal(document.querySelector('#home-dots').hidden, false);
+  assert.equal(result.slides, 0, 'مفيش عروض');
+  assert.equal(result.strip.count, 0, 'مفيش إعلانات');
+  assert.equal(document.querySelector('#home-strip').hidden, true, 'الشريط مختفي');
+  assert.equal(document.querySelector('#home-slider').hidden, true, 'البانرات مختفية');
+  assert.equal(document.querySelector('#home-dots').hidden, true);
 });
 
-test('الرئيسية: إعلانات الشيت بتبقى هي البانرات بالصورة والنص والرابط', async () => {
+test('الرئيسية: الشريط الأصفر بيعرض نصوص الإعلانات بالترتيب ماركي', async () => {
   applySheetData({
     ads: [
-      { id: 'a1', text: 'خصم الكنافة', photo: 'https://example.test/kanafa.jpg', link: 'أحذية', order: 1 },
-      { id: 'a2', text: 'توصيل مجاني', photo: '', link: 'https://example.test/offer', order: 2 },
-      { id: 'a3', text: 'إعلان بدون رابط', photo: '', link: '', order: 3 },
+      { id: 'a1', text: 'توصيل مجاني فوق 200 جنيه', photo: '', link: '', order: 1 },
+      { id: 'a2', text: 'خصم على الكنافة', photo: '', link: '', order: 2 },
     ],
+    settings: {},
   });
   const { document, storage } = loadPage('index.html');
   const result = await init({ document, storage, load: noLoad });
   reset();
 
-  assert.equal(result.slides, 3, 'كل صف إعلان بانر');
+  assert.equal(result.strip.count, 2);
+  const strip = document.querySelector('#home-strip');
+  assert.equal(strip.hidden, false);
+  const first = strip.querySelector('[data-field="strip-text"]').textContent;
+  assert.match(first, /توصيل مجاني فوق 200 جنيه/);
+  assert.match(first, /خصم على الكنافة/);
+  assert.ok(first.indexOf('توصيل مجاني') < first.indexOf('خصم على الكنافة'), 'الترتيب زي الشيت');
+  assert.ok(strip.querySelectorAll('.strip-item').length >= 2, 'النص متكرر للماركي');
+});
+
+test('الرئيسية: بانرات العروض بالصورة والاسم وقيمة الخصم وبتوصل للصنف أو القسم', async () => {
+  applySheetData({
+    offers: [
+      { id: 'o1', name: 'خصم الكنافة', kind: 'percent', value: 15, scope: 'قسم', target: 'أحذية', photo: 'https://example.test/o1.jpg', desc: '', status: 'مفعّل' },
+      { id: 'o2', name: 'تورتة بسعر خاص', kind: 'price', value: 100, scope: 'صنف', target: 'p-01', photo: '', desc: '', status: 'مفعّل' },
+      { id: 'o3', name: 'عرض على كل المتجر', kind: 'percent', value: 5, scope: 'كل المتجر', target: 'الكل', photo: '', desc: '', status: 'مفعّل' },
+    ],
+    settings: {},
+  });
+  const { document, storage } = loadPage('index.html');
+  const result = await init({ document, storage, load: noLoad });
+  reset();
+
+  assert.equal(result.slides, 3, 'كل عرض بانر');
   const slides = [...document.querySelectorAll('#home-track .slide')];
   assert.equal(slides.length, 3);
+  assert.equal(document.querySelector('#home-slider').hidden, false);
+  assert.ok(slides[0].querySelector('.slide-bg'), 'صورة العرض خلفية البانر');
   assert.match(slides[0].textContent, /خصم الكنافة/);
-  assert.ok(slides[0].querySelector('.slide-bg'), 'صورة الإعلان خلفية البانر');
-  assert.equal(slides[0].dataset.page, 'category', 'الرابط لقسم داخل التطبيق');
-  assert.equal(slides[0].getAttribute('href'), 'category.html?id=shoes', 'اسم القسم في الشيت بيروح لصفحة القسم');
-  assert.equal(slides[1].getAttribute('href'), 'https://example.test/offer');
-  assert.equal(slides[2].getAttribute('href'), null, 'إعلان بدون رابط مبيروحش مكان');
-  assert.equal(document.querySelectorAll('#home-dots i').length, 3, 'دوت لكل بانر');
-  assert.equal(document.querySelector('#home-dots').hidden, false);
+  assert.match(slides[0].querySelector('.slide-badge').textContent, /خصم 15%/);
+  assert.equal(slides[0].getAttribute('href'), 'category.html?id=shoes', 'عرض القسم يروح لصفحة القسم');
+  assert.equal(slides[1].getAttribute('href'), 'item.html?id=p-01', 'عرض الصنف يروح لصفحة الصنف');
+  assert.match(slides[1].querySelector('.slide-badge').textContent, /100 ج\.م/);
+  assert.equal(slides[2].getAttribute('href'), 'items.html', 'عرض كل المتجر يروح للتشكيلة');
+  assert.match(slides[0].textContent, /اطلب دلوقتي/);
+  assert.equal(document.querySelectorAll('#home-dots i').length, 3);
 });
 
-test('الرئيسية: الشريط الأصفر بياخد نص الترحيب ورقم المحل من الإعدادات', async () => {
-  applySheetData({ settings: { welcome_text: 'أهلاً بيك في محل الحلويات', shop_phone: '01001234567' } });
+test('الرئيسية: العرض المنتهي مش بيظهر كبانر', async () => {
+  applySheetData({
+    offers: [
+      { id: 'old', name: 'عرض قديم', kind: 'percent', value: 50, scope: 'كل المتجر', target: 'الكل', photo: '', desc: '', starts: '2020-01-01', ends: '2020-02-01', status: 'مفعّل' },
+    ],
+    settings: {},
+  });
   const { document, storage } = loadPage('index.html');
   const result = await init({ document, storage, load: noLoad });
   reset();
-
-  assert.equal(result.strip.text, 'أهلاً بيك في محل الحلويات');
-  const strip = document.querySelector('#home-strip');
-  assert.match(strip.textContent, /أهلاً بيك في محل الحلويات/);
-  const phone = strip.querySelector('[data-field="strip-phone"]');
-  assert.equal(phone.hidden, false);
-  assert.equal(phone.getAttribute('href'), 'tel:01001234567');
-  assert.match(phone.textContent, /01001234567/);
-  assert.ok(strip.querySelectorAll('.strip-item').length >= 2, 'النص متكرر عشان الماركي يلف بسلاسة');
-});
-
-test('الرئيسية: من غير إعدادات يرجع النص الافتراضي ومفيش رقم', async () => {
-  reset();
-  const { document, storage } = loadPage('index.html');
-  const result = await init({ document, storage, load: noLoad });
-  assert.equal(result.strip.text, 'توصيل للمنازل أو استلام من المحل');
-  assert.equal(result.strip.phone, '');
-  assert.equal(document.querySelector('[data-field="strip-phone"]').hidden, true);
+  assert.equal(result.slides, 0);
+  assert.equal(document.querySelector('#home-slider').hidden, true);
 });
 
 test('الرئيسية: عداد السلة يعكس ما في التخزين', async () => {
@@ -117,4 +134,35 @@ test('الرئيسية: مفيش قسم عروض ولا شريط إعلانات 
   const badge = document.querySelector('#home-items .badge-off');
   assert.ok(badge, 'الخصم لازم يبان على كارت المنتج');
   assert.match(badge.textContent, /خصم/);
+});
+
+test('الرئيسية: التشكيلة بتعرض أصناف تصنيف «التشكيله» بس وزرار شوف الكل يروحله', async () => {
+  const cats = [...CATEGORIES];
+  const items = [...ITEMS];
+  applySheetData({
+    categories: [
+      { id: '7', name: 'التشكيله', icon: 'box', a: '#f9a8d4', b: '#ffffff' },
+      { id: '4', name: 'شرقى', icon: 'box', a: '#e9d5ff', b: '#ffffff' },
+    ],
+    items: [
+      { id: 'a1', name: 'دونات', category: '7', price: 20, rating: 4 },
+      { id: 'a2', name: 'إكلير', category: '7', price: 25, rating: 4 },
+      { id: 'b1', name: 'بسبوسة', category: '4', price: 30, rating: 4 },
+    ],
+    ads: [],
+    offers: [],
+    settings: {},
+  });
+  const { document, storage } = loadPage('index.html');
+  const result = await init({ document, storage, load: noLoad });
+  applySheetData({ categories: cats, items, ads: [], offers: [], settings: {} });
+
+  assert.equal(result.category, '7', 'التشكيلة اتحددت من تبويب التصنيفات');
+  assert.equal(result.cards, 2, 'أصناف التشكيلة بس');
+  const names = [...document.querySelectorAll('#home-items .item-card')].map((card) => card.textContent);
+  assert.ok(names.every((text) => /دونات|إكلير/.test(text)));
+  assert.ok(names.every((text) => !/بسبوسة/.test(text)), 'منتجات شرقى مش في التشكيلة');
+  const all = document.querySelector('#home-view-all');
+  assert.equal(all.getAttribute('href'), 'category.html?id=7', 'شوف الكل يفتح تصنيف التشكيلة');
+  assert.match(all.textContent, /شوف الكل/);
 });
