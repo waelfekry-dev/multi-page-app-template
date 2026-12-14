@@ -1,4 +1,4 @@
-import { ROLE_HOME, signIn } from '../store.js';
+import { ROLE_HOME, authenticate, signIn, writeSessionToken } from '../store.js';
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
@@ -21,7 +21,7 @@ export function showErrors(doc, errors) {
   return Object.keys(errors).length;
 }
 
-export function submitLogin(env = {}) {
+export async function submitLogin(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const navigate = env.navigate ?? ((url) => { globalThis.location.assign(url); });
@@ -33,8 +33,15 @@ export function submitLogin(env = {}) {
     return { ok: false, errors };
   }
   showErrors(doc, {});
-  const roleInput = doc.querySelector('input[name="role"]:checked');
-  const session = signIn(storage, { phone: doc.querySelector('#f-phone').value.trim(), role: roleInput ? roleInput.value : 'customer' });
+  const phone = doc.querySelector('#f-phone').value.trim();
+  const check = await authenticate(storage, phone, doc.querySelector('#f-password').value, { fetchImpl: env.fetchImpl });
+  if (!check.ok) {
+    showErrors(doc, { [check.field]: check.error });
+    toast(doc, 'راجع البيانات');
+    return { ok: false, errors: { [check.field]: check.error } };
+  }
+  writeSessionToken(storage, check.token || '');
+  const session = signIn(storage, { phone: check.user.phone, role: check.user.role, name: check.user.name });
   const next = new URLSearchParams(search || '').get('next');
   const fallback = ROLE_HOME[session.role] || 'account.html';
   const url = next && /^[a-z-]+\.html/.test(next) ? next : fallback;
@@ -56,9 +63,9 @@ export async function init(env = {}) {
   hideSkeleton(skeleton);
   wrapper.hidden = false;
   const form = doc.querySelector('#login-form');
-  if (form) form.addEventListener('submit', (event) => { event.preventDefault(); submitLogin({ document: doc, storage, navigate: env.navigate, search: env.search }); });
+  if (form) form.addEventListener('submit', (event) => { event.preventDefault(); submitLogin({ document: doc, storage, navigate: env.navigate, search: env.search, fetchImpl: env.fetchImpl }); });
   doc.addEventListener('click', (event) => {
-    if (event.target.closest('[data-action="submitLogin"]')) submitLogin({ document: doc, storage, navigate: env.navigate, search: env.search });
+    if (event.target.closest('[data-action="submitLogin"]')) submitLogin({ document: doc, storage, navigate: env.navigate, search: env.search, fetchImpl: env.fetchImpl });
   });
   return true;
 }

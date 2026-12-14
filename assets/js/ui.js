@@ -25,8 +25,15 @@ const PATHS = {
   bottle: '<path d="M10 3h4v3l2 3v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V9l2-3V3Z"/><path d="M8 13h8"/>',
   glasses: '<circle cx="7" cy="14" r="3"/><circle cx="17" cy="14" r="3"/><path d="M10 14h4"/><path d="m4.5 11 1.5-3h3"/><path d="m19.5 11-1.5-3h-3"/>',
   chevron: '<path d="m14 6-6 6 6 6"/>',
+  cake: '<path d="M4 20h16"/><path d="M5 20v-6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v6"/><path d="M12 8V5"/><path d="M12 3.5v.01"/>',
+  gift: '<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M4 13h16"/><path d="M12 9v11"/>',
+  candy: '<circle cx="12" cy="12" r="5"/><path d="m7 9-3-2v10l3-2"/><path d="m17 9 3-2v10l-3-2"/>',
+  icecream: '<path d="M8 10a4 4 0 0 1 8 0Z"/><path d="M9 10h6l-3 8-3-8Z"/>',
   plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
+  moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/>',
+  trash: '<path d="M5 7h14"/><path d="M9 7V5h6v2"/><path d="M7 7l1 13h8l1-13"/><path d="M10 11v5"/><path d="M14 11v5"/>',
+  shield: '<path d="M12 3.5 19 6v6c0 4-3 7-7 8.5C8 19 5 16 5 12V6l7-2.5Z"/>',
 };
 
 export function icon(name, cls = '') {
@@ -138,6 +145,23 @@ export function qtyLabel(qty, unit) {
   return `${value} كيلو`;
 }
 
+
+// سعر البطاقة الضيقة: نص مختصر «عند الطلب» بدل الجملة الطويلة اللي بتتقص جوه الكارت.
+export function cardPrice(item) {
+  if (!item || item.price === null || item.price === undefined || item.price === '') {
+    return '<span class="price on-request">عند الطلب</span>';
+  }
+  return price(item.price);
+}
+
+// شارة الخصم: نسبة محسوبة من السعر القديم.
+export function discountBadge(item) {
+  if (!item || !item.oldPrice || !item.price || Number(item.oldPrice) <= Number(item.price)) return '';
+  const percent = Math.round((1 - Number(item.price) / Number(item.oldPrice)) * 100);
+  if (!Number.isFinite(percent) || percent <= 0) return '';
+  return `<span class="badge-off">خصم ${percent}%</span>`;
+}
+
 export function stars(rating) {
   const value = Number(rating);
   // بلا تقييم: لا نجمة ولا صفر — البطاقة تفضل نضيفة.
@@ -170,7 +194,7 @@ export function itemCard(doc, item, category, storage) {
     : icon(category.icon);
   card.querySelector('[data-field="name"]').textContent = item.name;
   card.querySelector('[data-field="category"]').textContent = item.unit === 'كيلو' ? `${category.name} · كيلو` : category.name;
-  card.querySelector('[data-field="price"]').innerHTML = `${price(item.price)}${item.oldPrice ? `<span class="price old">${price(item.oldPrice)}</span>` : ''}`;
+  card.querySelector('[data-field="price"]').innerHTML = `${cardPrice(item)}${item.oldPrice ? `<span class="price old">${price(item.oldPrice)}</span>` : ''}${discountBadge(item)}`;
   card.querySelector('[data-field="rating"]').innerHTML = stars(item.rating);
   const add = card.querySelector('[data-action="addToCartFromCard"]');
   if (add) add.dataset.id = item.id;
@@ -196,6 +220,7 @@ export function renderItemGrid(doc, container, items, categories, storage) {
 const CUSTOMER_PAGES = new Set([
   'home', 'categories', 'category', 'items', 'item', 'search', 'favorites', 'cart', 'checkout',
   'order-confirmation', 'orders', 'order', 'account', 'login', 'settings', 'notifications', 'help', 'about',
+  'edit-profile', 'change-password', 'delete-data', 'privacy',
 ]);
 
 // عمود التصنيفات الجانبي: تنقّل دائم في صفحات العميل، ولكل تصنيف صورته الدائرية.

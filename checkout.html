@@ -46,12 +46,7 @@
           </div>
           <div class="field" data-field="city">
             <label for="f-city">مدينة التوصيل</label>
-            <select id="f-city" class="select">
-              <option value="">اختر المدينة</option>
-              <option value="city-1">مدينة ١ (تجريبي)</option>
-              <option value="city-2">مدينة ٢ (تجريبي)</option>
-              <option value="city-3">مدينة ٣ (تجريبي)</option>
-            </select>
+            <input id="f-city" class="input" type="text" autocomplete="address-level2" placeholder="اكتب المدينة">
             <span class="error-text" id="err-city"></span>
           </div>
           <div class="field" data-field="address">
@@ -66,8 +61,6 @@
           <div class="field" data-field="payment">
             <span class="label">طريقة الدفع</span>
             <label class="radio-card"><input type="radio" name="payment" value="cod" checked><span>الدفع عند الاستلام</span></label>
-            <label class="radio-card"><input type="radio" name="payment" value="card"><span>بطاقة (تجريبي)</span></label>
-            <label class="radio-card"><input type="radio" name="payment" value="wallet"><span>محفظة إلكترونية (تجريبي)</span></label>
             <span class="error-text" id="err-payment"></span>
           </div>
           <button class="btn btn-primary btn-block" type="button" data-action="placeOrder" data-i18n="action.placeOrder">تأكيد الطلب</button>

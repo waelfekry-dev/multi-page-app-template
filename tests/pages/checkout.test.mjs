@@ -40,13 +40,12 @@ test('الدفع: يقبل البيانات الصحيحة وينشئ طلباً
   await init({ document, storage, load: noLoad, navigate: (url) => navigations.push(url) });
 
   fillCheckout(document);
-  document.querySelector('input[name="payment"][value="card"]').checked = true;
   click(dom, document.querySelector('[data-action="placeOrder"]'));
 
   const orders = readOrders(storage);
   assert.equal(orders.length, 1);
   assert.equal(orders[0].items.length, 2);
-  assert.equal(orders[0].payment, 'card');
+  assert.equal(orders[0].payment, 'cod');
   assert.equal(orders[0].total, 320 * 2 + 720 + 25);
   assert.equal(readCart(storage).length, 0);
   assert.deepEqual(navigations, [`order-confirmation.html?order=${orders[0].id}`]);

@@ -27,9 +27,16 @@
         <span data-i18n="ph.search">ابحث باسم العنصر…</span>
       </a>
 
-      <div class="strip"><span class="star">✦</span><span>توصيل للمنازل أو استلام من المحل</span></div>
+      <div class="strip" id="home-strip">
+        <span class="star" aria-hidden="true">✦</span>
+        <div class="strip-marquee">
+          <div class="strip-track" data-field="strip-track"><span class="strip-item" data-field="strip-text">توصيل للمنازل أو استلام من المحل</span></div>
+        </div>
+        <a class="strip-phone" data-field="strip-phone" href="tel:" hidden></a>
+      </div>
 
-      <div class="slider" id="home-slider" aria-label="عروض">
+      <div class="slider" id="home-slider" aria-label="إعلانات المتجر">
+        <div class="slider-track" id="home-track">
         <a class="slide" href="items.html" data-nav data-page="items" style="--a:#7a2d48;--b:#3d1526">
           <span class="slide-art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-9.2A3.8 3.8 0 0 1 12 8a3.8 3.8 0 0 1 7 2.8C19 15.6 12 20 12 20Z"/></svg></span>
           <span class="slide-body">
@@ -54,15 +61,14 @@
             <span class="slide-cta">افتح التصنيفات</span>
           </span>
         </a>
+        </div>
       </div>
-      <div class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+      <div class="dots" id="home-dots" aria-hidden="true"><i class="on"></i></div>
 
       <div id="home-skeleton" class="skeleton-wrap" style="margin-top:16px"></div>
 
       <section id="home-content" hidden>
-        <div class="section-head"><h2>التصنيفات</h2><a href="categories.html" data-nav data-page="categories" data-i18n="action.viewAll">الكل</a></div>
-        <div id="home-categories" class="cat-strip"></div>
-        <div class="section-head"><h2>الأكثر طلباً</h2><a href="items.html" data-nav data-page="items" data-i18n="action.viewAll">الكل</a></div>
+        <div class="section-head"><h2>التشكيلة</h2><a href="items.html" data-nav data-page="items" data-i18n="action.viewAll">الكل</a></div>
         <div id="home-items" class="grid"></div>
       </section>
 

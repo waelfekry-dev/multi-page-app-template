@@ -64,6 +64,12 @@ export function renderOrder(env = {}) {
       return `<div class="step ${state}"><span class="bul"></span><div><div class="strong">${step.label}</div><div class="muted small">${index <= activeIndex ? 'تم' : 'في الانتظار'}</div></div></div>`;
     }),
     '</div>',
+    order.driverPhone ? [
+      '<div class="summary" style="margin-top:14px">',
+      '<div class="line"><span>مندوب التوصيل</span><span dir="ltr">' + escapeHtml(order.driverPhone) + '</span></div>',
+      `<a class="btn btn-primary btn-block" style="margin-top:10px" href="tel:${escapeHtml(order.driverPhone)}">اتصل بالمندوب</a>`,
+      '</div>',
+    ].join('') : '',
     '<div class="row" style="margin-top:18px">',
     '<a class="btn btn-block" href="orders.html" data-nav data-page="orders">كل الطلبات</a>',
     '<a class="btn btn-ghost btn-block" href="index.html" data-nav data-page="home">الرئيسية</a>',

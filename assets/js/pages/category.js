@@ -39,7 +39,7 @@ export async function init(env = {}) {
     return { category: null, cards: 0 };
   }
 
-  head.innerHTML = `<h2>${category.name}</h2><p class="page-intro">${itemsByCategory(category.id).length} عنصر تجريبي في هذا التصنيف.</p>`;
+  head.innerHTML = `<h2>${category.name}</h2><p class="page-intro">${itemsByCategory(category.id).length} ${itemsByCategory(category.id).length === 1 ? 'صنف' : 'أصناف'} في هذا التصنيف.</p>`;
   const cards = renderItemGrid(doc, grid, itemsByCategory(category.id), CATEGORIES, storage);
   wireCardActions(doc, grid, storage);
   return { category: category.id, cards };

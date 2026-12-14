@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, click, noLoad, fillCheckout } from './helpers/dom.mjs';
+import { loadPage, click, noLoad, fillCheckout, flush } from './helpers/dom.mjs';
 import { readCart, readFavorites, readOrders, readSession } from '../assets/js/store.js';
 import { init as initItems } from '../assets/js/pages/items.js';
 import { init as initCart } from '../assets/js/pages/cart.js';
@@ -28,7 +28,9 @@ test('تدفق الشراء: إضافة من القائمة ← السلة ← �
 
   const card = items.document.querySelector('#items .card[data-item-id="p-05"]');
   click(items.dom, card.querySelector('[data-action="addToCartFromCard"]'));
+  await flush();
   click(items.dom, card.querySelector('[data-action="addToCartFromCard"]'));
+  await flush();
   assert.deepEqual(readCart(items.storage), [{ id: 'p-05', qty: 2 }]);
 
   const cart = loadPage('cart.html');
@@ -44,6 +46,7 @@ test('تدفق الشراء: إضافة من القائمة ← السلة ← �
   await initCheckout({ document: checkout.document, storage: checkout.storage, load: noLoad, navigate: (url) => navigations.push(url) });
   fillCheckout(checkout.document);
   click(checkout.dom, checkout.document.querySelector('[data-action="placeOrder"]'));
+  await flush();
 
   const orders = readOrders(checkout.storage);
   assert.equal(orders.length, 1);
@@ -66,19 +69,20 @@ test('تدفق الشراء: إضافة من القائمة ← السلة ← �
 test('تدفق الدخول: تسجيل الدخول ثم ظهور الحساب والطلبات', async () => {
   const login = loadPage('login.html');
   const navigations = [];
-  await initLogin({ document: login.document, storage: login.storage, load: noLoad, navigate: (url) => navigations.push(url), search: '' });
-  login.document.querySelector('#f-phone').value = '01000000000';
+  await initLogin({ document: login.document, storage: login.storage, load: noLoad, navigate: (url) => navigations.push(url), search: '', fetchImpl: null });
+  login.document.querySelector('#f-phone').value = '01000000001';
   login.document.querySelector('#f-password').value = '1234';
   click(login.dom, login.document.querySelector('[data-action="submitLogin"]'));
+  await flush();
 
-  assert.equal(readSession(login.storage).phone, '01000000000');
+  assert.equal(readSession(login.storage).phone, '01000000001');
   assert.deepEqual(navigations, ['account.html']);
 
   const account = loadPage('account.html');
   carry(login.storage, account.storage);
   await initAccount({ document: account.document, storage: account.storage, load: noLoad });
   assert.equal(account.document.querySelector('#profile').hidden, false);
-  assert.match(account.document.querySelector('#profile').textContent, /01000000000/);
+  assert.match(account.document.querySelector('#profile').textContent, /01000000001/);
 });
 
 test('تدفق البحث: كتابة كلمة ثم فتح النتيجة', async () => {
@@ -105,6 +109,7 @@ test('تدفق المفضلة: القلب على البطاقة ثم ظهوره�
   const card = home.document.querySelector('#home-items .card');
   const id = card.dataset.itemId;
   click(home.dom, card.querySelector('[data-action="toggleFavoriteFromCard"]'));
+  await flush();
   assert.deepEqual(readFavorites(home.storage), [id]);
 
   const favorites = loadPage('favorites.html');

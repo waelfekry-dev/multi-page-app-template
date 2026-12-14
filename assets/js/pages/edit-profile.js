@@ -1,0 +1,74 @@
+import { EGYPT_PHONE, readSession, setUserName, setUserPhone, signIn } from '../store.js';
+import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
+import { prepareData } from '../data/live.js';
+
+function value(doc, selector) {
+  const input = doc.querySelector(selector);
+  return input ? input.value.trim() : '';
+}
+
+function clearErrors(doc) {
+  ['name', 'phone'].forEach((key) => {
+    const box = doc.querySelector(`#err-${key}`);
+    if (box) box.textContent = '';
+    const wrap = doc.querySelector(`[data-field="${key}"]`);
+    if (wrap) wrap.classList.remove('invalid');
+  });
+}
+
+function fail(doc, key, message) {
+  const box = doc.querySelector(`#err-${key}`);
+  if (box) box.textContent = message;
+  const wrap = doc.querySelector(`[data-field="${key}"]`);
+  if (wrap) wrap.classList.add('invalid');
+  toast(doc, 'راجع البيانات');
+  return { ok: false, errors: { [key]: message } };
+}
+
+export function saveProfile(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
+  const navigate = env.navigate ?? ((url) => { globalThis.location.assign(url); });
+  const session = readSession(storage);
+  clearErrors(doc);
+  if (!session) return { ok: false, errors: { session: 'مش مسجل الدخول' } };
+  const name = value(doc, '#f-name');
+  const phone = value(doc, '#f-phone');
+  if (name.length < 2) return fail(doc, 'name', 'الاسم قصير جداً.');
+  if (!EGYPT_PHONE.test(phone)) return fail(doc, 'phone', 'رقم الهاتف غير صحيح (11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015).');
+  if (phone !== session.phone) {
+    const moved = setUserPhone(storage, session.phone, phone);
+    if (!moved.ok) return fail(doc, 'phone', moved.error);
+  }
+  const named = setUserName(storage, phone, name);
+  if (!named.ok) return fail(doc, 'name', named.error);
+  signIn(storage, { phone: named.user.phone, role: named.user.role, name: named.user.name });
+  toast(doc, 'تم حفظ بياناتك');
+  navigate('account.html');
+  return { ok: true, user: named.user };
+}
+
+export async function init(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
+  const load = env.load ?? loadDelay;
+  await prepareData(env);
+  boot(doc, storage, 'edit-profile');
+  const skeleton = doc.querySelector('#page-skeleton');
+  if (skeleton) showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
+  await load();
+  if (skeleton) hideSkeleton(skeleton);
+  const session = readSession(storage);
+  const nameInput = doc.querySelector('#f-name');
+  const phoneInput = doc.querySelector('#f-phone');
+  if (session && nameInput) nameInput.value = session.name || '';
+  if (session && phoneInput) phoneInput.value = session.phone || '';
+  doc.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="saveProfile"]');
+    if (!button) return;
+    saveProfile({ document: doc, storage, navigate: env.navigate });
+  });
+  return { session: session ? session.phone : null };
+}
+
+if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();

@@ -1,6 +1,6 @@
-import { readOrders, readSession } from '../store.js';
+import { loadCustomerOrders, readOrders, readSession } from '../store.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton } from '../ui.js';
-import { prepareData } from '../data/live.js';
+import { applySheetData, prepareData } from '../data/live.js';
 
 const STATUS = {
   new: { label: 'جديد', cls: 'ok' },
@@ -25,7 +25,7 @@ export function renderOrders(env = {}) {
   }
   if (gate) gate.hidden = true;
 
-  const orders = readOrders(storage);
+  const orders = Array.isArray(env.orders) ? env.orders : readOrders(storage);
   list.innerHTML = '';
   list.hidden = false;
   if (orders.length === 0) {
@@ -34,7 +34,7 @@ export function renderOrders(env = {}) {
     empty.appendChild(emptyState(doc, {
       ico: 'box',
       title: 'لا توجد طلبات بعد',
-      text: 'أول طلب تجريبي سيظهر هنا.',
+      text: 'أول طلب هيظهر هنا.',
       actionLabel: 'تصفح العناصر',
       actionHref: 'items.html',
       actionPage: 'items',
@@ -71,7 +71,9 @@ export async function init(env = {}) {
   showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
   await load();
   hideSkeleton(skeleton);
-  return renderOrders({ document: doc, storage });
+  const online = await loadCustomerOrders(storage, { fetchImpl: env.fetchImpl });
+  if (online.ok && online.driverPhone) applySheetData({ settings: { driver_phone: online.driverPhone } });
+  return renderOrders({ document: doc, storage, orders: online.ok ? online.orders : undefined });
 }
 
 if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();

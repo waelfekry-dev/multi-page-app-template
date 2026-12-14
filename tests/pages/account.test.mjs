@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, click, noLoad } from '../helpers/dom.mjs';
-import { readSession, signIn } from '../../assets/js/store.js';
+import { loadPage, click, noLoad, flush } from '../helpers/dom.mjs';
+import { readSession, readSettings, signIn } from '../../assets/js/store.js';
+import { APP } from '../../assets/js/config.js';
+
+const APP_VERSION = APP.version;
 import { init } from '../../assets/js/pages/account.js';
 
 test('الحساب: بدون جلسة تعرض دعوة لتسجيل الدخول', async () => {
   const { document, storage } = loadPage('account.html');
-  const result = await init({ document, storage, load: noLoad });
+  const result = await init({ document, storage, load: noLoad, fetchImpl: null });
   assert.equal(result.session, null);
   assert.equal(document.querySelector('#guest').hidden, false);
   assert.equal(document.querySelector('#profile').hidden, true);
@@ -15,7 +18,7 @@ test('الحساب: بدون جلسة تعرض دعوة لتسجيل الدخو�
 test('الحساب: مع جلسة تعرض الملف والروابط', async () => {
   const { document, storage } = loadPage('account.html');
   signIn(storage, { phone: '01000000000' });
-  const result = await init({ document, storage, load: noLoad });
+  const result = await init({ document, storage, load: noLoad, fetchImpl: null });
 
   assert.equal(result.session, '01000000000');
   assert.equal(document.querySelector('#profile').hidden, false);
@@ -28,10 +31,63 @@ test('الحساب: مع جلسة تعرض الملف والروابط', async (
 test('الحساب: تسجيل الخروج يمسح الجلسة ويعيد الحالة', async () => {
   const { dom, document, storage } = loadPage('account.html');
   signIn(storage, { phone: '01000000000' });
-  await init({ document, storage, load: noLoad });
+  await init({ document, storage, load: noLoad, fetchImpl: null });
 
+  click(dom, document.querySelector('[data-action="askSignOut"]'));
+  await flush();
+  assert.equal(readSession(storage) === null, false, 'الخروج يحتاج تأكيد');
   click(dom, document.querySelector('[data-action="signOut"]'));
+  await flush();
 
   assert.equal(readSession(storage), null);
   assert.equal(document.querySelector('#guest').hidden, false);
+});
+
+test('الحساب: فوق الصفحة الاسم والرقم وكلمة السر بالنقط', async () => {
+  const { document, storage } = loadPage('account.html');
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'وائل' });
+  await init({ document, storage, load: noLoad, fetchImpl: null });
+
+  assert.equal(document.querySelector('#acct-name').textContent.trim(), 'وائل');
+  assert.equal(document.querySelector('#acct-phone').textContent.trim(), '01000000001');
+  const pass = document.querySelector('#acct-pass').textContent.trim();
+  assert.equal(pass, '••••••••', 'كلمة السر مخفية بنقط');
+  assert.equal(/[0-9a-z]/i.test(pass), false, 'مفيش أي حرف من كلمة السر ظاهر');
+});
+
+test('الحساب: ترتيب الإعدادات الستة زي المطلوب', async () => {
+  const { document, storage } = loadPage('account.html');
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'وائل' });
+  await init({ document, storage, load: noLoad, fetchImpl: null });
+
+  const titles = [...document.querySelectorAll('#profile .list-row .title')]
+    .map((el) => el.textContent.trim())
+    .slice(0, 6);
+  assert.deepEqual(titles, [
+    'تعديل البيانات الشخصية',
+    'تغيير كلمة السر',
+    'المظهر',
+    'حذف البيانات أو مسح التخزين المؤقت',
+    'الإصدار',
+    'سياسة الخصوصية',
+  ]);
+  const links = [...document.querySelectorAll('#profile a')].map((a) => a.getAttribute('href'));
+  for (const href of ['edit-profile.html', 'change-password.html', 'delete-data.html', 'privacy.html']) {
+    assert.ok(links.includes(href), `رابط ${href}`);
+  }
+  assert.equal(document.querySelector('#acct-version').textContent.trim(), APP_VERSION);
+});
+
+test('الحساب: تغيير المظهر من الإعدادات بيطبق فورًا ويُحفظ', async () => {
+  const { dom, document, storage } = loadPage('account.html');
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'وائل' });
+  await init({ document, storage, load: noLoad, fetchImpl: null });
+  const dark = document.querySelector('input[name="acct-theme"][value="dark"]');
+  dark.checked = true;
+  const event = document.createEvent('Event');
+  event.initEvent('change', true, true);
+  dark.dispatchEvent(event);
+  await flush();
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+  assert.equal(readSettings(storage).theme, 'dark');
 });

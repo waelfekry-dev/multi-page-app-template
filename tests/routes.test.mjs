@@ -53,7 +53,7 @@ test('كل رابط داخلي يشير إلى ملف موجود', () => {
     const doc = readPage(file).window.document;
     for (const link of all(doc, 'a[href]')) {
       const href = link.getAttribute('href');
-      if (href.startsWith('http') || href.startsWith('#') || href.startsWith('mailto:')) continue;
+      if (href.startsWith('http') || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:')) continue;
       const target = href.split('#')[0].split('?')[0];
       assert.ok(existsSync(path.join(ROOT, target)), `${file}: الرابط ${href} لا يشير إلى ملف موجود`);
     }
