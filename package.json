@@ -1,0 +1,16 @@
+{
+  "name": "multi-page-app-template",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "قالب تطبيق ويب بصفحات مستقلة: كل شاشة صفحة لها مسارها الخاص، مع اختبارات سلوكية وبناء تلقائي",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "serve": "node scripts/serve.mjs",
+    "check": "npm run build && npm test"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

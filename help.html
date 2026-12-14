@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>المساعدة · Demo App</title>
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="help">
+  <header class="topbar">
+    <a class="brand" href="index.html" data-nav data-page="home">Demo App</a>
+    <nav class="topnav">
+      <a href="items.html" data-nav data-page="items">العناصر</a>
+      <a href="search.html" data-nav data-page="search">البحث</a>
+      <a href="cart.html" data-nav data-page="cart">السلة <span class="badge" data-cart-badge hidden>0</span></a>
+      <a href="settings.html" data-nav data-page="settings">الإعدادات</a>
+      <a href="help.html" data-nav data-page="help">المساعدة</a>
+      <a href="about.html" data-nav data-page="about">حول</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>المساعدة</h1>
+    <p class="lead">أسئلة شائعة عن القالب. العدد: <span id="faq-count">0</span></p>
+    <section id="faq" class="panel">
+      <details>
+        <summary>كيف أضيف صفحة جديدة؟</summary>
+        <p>أنشئ ملف HTML جديد في جذر المستودع، وأضف له سكربت صفحة في مجلد assets/js/pages، ثم أضف له اختبار في tests/pages. البناء يكتشف الصفحة تلقائياً ويضيفها إلى جدول الأزرار.</p>
+      </details>
+      <details>
+        <summary>أين تُحفظ السلة والإعدادات؟</summary>
+        <p>في تخزين المتصفح المحلي فقط، ولا تُرسل إلى أي مكان.</p>
+      </details>
+      <details>
+        <summary>هل هذه بيانات حقيقية؟</summary>
+        <p>لا. كل العناصر في هذا القالب تجريبية ومكتوبة للعرض فقط.</p>
+      </details>
+    </section>
+    <div class="row">
+      <a class="btn" href="items.html" data-nav data-page="items">تصفح العناصر</a>
+      <a class="btn" href="index.html" data-nav data-page="home">الرئيسية</a>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <p>بيانات تجريبية للعرض فقط.</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="assets/js/pages/help.js"></script>
+</body>
+</html>

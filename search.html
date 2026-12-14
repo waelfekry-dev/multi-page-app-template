@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>البحث · Demo App</title>
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="search">
+  <header class="topbar">
+    <a class="brand" href="index.html" data-nav data-page="home">Demo App</a>
+    <nav class="topnav">
+      <a href="items.html" data-nav data-page="items">العناصر</a>
+      <a href="search.html" data-nav data-page="search">البحث</a>
+      <a href="cart.html" data-nav data-page="cart">السلة <span class="badge" data-cart-badge hidden>0</span></a>
+      <a href="settings.html" data-nav data-page="settings">الإعدادات</a>
+      <a href="help.html" data-nav data-page="help">المساعدة</a>
+      <a href="about.html" data-nav data-page="about">حول</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>البحث</h1>
+    <form id="search-form" class="row" role="search">
+      <label class="sr-only" for="q">كلمة البحث</label>
+      <input id="q" class="input" type="search" placeholder="اكتب اسم عنصر تجريبي">
+      <button class="btn btn-primary" type="submit" data-action="runSearch">ابحث</button>
+    </form>
+    <p class="muted">النتائج: <span id="results-count">0</span></p>
+    <ul id="results" class="results"></ul>
+  </main>
+
+  <footer class="foot">
+    <p>بيانات تجريبية للعرض فقط.</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="assets/js/pages/search.js"></script>
+</body>
+</html>

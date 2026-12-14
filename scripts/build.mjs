@@ -1,0 +1,198 @@
+// البناء: يتحقق من كل صفحة وزر، ويولّد جدول الأزرار من ملفات الصفحات نفسها.
+import { readFile, writeFile, readdir, access } from 'node:fs/promises';
+import path from 'node:path';
+import { JSDOM } from 'jsdom';
+
+export const ROOT = path.resolve(import.meta.dirname, '..');
+const DOCS_FILE = path.join(ROOT, 'docs', 'BUTTONS.md');
+
+const escapeRe = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+async function exists(file) {
+  try {
+    await access(path.join(ROOT, file));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function pageFiles() {
+  const entries = await readdir(ROOT);
+  return entries
+    .filter((name) => name.endsWith('.html'))
+    .sort((a, b) => (a === 'index.html' ? -1 : b === 'index.html' ? 1 : a.localeCompare(b)));
+}
+
+export function labelOf(element) {
+  const heading = element.querySelector('h1, h2, h3, h4');
+  if (heading) return heading.textContent.replace(/\s+/g, ' ').trim();
+  const clone = element.cloneNode(true);
+  clone.querySelectorAll('[data-cart-badge]').forEach((node) => node.remove());
+  return clone.textContent.replace(/\s+/g, ' ').trim();
+}
+
+// عناصر الصفحة، بما فيها الأزرار الموجودة داخل قوالب <template> (الصفوف المتكررة).
+export function elementsOf(doc, selector) {
+  const found = [...doc.querySelectorAll(selector)];
+  for (const template of doc.querySelectorAll('template')) {
+    found.push(...template.content.querySelectorAll(selector));
+  }
+  return found;
+}
+
+function routeOf(href) {
+  return href.split('#')[0].split('?')[0];
+}
+
+export async function collect() {
+  const files = await pageFiles();
+  const pages = [];
+  const errors = [];
+  const seenPages = new Set();
+
+  for (const file of files) {
+    const html = await readFile(path.join(ROOT, file), 'utf8');
+    const dom = new JSDOM(html);
+    const doc = dom.window.document;
+
+    const pageId = doc.body?.dataset.page || '';
+    if (!pageId) errors.push(`${file}: لا يوجد data-page على body`);
+    if (pageId && seenPages.has(pageId)) errors.push(`${file}: data-page مكرر (${pageId})`);
+    seenPages.add(pageId);
+
+    const title = (doc.title || '').trim();
+    if (!title) errors.push(`${file}: لا يوجد <title>`);
+
+    const h1 = (doc.querySelector('main h1')?.textContent || '').trim();
+    if (!h1) errors.push(`${file}: لا يوجد <h1> داخل main`);
+
+    const mainCount = doc.querySelectorAll('main').length;
+    if (mainCount !== 1) errors.push(`${file}: عدد عناصر main = ${mainCount} (المطلوب 1)`);
+
+    const script = doc.querySelector('script[type="module"][src]')?.getAttribute('src') || '';
+    if (!script) errors.push(`${file}: لا يوجد سكربت module`);
+    else if (!(await exists(script))) errors.push(`${file}: ملف السكربت غير موجود (${script})`);
+
+    const testFile = `tests/pages/${pageId}.test.mjs`;
+    if (!(await exists(testFile))) errors.push(`${file}: لا يوجد اختبار للصفحة (${testFile})`);
+
+    const moduleSource = script && (await exists(script)) ? await readFile(path.join(ROOT, script), 'utf8') : '';
+
+    for (const template of doc.querySelectorAll('template')) {
+      if (!template.id) errors.push(`${file}: يوجد <template> بدون id`);
+    }
+
+    const links = elementsOf(doc, '[data-nav]').map((element) => {
+      if (element.tagName.toLowerCase() !== 'a') {
+        errors.push(`${file}: عنصر data-nav ليس رابط <a> (${element.tagName.toLowerCase()})`);
+      }
+      const href = element.getAttribute('href') || '';
+      if (!href) errors.push(`${file}: رابط data-nav بدون href`);
+      else if (!(href.startsWith('http')) && !(files.includes(routeOf(href)))) {
+        errors.push(`${file}: الرابط ${href} لا يشير إلى صفحة موجودة`);
+      }
+      const inNav = Boolean(element.closest('.topbar'));
+      return { label: labelOf(element), href, page: element.dataset.page || '', code: file, inNav };
+    });
+
+    const actions = elementsOf(doc, '[data-action]').map((element) => {
+      const name = element.dataset.action;
+      if (!name) errors.push(`${file}: data-action بدون اسم`);
+      if (!labelOf(element)) errors.push(`${file}: زر ${name} بدون نص ظاهر`);
+      const exported = new RegExp(`export\\s+(async\\s+)?(function|const)\\s+${escapeRe(name)}\\b`).test(moduleSource);
+      if (!exported) errors.push(`${file}: الدالة ${name} غير موجودة في ${script}`);
+      return { label: labelOf(element), name, code: script, page: pageId };
+    });
+
+    if (elementsOf(doc, '[data-href]').length) errors.push(`${file}: يوجد [data-href] — التنقل يجب أن يكون بروابط <a href>`);
+
+    pages.push({ file, pageId, title, h1, script, testFile, links, actions });
+  }
+
+  return { pages, errors };
+}
+
+function row(cells) {
+  return `| ${cells.join(' | ')} |`;
+}
+
+export async function renderDocs() {
+  const { pages, errors } = await collect();
+  if (errors.length) return { errors, markdown: '' };
+
+  const key = (link) => `${link.label}\u0000${link.href}`;
+  // التنقل المشترك = روابط شريط التنقل العلوي، وهي نفسها في كل الصفحات.
+  const shared = pages
+    .map((page) => new Set(page.links.filter((link) => link.inNav).map(key)))
+    .reduce((acc, set) => new Set([...acc].filter((item) => set.has(item))));
+
+  const sharedLinks = pages[0].links.filter((link) => link.inNav && shared.has(key(link)));
+
+  const lines = [];
+  lines.push('# جدول الأزرار والصفحات');
+  lines.push('');
+  lines.push('هذا الملف مُولَّد آلياً بأمر `npm run build` من ملفات الصفحات نفسها. لا تعدّله بيدك: أي تعديل يدوي سيمسحه البناء التالي، والاختبار `tests/docs.test.mjs` سيفشل إذا كان الملف غير مطابق.');
+  lines.push('');
+  lines.push(`عدد الصفحات: ${pages.length} — أزرار التنقل المشترك: ${sharedLinks.length} — أزرار داخل الصفحات: ${pages.reduce((n, p) => n + p.links.filter((l) => !l.inNav).length + p.actions.length, 0)}`);
+  lines.push('');
+  lines.push('## الصفحات');
+  lines.push('');
+  lines.push(row(['الصفحة', 'المسار', 'العنوان', 'ملف الصفحة', 'ملف الكود', 'ملف الاختبار']));
+  lines.push(row(['---', '---', '---', '---', '---', '---']));
+  for (const page of pages) {
+    const route = page.file === 'index.html' ? '/' : `/${page.file}`;
+    lines.push(row([`\`${page.pageId}\``, route, page.title, `\`${page.file}\``, `\`${page.script}\``, `\`${page.testFile}\``]));
+  }
+  lines.push('');
+  lines.push('## التنقل المشترك (يظهر في كل الصفحات)');
+  lines.push('');
+  lines.push(row(['الزر (النص الظاهر)', 'النوع', 'المسار', 'ملف الكود']));
+  lines.push(row(['---', '---', '---', '---']));
+  for (const link of sharedLinks) {
+    lines.push(row([link.label, 'رابط صفحة', `\`${link.href}\``, 'HTML في كل صفحة']));
+  }
+  lines.push('');
+  lines.push('## أزرار كل صفحة');
+  lines.push('');
+  lines.push(row(['الصفحة', 'الزر (النص الظاهر)', 'النوع', 'المسار / الوظيفة', 'ملف الكود']));
+  lines.push(row(['---', '---', '---', '---', '---']));
+  const seenRows = new Set();
+  for (const page of pages) {
+    const pageRows = [
+      ...page.links
+        .filter((item) => !item.inNav)
+        .map((link) => [`\`${page.file}\``, link.label, 'رابط صفحة', `\`${link.href}\``, `\`${page.file}\``]),
+      ...page.actions.map((action) => [`\`${page.file}\``, action.label, 'إجراء داخل الصفحة', `\`${action.name}()\``, `\`${action.code}\``]),
+    ];
+    for (const cells of pageRows) {
+      const line = row(cells);
+      if (seenRows.has(line)) continue;
+      seenRows.add(line);
+      lines.push(line);
+    }
+  }
+  lines.push('');
+  lines.push('ملاحظة: الأزرار المعرَّفة داخل `<template>` في صفحتها تُبنى مرة لكل عنصر أو سطر، ومسارها يتغيّر بالمعرّف (مثل `item.html?id=demo-1`).');
+  lines.push('');
+  return { errors: [], markdown: `${lines.join('\n')}\n` };
+}
+
+export async function build({ write = true } = {}) {
+  const { errors, markdown } = await renderDocs();
+  if (errors.length) return { ok: false, errors };
+  if (write) {
+    await writeFile(DOCS_FILE, markdown, 'utf8');
+  }
+  return { ok: true, errors: [], markdown };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
+  const result = await build();
+  if (!result.ok) {
+    console.error('فشل البناء:');
+    result.errors.forEach((error) => console.error(` - ${error}`));
+    process.exit(1);
+  }
+  console.log(`تم البناء: ${await pageFiles().then((files) => files.length)} صفحة، والجدول محدّث في docs/BUTTONS.md`);
+}

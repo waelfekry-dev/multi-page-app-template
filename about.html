@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>حول · Demo App</title>
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="about">
+  <header class="topbar">
+    <a class="brand" href="index.html" data-nav data-page="home">Demo App</a>
+    <nav class="topnav">
+      <a href="items.html" data-nav data-page="items">العناصر</a>
+      <a href="search.html" data-nav data-page="search">البحث</a>
+      <a href="cart.html" data-nav data-page="cart">السلة <span class="badge" data-cart-badge hidden>0</span></a>
+      <a href="settings.html" data-nav data-page="settings">الإعدادات</a>
+      <a href="help.html" data-nav data-page="help">المساعدة</a>
+      <a href="about.html" data-nav data-page="about">حول</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>حول</h1>
+    <section class="panel">
+      <p>الاسم: <strong id="app-name">—</strong></p>
+      <p>الإصدار: <strong id="app-version">—</strong></p>
+      <p>قالب ويب بصفحات مستقلة: HTML وCSS وJavaScript فقط، بلا أي إطار عمل، مع اختبارات سلوكية وبناء تلقائي على GitHub Actions.</p>
+    </section>
+    <div class="row">
+      <a class="btn" href="help.html" data-nav data-page="help">المساعدة</a>
+      <a class="btn" href="index.html" data-nav data-page="home">الرئيسية</a>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <p>بيانات تجريبية للعرض فقط.</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="assets/js/pages/about.js"></script>
+</body>
+</html>

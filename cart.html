@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>السلة · Demo App</title>
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="cart">
+  <header class="topbar">
+    <a class="brand" href="index.html" data-nav data-page="home">Demo App</a>
+    <nav class="topnav">
+      <a href="items.html" data-nav data-page="items">العناصر</a>
+      <a href="search.html" data-nav data-page="search">البحث</a>
+      <a href="cart.html" data-nav data-page="cart">السلة <span class="badge" data-cart-badge hidden>0</span></a>
+      <a href="settings.html" data-nav data-page="settings">الإعدادات</a>
+      <a href="help.html" data-nav data-page="help">المساعدة</a>
+      <a href="about.html" data-nav data-page="about">حول</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>السلة</h1>
+    <section id="cart" class="panel" data-state="empty">
+      <p id="cart-empty">السلة فاضية. <a href="items.html" data-nav data-page="items">تصفح العناصر</a></p>
+      <table id="cart-table" class="table" hidden>
+        <thead>
+          <tr><th>العنصر</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th>إجراء</th></tr>
+        </thead>
+        <tbody id="cart-rows"></tbody>
+      </table>
+      <p class="total">الإجمالي: <strong id="cart-total">0.00 $</strong></p>
+      <p id="checkout-note" class="note" hidden>تم تسجيل الطلب التجريبي. هذه الصفحة للعرض فقط.</p>
+    </section>
+
+    <template id="cart-row-template">
+      <tr>
+        <td data-field="name"></td>
+        <td data-field="qty"></td>
+        <td data-field="price"></td>
+        <td data-field="total"></td>
+        <td><button class="btn btn-small" type="button" data-action="removeLine">إزالة</button></td>
+      </tr>
+    </template>
+
+    <div class="row">
+      <button class="btn btn-primary" type="button" data-action="checkout">إتمام الطلب</button>
+      <button class="btn" type="button" data-action="clearAll">تفريغ السلة</button>
+      <a class="btn" href="items.html" data-nav data-page="items">تصفح العناصر</a>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <p>بيانات تجريبية للعرض فقط.</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="assets/js/pages/cart.js"></script>
+</body>
+</html>

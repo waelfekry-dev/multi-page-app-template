@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>الرئيسية · Demo App</title>
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="home">
+  <header class="topbar">
+    <a class="brand" href="index.html" data-nav data-page="home">Demo App</a>
+    <nav class="topnav">
+      <a href="items.html" data-nav data-page="items">العناصر</a>
+      <a href="search.html" data-nav data-page="search">البحث</a>
+      <a href="cart.html" data-nav data-page="cart">السلة <span class="badge" data-cart-badge hidden>0</span></a>
+      <a href="settings.html" data-nav data-page="settings">الإعدادات</a>
+      <a href="help.html" data-nav data-page="help">المساعدة</a>
+      <a href="about.html" data-nav data-page="about">حول</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>الرئيسية</h1>
+    <p class="lead">كل زر في هذا القالب يفتح صفحة مستقلة لها مسارها الخاص، وزر الرجوع في المتصفح يرجع صفحة واحدة.</p>
+
+    <section class="cards">
+      <a class="card" href="items.html" data-nav data-page="items">
+        <h2>تصفح العناصر</h2>
+        <p class="muted">قائمة بعناصر تجريبية مع صفحة تفاصيل لكل عنصر.</p>
+      </a>
+      <a class="card" href="search.html" data-nav data-page="search">
+        <h2>البحث</h2>
+        <p class="muted">بحث داخل البيانات التجريبية.</p>
+      </a>
+      <a class="card" href="cart.html" data-nav data-page="cart">
+        <h2>السلة</h2>
+        <p class="muted">مراجعة ما أضفته، ثم تأكيد الطلب التجريبي.</p>
+      </a>
+      <a class="card" href="settings.html" data-nav data-page="settings">
+        <h2>الإعدادات</h2>
+        <p class="muted">خيارات عرض محفوظة في المتصفح.</p>
+      </a>
+      <a class="card" href="help.html" data-nav data-page="help">
+        <h2>المساعدة</h2>
+        <p class="muted">أسئلة شائعة عن القالب.</p>
+      </a>
+      <a class="card" href="about.html" data-nav data-page="about">
+        <h2>حول</h2>
+        <p class="muted">معلومات القالب وإصداره.</p>
+      </a>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>بيانات تجريبية للعرض فقط، ولا تحتوي على أي معلومات حقيقية.</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="assets/js/pages/home.js"></script>
+</body>
+</html>

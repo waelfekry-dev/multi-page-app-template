@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>العناصر · Demo App</title>
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="items">
+  <header class="topbar">
+    <a class="brand" href="index.html" data-nav data-page="home">Demo App</a>
+    <nav class="topnav">
+      <a href="items.html" data-nav data-page="items">العناصر</a>
+      <a href="search.html" data-nav data-page="search">البحث</a>
+      <a href="cart.html" data-nav data-page="cart">السلة <span class="badge" data-cart-badge hidden>0</span></a>
+      <a href="settings.html" data-nav data-page="settings">الإعدادات</a>
+      <a href="help.html" data-nav data-page="help">المساعدة</a>
+      <a href="about.html" data-nav data-page="about">حول</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>العناصر</h1>
+    <p class="lead">قائمة تجريبية. زر «التفاصيل» يفتح صفحة العنصر بمسارها الخاص، وزر «أضف للسلة» يضيف بدون مغادرة الصفحة.</p>
+    <div id="items" class="cards"></div>
+
+    <template id="item-card-template">
+      <article class="card">
+        <h2 data-field="name"></h2>
+        <p class="muted" data-field="category"></p>
+        <p class="price" data-field="price"></p>
+        <div class="row">
+          <a class="btn" data-field="details" data-nav href="item.html">التفاصيل</a>
+          <button class="btn btn-primary" type="button" data-action="addToCartFromCard">أضف للسلة</button>
+        </div>
+      </article>
+    </template>
+  </main>
+
+  <footer class="foot">
+    <p>بيانات تجريبية للعرض فقط.</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="assets/js/pages/items.js"></script>
+</body>
+</html>

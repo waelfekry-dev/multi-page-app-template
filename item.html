@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تفاصيل العنصر · Demo App</title>
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="item">
+  <header class="topbar">
+    <a class="brand" href="index.html" data-nav data-page="home">Demo App</a>
+    <nav class="topnav">
+      <a href="items.html" data-nav data-page="items">العناصر</a>
+      <a href="search.html" data-nav data-page="search">البحث</a>
+      <a href="cart.html" data-nav data-page="cart">السلة <span class="badge" data-cart-badge hidden>0</span></a>
+      <a href="settings.html" data-nav data-page="settings">الإعدادات</a>
+      <a href="help.html" data-nav data-page="help">المساعدة</a>
+      <a href="about.html" data-nav data-page="about">حول</a>
+    </nav>
+  </header>
+
+  <main>
+    <p class="crumbs"><a href="items.html" data-nav data-page="items">العناصر</a> / تفاصيل العنصر</p>
+    <h1>تفاصيل العنصر</h1>
+    <section id="item" class="panel"></section>
+
+    <template id="item-detail-template">
+      <div class="detail">
+        <h2 data-field="name"></h2>
+        <p class="muted" data-field="category"></p>
+        <p class="price" data-field="price"></p>
+        <p data-field="desc"></p>
+        <div class="row">
+          <button class="btn btn-primary" type="button" data-action="addToCartFromDetail">أضف للسلة</button>
+          <a class="btn" data-nav href="items.html">الرجوع إلى العناصر</a>
+        </div>
+      </div>
+    </template>
+
+    <template id="item-missing-template">
+      <div class="detail">
+        <h2>العنصر غير موجود</h2>
+        <p class="muted">رقم العنصر في الرابط غير صحيح.</p>
+        <a class="btn" data-nav href="items.html">الرجوع إلى العناصر</a>
+      </div>
+    </template>
+  </main>
+
+  <footer class="foot">
+    <p>بيانات تجريبية للعرض فقط.</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="assets/js/pages/item.js"></script>
+</body>
+</html>

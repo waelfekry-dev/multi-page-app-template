@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>الإعدادات · Demo App</title>
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-page="settings">
+  <header class="topbar">
+    <a class="brand" href="index.html" data-nav data-page="home">Demo App</a>
+    <nav class="topnav">
+      <a href="items.html" data-nav data-page="items">العناصر</a>
+      <a href="search.html" data-nav data-page="search">البحث</a>
+      <a href="cart.html" data-nav data-page="cart">السلة <span class="badge" data-cart-badge hidden>0</span></a>
+      <a href="settings.html" data-nav data-page="settings">الإعدادات</a>
+      <a href="help.html" data-nav data-page="help">المساعدة</a>
+      <a href="about.html" data-nav data-page="about">حول</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>الإعدادات</h1>
+    <form class="panel" id="settings-form">
+      <label class="switch">
+        <input id="set-dark" type="checkbox">
+        <span>الوضع الليلي</span>
+      </label>
+      <label class="switch">
+        <input id="set-compact" type="checkbox">
+        <span>عرض مضغوط</span>
+      </label>
+      <div class="row">
+        <button class="btn btn-primary" type="button" data-action="saveSettings">حفظ الإعدادات</button>
+        <button class="btn" type="button" data-action="resetSettings">إعادة الضبط</button>
+      </div>
+      <p class="muted">الإعدادات محفوظة في هذا المتصفح فقط.</p>
+    </form>
+  </main>
+
+  <footer class="foot">
+    <p>بيانات تجريبية للعرض فقط.</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="assets/js/pages/settings.js"></script>
+</body>
+</html>
