@@ -29,6 +29,7 @@ function handle(e, params) {
     else if (action === 'login') result = login(params);
     else if (action === 'setPassword') result = setPassword(params);
     else if (action === 'listUsers') result = listUsers(params);
+    else if (action === 'registerOwnerPin') result = registerOwnerPin(params);
     else result = { ok: false, error: 'action غير معروف' };
   } catch (err) {
     result = { ok: false, error: 'خطأ في الخدمة: ' + err };
@@ -153,7 +154,7 @@ function setPassword(params) {
   try {
     var user = findUser(phone);
     if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
-    var allowed = user.hash === hash(current, user.salt) || String(params.ownerCode || '') === ownerCode();
+    var allowed = user.hash === hash(current, user.salt) || checkOwnerPinHash(params).ok;
     if (!allowed) return { ok: false, field: 'current', error: 'كلمة السر الحالية غير صحيحة.' };
     user.salt = makeSalt();
     user.hash = hash(next, user.salt);
@@ -163,8 +164,49 @@ function setPassword(params) {
   } finally { lock.releaseLock(); }
 }
 
+// رمز المالك: السيرفر بيحفظ هاش رمز الـPIN اللي المالك بيدخله في باب المالك (SHA-256)،
+// والصفحة بتحسب نفس الهاش وتبعته. مفيش رمز صريح في أي كود بيوصل للمتصفح.
+var MAX_OWNER_FAILS = 5;
+var OWNER_LOCK_MINUTES = 15;
+
+function ownerPinHash() { return PropertiesService.getScriptProperties().getProperty('OWNER_PIN_HASH') || ''; }
+
+function ownerLockedUntil() { return Number(PropertiesService.getScriptProperties().getProperty('OWNER_LOCK_UNTIL') || 0); }
+function ownerFails() { return Number(PropertiesService.getScriptProperties().getProperty('OWNER_FAILS') || 0); }
+
+function registerOwnerPin(params) {
+  var incoming = String(params.pinHash || '').trim();
+  if (!/^[0-9a-f]{16,128}$/i.test(incoming)) return { ok: false, error: 'هاش غير صحيح.' };
+  var stored = ownerPinHash();
+  if (stored) return { ok: true, already: true };
+  PropertiesService.getScriptProperties().setProperty('OWNER_PIN_HASH', incoming.toLowerCase());
+  return { ok: true, already: false };
+}
+
+function checkOwnerPinHash(params) {
+  var props = PropertiesService.getScriptProperties();
+  var lockedUntil = ownerLockedUntil();
+  if (lockedUntil > Date.now()) return { ok: false, error: 'محاولات كثيرة. حاول بعد شوية.' };
+  var stored = ownerPinHash();
+  if (!stored) return { ok: false, error: 'رمز المالك مش متسجل بعد.' };
+  var incoming = String(params.pinHash || '').trim().toLowerCase();
+  if (incoming && incoming === stored) {
+    props.setProperty('OWNER_FAILS', '0');
+    return { ok: true };
+  }
+  var fails = ownerFails() + 1;
+  if (fails >= MAX_OWNER_FAILS) {
+    props.setProperty('OWNER_FAILS', '0');
+    props.setProperty('OWNER_LOCK_UNTIL', String(Date.now() + OWNER_LOCK_MINUTES * 60 * 1000));
+    return { ok: false, error: 'محاولات كثيرة. الباب مقفول ربع ساعة.' };
+  }
+  props.setProperty('OWNER_FAILS', String(fails));
+  return { ok: false, error: 'رمز المالك غير صحيح.' };
+}
+
 function listUsers(params) {
-  if (String(params.ownerCode || '') !== ownerCode()) return { ok: false, error: 'رمز المالك غير صحيح.' };
+  var gate = checkOwnerPinHash(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
   return { ok: true, users: rows().map(function (u) {
     return { phone: u.phone, name: u.name, role: u.role, created_at: u.created_at, status: u.status };
   }) };
