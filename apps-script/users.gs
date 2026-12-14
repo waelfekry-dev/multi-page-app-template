@@ -1,0 +1,169 @@
+/**
+ * خدمة المستخدمين: تسجيل ودخول حقيقي عبر ورقة «بيانات المتجر - عربي».
+ * الخطوات في apps-script/README.md.
+ * كلمات السر تتخزن مُهشّرة (SHA-256 + salt لكل مستخدم) ولا ترجع للمتصفح أبداً.
+ */
+
+var SHEET_NAME = 'المستخدمين';
+var HEADERS = ['phone', 'name', 'role', 'password_hash', 'salt', 'created_at', 'status', 'failed_attempts'];
+var MAX_ATTEMPTS = 5;
+
+function doGet(e) { return handle(e, (e && e.parameter) || {}); }
+
+function doPost(e) {
+  var body = {};
+  try { body = e && e.postData && e.postData.contents ? JSON.parse(e.postData.contents) : {}; } catch (err) { body = {}; }
+  var params = {};
+  var p = (e && e.parameter) || {};
+  for (var k in p) params[k] = p[k];
+  for (var b in body) params[b] = body[b];
+  return handle(e, params);
+}
+
+function handle(e, params) {
+  var action = String(params.action || '');
+  var result;
+  try {
+    if (action === 'signup') result = signup(params);
+    else if (action === 'login') result = login(params);
+    else if (action === 'setPassword') result = setPassword(params);
+    else if (action === 'listUsers') result = listUsers(params);
+    else result = { ok: false, error: 'action غير معروف' };
+  } catch (err) {
+    result = { ok: false, error: 'خطأ في الخدمة: ' + err };
+  }
+  var json = JSON.stringify(result);
+  var callback = params.callback;
+  if (callback && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(callback)) {
+    return ContentService.createTextOutput(callback + '(' + json + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+}
+
+function sheet() {
+  var book = SpreadsheetApp.getActiveSpreadsheet();
+  var tab = book.getSheetByName(SHEET_NAME);
+  if (!tab) {
+    tab = book.insertSheet(SHEET_NAME);
+    tab.appendRow(HEADERS);
+  }
+  if (tab.getLastRow() === 0) tab.appendRow(HEADERS);
+  return tab;
+}
+
+function rows() {
+  var tab = sheet();
+  var last = tab.getLastRow();
+  if (last < 2) return [];
+  var values = tab.getRange(2, 1, last - 1, HEADERS.length).getValues();
+  var out = [];
+  for (var i = 0; i < values.length; i += 1) {
+    var row = values[i];
+    if (!row[0]) continue;
+    out.push({ rowIndex: i + 2, phone: String(row[0]).trim(), name: String(row[1] || ''), role: String(row[2] || 'customer'),
+      hash: String(row[3] || ''), salt: String(row[4] || ''), created_at: String(row[5] || ''),
+      status: String(row[6] || 'active'), attempts: Number(row[7] || 0) });
+  }
+  return out;
+}
+
+function normalizePhone(phone) { return String(phone == null ? '' : phone).replace(/[^0-9]/g, ''); }
+function validPhone(phone) { return /^01[0125][0-9]{8}$/.test(phone); }
+
+function findUser(phone) {
+  var list = rows();
+  var clean = normalizePhone(phone);
+  for (var i = 0; i < list.length; i += 1) if (list[i].phone === clean) return list[i];
+  return null;
+}
+
+function hash(password, salt) {
+  var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + ':' + password, Utilities.Charset.UTF_8);
+  return digest.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+
+function makeSalt() { return Utilities.getUuid().replace(/-/g, ''); }
+
+function writeRow(user) {
+  sheet().getRange(user.rowIndex, 1, 1, HEADERS.length).setValues([[
+    user.phone, user.name, user.role, user.hash, user.salt, user.created_at, user.status, user.attempts,
+  ]]);
+}
+
+function appendUser(user) {
+  sheet().appendRow([user.phone, user.name, user.role, user.hash, user.salt, user.created_at, user.status, user.attempts]);
+}
+
+function signup(params) {
+  var phone = normalizePhone(params.phone);
+  var name = String(params.name || '').trim();
+  var password = String(params.password || '');
+  if (!validPhone(phone)) return { ok: false, field: 'phone', error: 'رقم الموبايل لازم 11 رقماً ويبدأ بـ 010 أو 011 أو 012 أو 015.' };
+  if (name.length < 2) return { ok: false, field: 'name', error: 'اكتب اسمك (حرفين على الأقل).' };
+  if (password.length < 4) return { ok: false, field: 'password', error: 'كلمة السر قصيرة (4 أحرف على الأقل).' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    if (findUser(phone)) return { ok: false, field: 'phone', error: 'الرقم مسجل بالفعل.' };
+    var salt = makeSalt();
+    appendUser({ phone: phone, name: name, role: 'customer', hash: hash(password, salt), salt: salt,
+      created_at: new Date().toISOString(), status: 'active', attempts: 0 });
+    return { ok: true, user: { phone: phone, name: name, role: 'customer' } };
+  } finally { lock.releaseLock(); }
+}
+
+function login(params) {
+  var phone = normalizePhone(params.phone);
+  var password = String(params.password || '');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var user = findUser(phone);
+    if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
+    if (user.status !== 'active') return { ok: false, field: 'phone', error: 'الحساب موقوف. كلّم صاحب المحل.' };
+    if (user.attempts >= MAX_ATTEMPTS) return { ok: false, field: 'phone', error: 'محاولات كثيرة. جرّب بعد شوية.' };
+    if (user.hash !== hash(password, user.salt)) {
+      user.attempts = user.attempts + 1;
+      writeRow(user);
+      return { ok: false, field: 'password', error: 'كلمة السر غير صحيحة.' };
+    }
+    if (user.attempts > 0) { user.attempts = 0; writeRow(user); }
+    return { ok: true, user: { phone: user.phone, name: user.name, role: user.role } };
+  } finally { lock.releaseLock(); }
+}
+
+function setPassword(params) {
+  var phone = normalizePhone(params.phone);
+  var current = String(params.current || '');
+  var next = String(params.next || '');
+  if (next.length < 4) return { ok: false, field: 'password', error: 'كلمة السر قصيرة (4 أحرف على الأقل).' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var user = findUser(phone);
+    if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
+    var allowed = user.hash === hash(current, user.salt) || String(params.ownerCode || '') === ownerCode();
+    if (!allowed) return { ok: false, field: 'current', error: 'كلمة السر الحالية غير صحيحة.' };
+    user.salt = makeSalt();
+    user.hash = hash(next, user.salt);
+    user.attempts = 0;
+    writeRow(user);
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+function listUsers(params) {
+  if (String(params.ownerCode || '') !== ownerCode()) return { ok: false, error: 'رمز المالك غير صحيح.' };
+  return { ok: true, users: rows().map(function (u) {
+    return { phone: u.phone, name: u.name, role: u.role, created_at: u.created_at, status: u.status };
+  }) };
+}
+
+function setOwnerCode(code) {
+  var clean = String(code || '').trim();
+  if (clean.length < 4) throw new Error('الرمز قصير');
+  PropertiesService.getScriptProperties().setProperty('OWNER_CODE', clean);
+  return 'تم حفظ رمز المالك';
+}
+
+function ownerCode() { return PropertiesService.getScriptProperties().getProperty('OWNER_CODE') || ''; }
