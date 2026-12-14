@@ -6,13 +6,19 @@ import { loadPage, ROOT } from '../helpers/dom.mjs';
 import { APP } from '../../assets/js/config.js';
 import { init } from '../../assets/js/pages/about.js';
 
-test('حول: تعرض الاسم والإصدار من الإعدادات', () => {
+test('حول: تعرض الإصدار من الإعدادات', () => {
   const { document, storage } = loadPage('about.html');
   const info = init({ document, storage });
 
-  assert.equal(info.name, APP.name);
-  assert.equal(document.querySelector('#app-name').textContent, APP.name);
+  assert.equal(info.version, APP.version);
   assert.equal(document.querySelector('#app-version').textContent, APP.version);
+});
+
+test('حول: لا يوجد أي اسم تطبيق في الصفحة', () => {
+  const { document, storage } = loadPage('about.html');
+  init({ document, storage });
+  assert.equal(document.querySelector('#app-name'), null);
+  assert.equal(Object.prototype.hasOwnProperty.call(APP, 'name'), false);
 });
 
 test('حول: الإصدار يطابق package.json', () => {

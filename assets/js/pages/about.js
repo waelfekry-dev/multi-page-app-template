@@ -2,11 +2,9 @@ import { APP } from '../config.js';
 import { setActiveNav, renderCartBadge, applyTheme } from '../ui.js';
 
 export function renderInfo(doc) {
-  const name = doc.querySelector('#app-name');
   const version = doc.querySelector('#app-version');
-  if (name) name.textContent = APP.name;
   if (version) version.textContent = APP.version;
-  return { name: APP.name, version: APP.version };
+  return { version: APP.version };
 }
 
 export function init(env = {}) {

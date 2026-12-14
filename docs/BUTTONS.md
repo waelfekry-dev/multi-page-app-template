@@ -8,20 +8,20 @@
 
 | الصفحة | المسار | العنوان | ملف الصفحة | ملف الكود | ملف الاختبار |
 | --- | --- | --- | --- | --- | --- |
-| `home` | / | الرئيسية · Demo App | `index.html` | `assets/js/pages/home.js` | `tests/pages/home.test.mjs` |
-| `about` | /about.html | حول · Demo App | `about.html` | `assets/js/pages/about.js` | `tests/pages/about.test.mjs` |
-| `cart` | /cart.html | السلة · Demo App | `cart.html` | `assets/js/pages/cart.js` | `tests/pages/cart.test.mjs` |
-| `help` | /help.html | المساعدة · Demo App | `help.html` | `assets/js/pages/help.js` | `tests/pages/help.test.mjs` |
-| `item` | /item.html | تفاصيل العنصر · Demo App | `item.html` | `assets/js/pages/item.js` | `tests/pages/item.test.mjs` |
-| `items` | /items.html | العناصر · Demo App | `items.html` | `assets/js/pages/items.js` | `tests/pages/items.test.mjs` |
-| `search` | /search.html | البحث · Demo App | `search.html` | `assets/js/pages/search.js` | `tests/pages/search.test.mjs` |
-| `settings` | /settings.html | الإعدادات · Demo App | `settings.html` | `assets/js/pages/settings.js` | `tests/pages/settings.test.mjs` |
+| `home` | / | الرئيسية | `index.html` | `assets/js/pages/home.js` | `tests/pages/home.test.mjs` |
+| `about` | /about.html | حول | `about.html` | `assets/js/pages/about.js` | `tests/pages/about.test.mjs` |
+| `cart` | /cart.html | السلة | `cart.html` | `assets/js/pages/cart.js` | `tests/pages/cart.test.mjs` |
+| `help` | /help.html | المساعدة | `help.html` | `assets/js/pages/help.js` | `tests/pages/help.test.mjs` |
+| `item` | /item.html | تفاصيل العنصر | `item.html` | `assets/js/pages/item.js` | `tests/pages/item.test.mjs` |
+| `items` | /items.html | العناصر | `items.html` | `assets/js/pages/items.js` | `tests/pages/items.test.mjs` |
+| `search` | /search.html | البحث | `search.html` | `assets/js/pages/search.js` | `tests/pages/search.test.mjs` |
+| `settings` | /settings.html | الإعدادات | `settings.html` | `assets/js/pages/settings.js` | `tests/pages/settings.test.mjs` |
 
 ## التنقل المشترك (يظهر في كل الصفحات)
 
 | الزر (النص الظاهر) | النوع | المسار | ملف الكود |
 | --- | --- | --- | --- |
-| Demo App | رابط صفحة | `index.html` | HTML في كل صفحة |
+| الرئيسية | رابط صفحة | `index.html` | HTML في كل صفحة |
 | العناصر | رابط صفحة | `items.html` | HTML في كل صفحة |
 | البحث | رابط صفحة | `search.html` | HTML في كل صفحة |
 | السلة | رابط صفحة | `cart.html` | HTML في كل صفحة |

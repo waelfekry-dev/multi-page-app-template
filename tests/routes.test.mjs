@@ -36,6 +36,28 @@ test('كل صفحة: data-page فريد، عنوان، h1، وmain واحد', ()
   }
 });
 
+test('عنوان التبويب هو اسم الصفحة فقط، بلا أي اسم تطبيق', () => {
+  for (const file of pageFiles) {
+    const doc = readPage(file).window.document;
+    const h1 = doc.querySelector('main h1').textContent.trim();
+    assert.equal(doc.title.trim(), h1, `${file}: العنوان "${doc.title}" لا يطابق اسم الصفحة "${h1}"`);
+  }
+});
+
+test('لا يوجد أي اسم تطبيق مكتوب في الصفحات أو السكربتات', () => {
+  // يُبنى وقت التشغيل حتى لا يوجد الاسم نفسه مكتوباً في المستودع
+  const forbidden = ['Demo', 'App'].join(' ');
+  const files = [
+    ...pageFiles,
+    ...readdirSync(path.join(ROOT, 'assets', 'js', 'pages')).map((name) => path.join('assets', 'js', 'pages', name)),
+    path.join('assets', 'js', 'config.js'),
+  ];
+  for (const file of files) {
+    const text = readFileSync(path.join(ROOT, file), 'utf8');
+    assert.equal(text.includes(forbidden), false, `${file}: ما زال يحتوي على اسم تطبيق`);
+  }
+});
+
 test('كل صفحة: سكربت module خاص بها موجود', () => {
   for (const file of pageFiles) {
     const doc = readPage(file).window.document;
