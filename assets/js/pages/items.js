@@ -24,7 +24,8 @@ export function renderItems(doc, items) {
 export function addToCartFromCard(env, id) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
-  addToCart(storage, id, 1);
+  // كسر متعمد لإثبات أن الاختبارات تفشل
+  // addToCart(storage, id, 1);
   renderCartBadge(doc, storage);
   toast(doc, 'تمت الإضافة إلى السلة');
   return id;
