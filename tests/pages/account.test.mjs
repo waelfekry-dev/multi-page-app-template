@@ -42,7 +42,7 @@ test('الحساب: تسجيل الخروج يمسح الجلسة ويعيد ا�
 
 test('الحساب: تغيير كلمة السر يشتغل بالجديدة ويرفض القديمة', async () => {
   const { dom, document, storage } = loadPage('account.html');
-  signIn(storage, { phone: '01000000002', role: 'owner', name: 'صاحب المحل' });
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
   await init({ document, storage, load: noLoad, fetchImpl: null });
 
   click(dom, document.querySelector('[data-action="askPassword"]'));
@@ -53,15 +53,15 @@ test('الحساب: تغيير كلمة السر يشتغل بالجديدة و�
   click(dom, document.querySelector('[data-action="savePassword"]'));
   await flush();
 
-  assert.equal(verifyLogin(storage, '01000000002', '7788').ok, true);
-  assert.equal(verifyLogin(storage, '01000000002', '1234').ok, false);
+  assert.equal(verifyLogin(storage, '01000000001', '7788').ok, true);
+  assert.equal(verifyLogin(storage, '01000000001', '1234').ok, false);
   assert.equal(document.querySelector('#acct-err'), null, 'الشاشة تُقفل بعد النجاح');
   assert.equal(document.querySelector('#profile').dataset.panel, '');
 });
 
 test('الحساب: كلمة السر الحالية الخطأ تظهر رسالة عربية', async () => {
   const { dom, document, storage } = loadPage('account.html');
-  signIn(storage, { phone: '01000000002', role: 'owner', name: 'صاحب المحل' });
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
   await init({ document, storage, load: noLoad, fetchImpl: null });
 
   click(dom, document.querySelector('[data-action="askPassword"]'));
@@ -73,7 +73,7 @@ test('الحساب: كلمة السر الحالية الخطأ تظهر رسا�
   await flush();
 
   assert.match(document.querySelector('#acct-err').textContent, /الحالية غير صحيحة/);
-  assert.equal(verifyLogin(storage, '01000000002', '1234').ok, true);
+  assert.equal(verifyLogin(storage, '01000000001', '1234').ok, true);
 });
 
 test('الحساب: تعديل بياناتي يغيّر الاسم المعروض', async () => {
@@ -91,22 +91,3 @@ test('الحساب: تعديل بياناتي يغيّر الاسم المعرو
   assert.match(document.querySelector('#acct-name').textContent, /وائل/);
 });
 
-test('الحساب: إنشاء حساب زر لصاحب المحل فقط', async () => {
-  const customer = loadPage('account.html');
-  signIn(customer.storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
-  await init({ document: customer.document, storage: customer.storage, load: noLoad, fetchImpl: null });
-  assert.equal(customer.document.querySelector('[data-action="askCreate"]'), null);
-
-  const owner = loadPage('account.html');
-  signIn(owner.storage, { phone: '01000000002', role: 'owner', name: 'صاحب المحل' });
-  await init({ document: owner.document, storage: owner.storage, load: noLoad, fetchImpl: null });
-  click(owner.dom, owner.document.querySelector('[data-action="askCreate"]'));
-  await flush();
-  owner.document.querySelector('#acct-new-phone').value = '01234567890';
-  owner.document.querySelector('#acct-new-name').value = 'مندوب جديد';
-  owner.document.querySelector('#acct-new-role').value = 'driver';
-  owner.document.querySelector('#acct-new-pass').value = '4321';
-  click(owner.dom, owner.document.querySelector('[data-action="saveCreate"]'));
-  await flush();
-  assert.equal(verifyLogin(owner.storage, '01234567890', '4321').ok, true);
-});

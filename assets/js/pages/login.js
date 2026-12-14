@@ -40,12 +40,6 @@ export async function submitLogin(env = {}) {
     toast(doc, 'راجع البيانات');
     return { ok: false, errors: { [check.field]: check.error } };
   }
-  if (check.user.role === 'owner') {
-    const message = 'صاحب المحل يدخل من بابه الخاص (رمز المالك).';
-    showErrors(doc, { phone: message });
-    toast(doc, 'راجع البيانات');
-    return { ok: false, errors: { phone: message } };
-  }
   const session = signIn(storage, { phone: check.user.phone, role: check.user.role, name: check.user.name });
   const next = new URLSearchParams(search || '').get('next');
   const fallback = ROLE_HOME[session.role] || 'account.html';

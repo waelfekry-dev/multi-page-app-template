@@ -42,7 +42,7 @@ function panelHtml(doc, session) {
       '<div class="field"><label for="acct-new-phone">رقم الهاتف</label><input id="acct-new-phone" class="input" type="tel" inputmode="tel" placeholder="01xxxxxxxxx"></div>',
       '<div class="field"><label for="acct-new-name">الاسم</label><input id="acct-new-name" class="input" type="text"></div>',
       '<div class="field"><label for="acct-new-role">الدور</label><select id="acct-new-role" class="select">',
-      '<option value="customer">عميل</option><option value="owner">صاحب المحل</option><option value="driver">مندوب</option>',
+      '<option value="customer">عميل</option>',
       '</select></div>',
       '<div class="field"><label for="acct-new-pass">كلمة السر</label><input id="acct-new-pass" class="input" type="password" autocomplete="new-password"></div>',
       '<span class="error-text" id="acct-err"></span>',
@@ -95,9 +95,6 @@ export function renderAccount(env = {}) {
     '<div class="list" style="margin-top:12px">',
     '<button class="list-row" type="button" data-action="askPassword"><span class="grow"><span class="title">تغيير كلمة السر</span></span><span class="chev">‹</span></button>',
     '<button class="list-row" type="button" data-action="askProfile"><span class="grow"><span class="title">تعديل بياناتي</span></span><span class="chev">‹</span></button>',
-    session.role === 'owner'
-      ? '<button class="list-row" type="button" data-action="askCreate"><span class="grow"><span class="title">إنشاء حساب جديد</span></span><span class="chev">‹</span></button>'
-      : '',
     '</div>',
     '<div id="acct-panel"></div>',
     '<button class="btn btn-ghost btn-block" style="margin-top:16px" type="button" data-action="askSignOut">تسجيل الخروج</button>',

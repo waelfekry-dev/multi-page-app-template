@@ -51,14 +51,7 @@ export function loginRequest({ phone, password }, options) {
   return callUsers('login', { phone, password }, options);
 }
 
-export function setPasswordRequest({ phone, current, next, ownerCode }, options) {
-  return callUsers('setPassword', { phone, current, next, ownerCode }, options);
+export function setPasswordRequest({ phone, current, next }, options) {
+  return callUsers('setPassword', { phone, current, next }, options);
 }
 
-export function listUsersRequest({ pinHash, ownerCode }, options) {
-  return callUsers('listUsers', { pinHash, ownerCode }, options);
-}
-
-export function registerOwnerPinRequest({ pinHash }, options) {
-  return callUsers('registerOwnerPin', { pinHash }, options);
-}

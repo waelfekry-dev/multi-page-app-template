@@ -1,4 +1,4 @@
-import { usersApiEnabled, loginRequest, signupRequest, setPasswordRequest, listUsersRequest } from './data/users-api.js';
+import { usersApiEnabled, loginRequest, signupRequest, setPasswordRequest } from './data/users-api.js';
 import { sheetOrders } from './data/live.js';
 // حالة التطبيق: السلة، المفضلة، الإعدادات، الجلسة، الطلبات، الإشعارات.
 // كلها محفوظة في تخزين المتصفح المحلي، ولا تُرسل إلى أي مكان.
@@ -115,12 +115,10 @@ export function writeSettings(storage, settings) {
 /* ===== الجلسة ===== */
 import { DEFAULT_USERS } from './data/users.js';
 
-export const ROLES = ['customer', 'owner', 'driver'];
+export const ROLES = ['customer'];
 
 export const ROLE_HOME = {
   customer: 'account.html',
-  owner: 'owner-dashboard.html',
-  driver: 'driver-home.html',
 };
 
 export function readSession(storage) {
@@ -184,48 +182,6 @@ export function setUserName(storage, phone, name) {
   else store.names[user.phone] = clean;
   writeJson(storage, KEYS.users, store);
   return { ok: true, user: { ...user, name: clean } };
-}
-
-export const KEYS_OWNER_PIN = 'demo-app:owner-pin';
-
-export function readOwnerPinHash(storage) {
-  const value = readJson(storage, KEYS_OWNER_PIN, '');
-  return typeof value === 'string' ? value : '';
-}
-
-export async function hashOwnerPin(pin) {
-  const text = `owner-pin:${String(pin)}`;
-  const subtle = globalThis.crypto && globalThis.crypto.subtle;
-  if (!subtle) {
-    let hash = 0;
-    for (let i = 0; i < text.length; i += 1) hash = (hash * 31 + text.charCodeAt(i)) % 2147483647;
-    return `fallback-${hash}`;
-  }
-  const bytes = new TextEncoder().encode(text);
-  const digest = await subtle.digest('SHA-256', bytes);
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-export async function setOwnerPin(storage, pin, confirm) {
-  const clean = String(pin == null ? '' : pin).trim();
-  if (!/^[0-9]{4}$/.test(clean)) return { ok: false, error: 'الرمز لازم 4 أرقام.' };
-  if (clean !== String(confirm == null ? '' : confirm).trim()) return { ok: false, error: 'التأكيد لا يطابق الرمز.' };
-  writeJson(storage, KEYS_OWNER_PIN, await hashOwnerPin(clean));
-  return { ok: true };
-}
-
-export async function checkOwnerPin(storage, pin) {
-  const stored = readOwnerPinHash(storage);
-  if (!stored) return { ok: false, error: 'لا يوجد رمز محفوظ بعد.' };
-  const clean = String(pin == null ? '' : pin).trim();
-  if (!/^[0-9]{4}$/.test(clean)) return { ok: false, error: 'الرمز 4 أرقام.' };
-  const same = stored === (await hashOwnerPin(clean));
-  return same ? { ok: true } : { ok: false, error: 'الرمز غير صحيح.' };
-}
-
-export function clearOwnerPin(storage) {
-  writeJson(storage, KEYS_OWNER_PIN, '');
-  return { ok: true };
 }
 
 export const EGYPT_PHONE = /^01[0125][0-9]{8}$/;
@@ -301,7 +257,7 @@ export function findOrder(storage, id) {
   return readOrders(storage).find((order) => order.id === id) || null;
 }
 
-/* ===== حالة توفّر العناصر (لوحة صاحب المحل) ===== */
+/* ===== حالة توفّر العناصر ===== */
 export function readAvailability(storage) {
   const off = readJson(storage, 'demo-app:unavailable', []);
   return Array.isArray(off) ? off.filter((id) => typeof id === 'string') : [];
@@ -334,8 +290,9 @@ export function unreadNotifications(storage, notifications) {
   return notifications.filter((item) => !read.has(item.id)).length;
 }
 
+
 // ---------- الدخول عبر خدمة المستخدمين (Apps Script) ----------
-// fetchImpl === null يعني مسار محلي (بيستخدمه الاختبار والعمل بدون خدمة).
+// fetchImpl === null يعني مسار محلي (للاختبار أو لو الخدمة مش مضبوطة).
 export function usersOnline(options = {}) {
   if (options.fetchImpl === null) return false;
   return usersApiEnabled();
@@ -365,13 +322,4 @@ export async function changePasswordOnline(storage, phone, current, next, option
   const result = await setPasswordRequest({ phone: String(phone || '').trim(), current, next }, { fetchImpl: options.fetchImpl });
   if (result && result.ok) return { ok: true };
   return { ok: false, field: (result && result.field) || 'password', error: (result && result.error) || 'تعذر تغيير كلمة السر دلوقتي. حاول تاني.' };
-}
-
-export async function listServerUsers(storage, options = {}) {
-  if (!usersOnline(options)) return { ok: false, error: 'خدمة المستخدمين غير مضبوطة.' };
-  const pinHash = readOwnerPinHash(storage);
-  if (!pinHash) return { ok: false, error: 'افتح باب المالك برمزك الأول.' };
-  const result = await listUsersRequest({ pinHash }, { fetchImpl: options.fetchImpl });
-  if (result && result.ok) return { ok: true, users: Array.isArray(result.users) ? result.users : [] };
-  return { ok: false, error: (result && result.error) || 'تعذر تحميل قائمة المستخدمين.' };
 }

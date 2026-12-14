@@ -59,7 +59,7 @@ test('الدخول: كلمة سر غلط مرفوضة، والدور بيجي م
   const { dom, document, storage } = loadPage('login.html');
   await init({ document, storage, load: noLoad, fetchImpl: null, navigate: () => {} });
 
-  document.querySelector('#f-phone').value = '01000000003';
+  document.querySelector('#f-phone').value = '01000000001';
   document.querySelector('#f-password').value = '9999';
   click(dom, document.querySelector('[data-action="submitLogin"]'));
   await flush();
@@ -69,28 +69,17 @@ test('الدخول: كلمة سر غلط مرفوضة، والدور بيجي م
   document.querySelector('#f-password').value = '1234';
   click(dom, document.querySelector('[data-action="submitLogin"]'));
   await flush();
-  assert.equal(readSession(storage).role, 'driver');
+  assert.equal(readSession(storage).role, 'customer');
 });
 
-test('الدخول: حساب صاحب المحل مرفوض من باب العملاء ويُوجَّه لبابه الخاص', async () => {
-  const { dom, document, storage } = loadPage('login.html');
-  await init({ document, storage, load: noLoad, fetchImpl: null, navigate: () => {} });
-
-  document.querySelector('#f-phone').value = '01000000002';
-  document.querySelector('#f-password').value = '1234';
-  click(dom, document.querySelector('[data-action="submitLogin"]'));
-  await flush();
-  assert.equal(readSession(storage), null);
-  assert.match(document.querySelector('#err-phone').textContent, /بابه الخاص/);
-});
 
 test('الدخول: بعد تغيير كلمة السر، الجديدة تشتغل والقديمة لأ', async () => {
   const { dom, document, storage } = loadPage('login.html');
-  signIn(storage, { phone: '01000000002', role: 'owner', name: 'صاحب المحل' });
-  setUserPassword(storage, '01000000003', '7788');
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
+  setUserPassword(storage, '01000000001', '7788');
   await init({ document, storage, load: noLoad, fetchImpl: null, navigate: () => {} });
 
-  document.querySelector('#f-phone').value = '01000000003';
+  document.querySelector('#f-phone').value = '01000000001';
   document.querySelector('#f-password').value = '1234';
   click(dom, document.querySelector('[data-action="submitLogin"]'));
   await flush();
@@ -99,5 +88,5 @@ test('الدخول: بعد تغيير كلمة السر، الجديدة تشت�
   document.querySelector('#f-password').value = '7788';
   click(dom, document.querySelector('[data-action="submitLogin"]'));
   await flush();
-  assert.equal(readSession(storage).role, 'driver');
+  assert.equal(readSession(storage).role, 'customer');
 });

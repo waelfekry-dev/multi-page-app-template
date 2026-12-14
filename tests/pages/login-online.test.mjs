@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage, noLoad } from '../helpers/dom.mjs';
-import { readSession, setOwnerPin, signIn } from '../../assets/js/store.js';
+import { readSession } from '../../assets/js/store.js';
 import { init as initLogin, submitLogin } from '../../assets/js/pages/login.js';
 import { init as initSignup, submitSignup } from '../../assets/js/pages/signup.js';
-import { init as initUsers, loadServerUsers } from '../../assets/js/pages/owner-users.js';
 
 function reply(data, sink = {}) {
   return async (url, options) => {
@@ -63,24 +62,3 @@ test('التسجيل عبر الخدمة: ينشئ الحساب ويدخل', asy
   assert.equal(readSession(storage).phone, '01112345678');
 });
 
-test('صفحة المستخدمين: بتجيب المسجلين من الخدمة بهاش رمز المالك', async () => {
-  const { document, storage } = loadPage('owner-users.html');
-  signIn(storage, { phone: '01000000002', role: 'owner', name: 'صاحب المحل' });
-  await setOwnerPin(storage, '1234', '1234');
-  const sink = {};
-  await initUsers({ document, storage, load: noLoad, fetchImpl: reply({ ok: true, users: [{ phone: '01112345678', name: 'منى', role: 'customer', created_at: '2026-12-14T10:00:00Z' }] }, sink) });
-  const box = document.querySelector('#server-users');
-  assert.match(sink.body, /action=listUsers/);
-  assert.match(sink.body, /pinHash=/);
-  assert.match(box.textContent, /منى/);
-  assert.match(box.textContent, /01112345678/);
-});
-
-test('صفحة المستخدمين: خطأ الخدمة يظهر كرسالة مش قايمة فاضية', async () => {
-  const { document, storage } = loadPage('owner-users.html');
-  signIn(storage, { phone: '01000000002', role: 'owner', name: 'صاحب المحل' });
-  await setOwnerPin(storage, '1234', '1234');
-  const result = await loadServerUsers({ document, storage, fetchImpl: reply({ ok: false, error: 'رمز المالك غير صحيح.' }) });
-  assert.equal(result.ok, false);
-  assert.match(document.querySelector('#server-users').textContent, /رمز المالك غير صحيح/);
-});

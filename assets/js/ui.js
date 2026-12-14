@@ -249,28 +249,8 @@ export function renderBrand(doc) {
   return true;
 }
 
-export function wireOwnerTap(doc, navigate) {
-  const title = doc.querySelector('.topbar-title');
-  if (!title || title.dataset.ownerTap === 'on') return false;
-  title.dataset.ownerTap = 'on';
-  let taps = 0;
-  let timer = null;
-  title.addEventListener('click', () => {
-    taps += 1;
-    if (timer) globalThis.clearTimeout(timer);
-    if (taps >= 3) {
-      taps = 0;
-      navigate('owner.html');
-      return;
-    }
-    timer = globalThis.setTimeout(() => { taps = 0; }, 900);
-  });
-  return true;
-}
-
 export function boot(doc, storage, pageId, options = {}) {
   setActiveNav(doc, pageId);
-  wireOwnerTap(doc, options.navigate || ((url) => { if (globalThis.location) globalThis.location.assign(url); }));
   renderBrand(doc);
   renderRail(doc, pageId, options.categoryId || '');
   applyTheme(doc, storage);
