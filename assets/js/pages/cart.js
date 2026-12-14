@@ -1,7 +1,7 @@
 import { CATEGORIES, findCategory } from '../data/categories.js';
 import { findItem } from '../data/items.js';
 import { clearCart, readCart, removeFromCart, setLineQty } from '../store.js';
-import { boot, escapeHtml, icon, loadDelay, price, renderBadges, showSkeleton, hideSkeleton, thumbStyle, toast, emptyState } from '../ui.js';
+import { boot, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, thumbStyle, toast, emptyState } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
 export const DELIVERY = 25;
@@ -62,7 +62,7 @@ export function renderCart(env = {}) {
     art.innerHTML = icon(category.icon);
     row.querySelector('[data-field="name"]').textContent = line.item.name;
     row.querySelector('[data-field="price"]').textContent = price(line.item.price);
-    row.querySelector('[data-field="qty"]').textContent = String(line.qty);
+    row.querySelector('[data-field="qty"]').textContent = qtyLabel(line.qty, line.item.unit);
     row.querySelector('[data-field="total"]').textContent = price(line.total);
     row.querySelectorAll('[data-action]').forEach((button) => { button.dataset.id = line.id; });
     list.appendChild(row);
@@ -76,10 +76,20 @@ export function renderCart(env = {}) {
   return lines.length;
 }
 
+// خطوة الكمية: نصف كيلو للأصناف بالكيلو، وواحد للقطع.
+function stepOf(id) {
+  const item = findItem(id);
+  return item && item.unit === 'كيلو' ? 0.5 : 1;
+}
+
+function round(value) {
+  return Math.round(value * 10) / 10;
+}
+
 export function incLine(env, id) {
   const storage = env.storage ?? globalThis.localStorage;
   const line = readCart(storage).find((entry) => entry.id === id);
-  setLineQty(storage, id, (line ? line.qty : 0) + 1);
+  setLineQty(storage, id, round((line ? line.qty : 0) + stepOf(id)));
   return renderCart(env);
 }
 
@@ -87,7 +97,8 @@ export function decLine(env, id) {
   const storage = env.storage ?? globalThis.localStorage;
   const line = readCart(storage).find((entry) => entry.id === id);
   if (!line) return renderCart(env);
-  if (line.qty <= 1) removeFromCart(storage, id);
+  const step = stepOf(id);
+  if (round(line.qty - step) <= 0) removeFromCart(storage, id);
   else setLineQty(storage, id, line.qty - 1);
   return renderCart(env);
 }

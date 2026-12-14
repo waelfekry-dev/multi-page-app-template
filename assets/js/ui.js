@@ -1,6 +1,7 @@
 import { addToCart, cartCount, favoriteCount, readSettings, readSession, isFavorite, toggleFavorite, unreadNotifications } from './store.js';
 import { t } from './i18n.js';
 import { CATEGORIES } from './data/categories.js';
+import { findItem } from './data/items.js';
 import { renderDataSourceBanner } from './data/live.js';
 
 const PATHS = {
@@ -126,6 +127,17 @@ export function thumbStyle(category) {
   return `--a:${category.a};--b:${category.b}`;
 }
 
+
+// كمية السلة بصيغة مفهومة: نص كيلو / كيلو / كيلو ونص للأصناف بالكيلو، والعدد للقطع.
+export function qtyLabel(qty, unit) {
+  const value = Number(qty);
+  if (unit !== 'كيلو') return String(value);
+  if (value === 0.5) return 'نص كيلو';
+  if (value === 1) return 'كيلو';
+  if (value === 1.5) return 'كيلو ونص';
+  return `${value} كيلو`;
+}
+
 export function stars(rating) {
   const value = Number(rating);
   // بلا تقييم: لا نجمة ولا صفر — البطاقة تفضل نضيفة.
@@ -155,7 +167,7 @@ export function itemCard(doc, item, category, storage) {
   art.setAttribute('style', thumbStyle(category));
   art.innerHTML = icon(category.icon);
   card.querySelector('[data-field="name"]').textContent = item.name;
-  card.querySelector('[data-field="category"]').textContent = category.name;
+  card.querySelector('[data-field="category"]').textContent = item.unit === 'كيلو' ? `${category.name} · كيلو` : category.name;
   card.querySelector('[data-field="price"]').innerHTML = `${price(item.price)}${item.oldPrice ? `<span class="price old">${price(item.oldPrice)}</span>` : ''}`;
   card.querySelector('[data-field="rating"]').innerHTML = stars(item.rating);
   const add = card.querySelector('[data-action="addToCartFromCard"]');
@@ -252,7 +264,8 @@ export function toggleFavoriteFromCard(env, button) {
 export function addToCartFromCard(env, button) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
-  addToCart(storage, button.dataset.id, 1);
+  const item = findItem(button.dataset.id);
+  addToCart(storage, button.dataset.id, item && item.unit === 'كيلو' ? 0.5 : 1);
   renderBadges(doc, storage);
   toast(doc, 'تمت الإضافة إلى السلة');
   return button.dataset.id;

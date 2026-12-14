@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './helpers/dom.mjs';
-import { parseCsv, toObjects, mapProducts, mapCategories, loadSheetData, SHEET_SHAPE, SheetError, canonicalHeader } from '../assets/js/data/sheet.js';
+import { parseCsv, toObjects, mapProducts, mapCategories, loadSheetData, SHEET_SHAPE, SheetError, canonicalHeader, unitOf } from '../assets/js/data/sheet.js';
 import { prepareData, dataSourceState, sheetOrders, applySheetData, clearCache } from '../assets/js/data/live.js';
 import { ITEMS } from '../assets/js/data/items.js';
 import { CATEGORIES } from '../assets/js/data/categories.js';
 import { readOrders } from '../assets/js/store.js';
-import { price, stars } from '../assets/js/ui.js';
+import { price, stars, qtyLabel } from '../assets/js/ui.js';
 
 const template = (name) => readFileSync(path.join(ROOT, 'data', 'sheet-template', `${name}.csv`), 'utf8');
 const docs = readFileSync(path.join(ROOT, 'docs', 'DATA.md'), 'utf8');
@@ -64,7 +64,7 @@ test('تحليل CSV: علامات تنصيص وفاصلة داخل الخلية
 });
 
 test('تغيير شكل الورقة (عمود ناقص) يوقف التحميل برسالة واضحة', () => {
-  const broken = 'id,name,category,old_price,rating,description\np-01,اسم,clothes,,4.5,وصف\n';
+  const broken = 'id,name,category,old_price,rating,description,unit\np-01,اسم,clothes,,4.5,وصف,قطعة\n';
   assert.throws(() => toObjects('products', parseCsv(broken)), (error) => {
     assert.ok(error instanceof SheetError);
     assert.equal(error.kind, 'products');
@@ -181,14 +181,14 @@ test('الاختبارات لا تلمس الشبكة أبداً: بلا fetch �
 
 test('القالب في المستودع صف عناوينه بالعربي', () => {
   assert.deepEqual(parseCsv(template('categories'))[0], ['الكود', 'الاسم', 'الأيقونة', 'اللون الأول', 'اللون الثاني']);
-  assert.deepEqual(parseCsv(template('products'))[0], ['الكود', 'الاسم', 'التصنيف', 'السعر', 'السعر القديم', 'التقييم', 'الوصف']);
+  assert.deepEqual(parseCsv(template('products'))[0], ['الكود', 'الاسم', 'التصنيف', 'السعر', 'السعر القديم', 'التقييم', 'الوصف', 'الوحدة']);
   assert.equal(parseCsv(template('orders'))[0].length, 12);
 });
 
 test('العناوين العربية تُقرأ كما الإنجليزية: نفس العناصر ونفس الأسعار', async () => {
   const arabic = {
     categories: 'الكود,الاسم,الأيقونة,اللون الأول,اللون الثاني\nclothes,ملابس,shirt,#c7d2fe,#a5b4fc\nshoes,أحذية,shoe,#bfdbfe,#93c5fd\n',
-    products: 'الكود,الاسم,التصنيف,السعر,السعر القديم,التقييم,الوصف\np-01,قميص قطن كلاسيكي,clothes,320,400,4.6,وصف\np-02,تيشيرت أساسي,clothes,180,,4.4,وصف\n',
+    products: 'الكود,الاسم,التصنيف,السعر,السعر القديم,التقييم,الوصف,الوحدة\np-01,قميص قطن كلاسيكي,clothes,320,400,4.6,وصف,قطعة\np-02,تيشيرت أساسي,clothes,180,,4.4,وصف,قطعة\n',
     orders: 'الكود,التاريخ,اسم العميل,هاتف العميل,المدينة,العنوان,الدفع,الحالة,كود الصنف,اسم الصنف,سعر الصنف,الكمية\nDEMO-1,2026-12-14T09:20:00.000Z,اسم تجريبي,01000000000,مدينة تجريبية,شارع تجريبي 12,cash,new,p-01,قميص قطن كلاسيكي,320,2\n',
   };
   const data = await loadSheetData(fakeFetcher({
@@ -211,19 +211,19 @@ test('العناوين العربية تُقرأ كما الإنجليزية: ن
 });
 
 test('أسماء بديلة أقصر (اسم، السعر، الصنف) مقبولة أيضاً', () => {
-  const short = 'id,اسم,التصنيف,السعر,old_price,rating,description\np-01,عنصر,clothes,100,,4,وصف\n';
+  const short = 'id,اسم,التصنيف,السعر,old_price,rating,description,الوحدة\np-01,عنصر,clothes,100,,4,وصف,كيلو\n';
   const { objects } = toObjects('products', parseCsv(short));
   assert.equal(objects[0].name, 'عنصر');
   assert.equal(objects[0].price, '100');
 });
 
 test('عمود مكرر (عربي وإنجليزي معاً) يُرفض بدل قراءة عمود خطأ', () => {
-  const dup = 'id,الكود,name,category,price,old_price,rating,description\np-01,p-01,اسم,clothes,320,,4.5,وصف\n';
+  const dup = 'id,الكود,name,category,price,old_price,rating,description,unit\np-01,p-01,اسم,clothes,320,,4.5,وصف,قطعة\n';
   assert.throws(() => toObjects('products', parseCsv(dup)), /مكرّرة/);
 });
 
 test('رسالة العمود الناقص بالعربي ومعه اسم العمود الإنجليزي', () => {
-  const broken = 'الكود,الاسم,التصنيف,السعر القديم,التقييم,الوصف\np-01,اسم,clothes,,4.5,وصف\n';
+  const broken = 'الكود,الاسم,التصنيف,السعر القديم,التقييم,الوصف,الوحدة\np-01,اسم,clothes,,4.5,وصف,قطعة\n';
   assert.throws(() => toObjects('products', parseCsv(broken)), (error) => {
     assert.match(error.message, /السعر/);
     assert.match(error.message, /price/);
@@ -232,7 +232,7 @@ test('رسالة العمود الناقص بالعربي ومعه اسم الع
 });
 
 test('صنف بلا سعر يُقرأ عادي ويظهر «السعر عند الطلب»', () => {
-  const csv = 'الكود,الاسم,التصنيف,السعر,السعر القديم,التقييم,الوصف\n1,تورتة,1,,,,\n';
+  const csv = 'الكود,الاسم,التصنيف,السعر,السعر القديم,التقييم,الوصف,الوحدة\n1,تورتة,1,,,,,قطعة\n';
   const categories = mapCategories(toObjects('categories', parseCsv('الكود,الاسم,الأيقونة,اللون الأول,اللون الثاني\n1,تورتات,box,,\n')).objects);
   const items = mapProducts(toObjects('products', parseCsv(csv)).objects, categories);
   assert.equal(items.length, 1);
@@ -251,4 +251,23 @@ test('بلا تقييم: لا نجمة ولا صفر، والرئيسية بلا
   assert.ok(!home.includes('تجريب'), 'الرئيسية لسه فيها كلام تجريبي');
   assert.ok(home.includes('توصيل للمنازل'), 'الرئيسية بلا نص التوصيل');
   assert.ok(home.includes('اطلب دلوقتي'), 'الرئيسية بلا زر الطلب');
+});
+
+test('الوحدة: تُقرأ من الشيت، وأي قيمة فيها «كيلو» تبقى كيلو وإلا قطعة', () => {
+  assert.equal(unitOf('كيلو'), 'كيلو');
+  assert.equal(unitOf('للكيلو'), 'كيلو');
+  assert.equal(unitOf('قطعة'), 'قطعة');
+  assert.equal(unitOf(''), 'قطعة');
+  const categories = mapCategories(toObjects('categories', parseCsv('الكود,الاسم,الأيقونة,اللون الأول,اللون الثاني\n1,تورتات,box,,\n')).objects);
+  const csv = 'الكود,الاسم,التصنيف,السعر,السعر القديم,التقييم,الوصف,الوحدة\n1,تشكيلة شرقي,1,,,,,للكيلو\n2,إكلير,1,,,,,قطعة\n';
+  const items = mapProducts(toObjects('products', parseCsv(csv)).objects, categories);
+  assert.equal(items[0].unit, 'كيلو');
+  assert.equal(items[1].unit, 'قطعة');
+});
+
+test('نص كيلو في السلة: صيغة الكمية وخطوة نصف كيلو', () => {
+  assert.equal(qtyLabel(0.5, 'كيلو'), 'نص كيلو');
+  assert.equal(qtyLabel(1, 'كيلو'), 'كيلو');
+  assert.equal(qtyLabel(1.5, 'كيلو'), 'كيلو ونصف'.replace('ونصف','ونص'));
+  assert.equal(qtyLabel(2, 'قطعة'), '2');
 });

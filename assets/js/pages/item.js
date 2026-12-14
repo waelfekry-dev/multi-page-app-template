@@ -1,7 +1,7 @@
 import { CATEGORIES, findCategory } from '../data/categories.js';
 import { findItem } from '../data/items.js';
 import { addToCart, isFavorite, toggleFavorite } from '../store.js';
-import { boot, emptyState, escapeHtml, icon, loadDelay, price, renderBadges, showSkeleton, hideSkeleton, stars, thumbStyle, toast } from '../ui.js';
+import { boot, emptyState, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, stars, thumbStyle, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
 export function readId(search) {
@@ -10,19 +10,23 @@ export function readId(search) {
 
 export function renderItem(doc, item, category, storage) {
   const box = doc.querySelector('#item');
-  const qty = Number(box.dataset.qty || 1);
+  // الوحدة تحدد خطوة الكمية: الأصناف بالكيلو تبدأ من نص كيلو.
+  box.dataset.unit = item.unit === 'كيلو' ? 'كيلو' : 'قطعة';
+  const start = box.dataset.unit === 'كيلو' ? 0.5 : 1;
+  if (!box.dataset.qty) box.dataset.qty = String(start);
+  const qty = Number(box.dataset.qty || start);
   const fav = isFavorite(storage, item.id);
   box.dataset.state = 'found';
   box.innerHTML = [
     `<div class="thumb lg" style="${thumbStyle(category)}">${icon(category.icon)}</div>`,
     '<div class="stack-sm" style="margin-top:14px">',
     `<div class="row-between"><h2>${escapeHtml(item.name)}</h2>${stars(item.rating)}</div>`,
-    `<p class="muted small">${escapeHtml(category.name)}</p>`,
+    `<p class="muted small">${escapeHtml(category.name)}${item.unit === 'كيلو' ? ' · الوحدة: كيلو' : ''}</p>`,
     `<div class="row"><span class="price" style="font-size:20px">${price(item.price)}</span>${item.oldPrice ? `<span class="price old">${price(item.oldPrice)}</span>` : ''}</div>`,
     `<p>${escapeHtml(item.desc)}</p>`,
     '</div>',
     '<div class="row-between" style="margin-top:16px">',
-    `<div class="qty" role="group" aria-label="الكمية"><button type="button" data-action="decQty" aria-label="تقليل">−</button><span class="val" id="qty-value">${qty}</span><button type="button" data-action="incQty" aria-label="زيادة">+</button></div>`,
+    `<div class="qty" role="group" aria-label="الكمية"><button type="button" data-action="decQty" aria-label="تقليل">−</button><span class="val" id="qty-value">${box.dataset.unit === 'كيلو' ? qtyLabel(qty, 'كيلو') : qty}</span><button type="button" data-action="incQty" aria-label="زيادة">+</button></div>`,
     `<button class="btn btn-ghost" type="button" data-action="toggleFavoriteFromDetail" data-id="${item.id}" aria-pressed="${fav}">${fav ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button>`,
     '</div>',
     '<div class="row" style="margin-top:16px">',
@@ -33,19 +37,29 @@ export function renderItem(doc, item, category, storage) {
   return item;
 }
 
+// خطوة الكمية على صفحة العنصر: نص كيلو للأصناف بالكيلو، وواحد للقطع.
+function stepOf(doc) {
+  return doc.querySelector('#item').dataset.unit === 'كيلو' ? 0.5 : 1;
+}
+
+function round(value) {
+  return Math.round(value * 10) / 10;
+}
+
 export function incQty(env = {}) {
   const doc = env.document ?? globalThis.document;
   const box = doc.querySelector('#item');
-  box.dataset.qty = String(Number(box.dataset.qty || 1) + 1);
-  doc.querySelector('#qty-value').textContent = box.dataset.qty;
+  box.dataset.qty = String(round(Number(box.dataset.qty || 1) + stepOf(doc)));
+  doc.querySelector('#qty-value').textContent = qtyLabel(box.dataset.qty, box.dataset.unit);
   return Number(box.dataset.qty);
 }
 
 export function decQty(env = {}) {
   const doc = env.document ?? globalThis.document;
   const box = doc.querySelector('#item');
-  box.dataset.qty = String(Math.max(1, Number(box.dataset.qty || 1) - 1));
-  doc.querySelector('#qty-value').textContent = box.dataset.qty;
+  const step = stepOf(doc);
+  box.dataset.qty = String(Math.max(step, round(Number(box.dataset.qty || 1) - step)));
+  doc.querySelector('#qty-value').textContent = qtyLabel(box.dataset.qty, box.dataset.unit);
   return Number(box.dataset.qty);
 }
 

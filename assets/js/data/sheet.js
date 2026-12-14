@@ -3,7 +3,7 @@
 
 export const SHEET_SHAPE = {
   categories: ['id', 'name', 'icon', 'color_a', 'color_b'],
-  products: ['id', 'name', 'category', 'price', 'old_price', 'rating', 'description'],
+  products: ['id', 'name', 'category', 'price', 'old_price', 'rating', 'description', 'unit'],
   orders: [
     'id', 'created_at', 'customer_name', 'customer_phone', 'city', 'address', 'payment', 'status',
     'item_id', 'item_name', 'item_price', 'item_qty',
@@ -23,6 +23,7 @@ export const HEADER_ALIASES = {
   old_price: ['old_price', 'السعر القديم', 'السعر قبل الخصم'],
   rating: ['rating', 'التقييم'],
   description: ['description', 'الوصف'],
+  unit: ['unit', 'الوحدة', 'الوحده', 'وحدة', 'وحده'],
   created_at: ['created_at', 'التاريخ', 'تاريخ الطلب'],
   customer_name: ['customer_name', 'اسم العميل', 'العميل'],
   customer_phone: ['customer_phone', 'هاتف العميل', 'رقم العميل', 'الهاتف'],
@@ -48,6 +49,7 @@ export const HEADER_LABELS = {
   old_price: 'السعر القديم (old_price)',
   rating: 'التقييم (rating)',
   description: 'الوصف (description)',
+  unit: 'الوحدة (unit)',
   created_at: 'التاريخ (created_at)',
   customer_name: 'اسم العميل (customer_name)',
   customer_phone: 'هاتف العميل (customer_phone)',
@@ -85,6 +87,13 @@ const CANONICAL_BY_HEADER = (() => {
 // يحوّل عنوان عمود (عربي أو إنجليزي) إلى اسمه الداخلي، ويترك غير المعروف كما هو.
 export function canonicalHeader(value) {
   return CANONICAL_BY_HEADER.get(normalizeHeader(value)) || String(value == null ? '' : value).trim();
+}
+
+
+// الوحدة: «كيلو» أو «قطعة». أي قيمة فيها «كيلو» تُقرأ كيلو، وغيرها قطعة.
+export function unitOf(value) {
+  const text = String(value == null ? '' : value).trim();
+  return text.includes('كيلو') || /kg/i.test(text) ? 'كيلو' : 'قطعة';
 }
 
 export const DELIVERY_FEE = 25;
@@ -198,6 +207,7 @@ export function mapProducts(objects, categories) {
       ...(oldPrice ? { oldPrice } : {}),
       rating: rating === null ? 0 : rating,
       desc: row.description || '',
+      unit: unitOf(row.unit),
     };
   });
   if (problems.length > 0) throw new SheetError('products', problems);
