@@ -457,7 +457,7 @@ html { scroll-padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 28px); }
   box-shadow: 0 3px 8px rgba(0, 0, 0, .25);
 }
 .dots { display: flex; justify-content: center; gap: 5px; margin-top: 8px; }
-.dots i { width: 6px; height: 6px; border-radius: 999px; background: rgba(18, 32, 74, .18); }
+.dots i { width: 6px; height: 6px; border-radius: 999px; background: rgba(18, 32, 74, .18); cursor: pointer; }
 .dots i.on { background: var(--rose); width: 16px; }
 :root[data-theme="dark"] .dots i { background: rgba(255, 255, 255, .22); }
 :root[data-theme="dark"] .dots i.on { background: var(--gold); }
@@ -765,7 +765,8 @@ details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .strip-track { animation: none; transform: translate3d(0, 0, 0); }
-  .slider-track { transition: none; }
+  /* البانر لازم يفضل بيتقلب بانزلاق سلس حتى لو الجهاز بيقلل الحركة */
+  .slider-track { transition: transform .45s cubic-bezier(.4, 0, .2, 1) !important; }
 }
 
 /* رأس صفحة الحساب: الاسم والرقم وكلمة السر بالنقط */

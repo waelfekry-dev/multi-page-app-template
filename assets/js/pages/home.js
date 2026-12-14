@@ -100,6 +100,9 @@ export function renderDots(doc, container, count) {
   container.hidden = false;
   for (let index = 0; index < count; index += 1) {
     const dot = doc.createElement('i');
+    dot.dataset.index = String(index);
+    dot.setAttribute('role', 'button');
+    dot.setAttribute('aria-label', `بانر ${index + 1}`);
     if (index === 0) dot.className = 'on';
     container.appendChild(dot);
   }
@@ -139,9 +142,6 @@ export function wireCarousel(doc, slider, track, dots, options = {}) {
   const slides = [...track.children];
   if (slides.length < 2) return false;
   const interval = options.interval || 4000;
-  const view = doc.defaultView;
-  const reduce = view && typeof view.matchMedia === 'function'
-    && view.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let index = 0;
   let timer = null;
   let resume = null;
@@ -163,7 +163,7 @@ export function wireCarousel(doc, slider, track, dots, options = {}) {
   const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
   const start = () => {
     stop();
-    if (reduce || slides.length < 2) return;
+    if (slides.length < 2) return;
     timer = setInterval(() => go(1), interval);
     if (typeof timer.unref === 'function') timer.unref();
   };
@@ -187,6 +187,18 @@ export function wireCarousel(doc, slider, track, dots, options = {}) {
     hold();
   }, { passive: true });
   slider.addEventListener('touchstart', hold, { passive: true });
+  if (dots) {
+    dots.addEventListener('click', (event) => {
+      const dot = event.target.closest('[data-index]');
+      if (!dot) return;
+      const next = Number(dot.dataset.index);
+      if (Number.isFinite(next) && next >= 0 && next < slides.length) {
+        index = next;
+        apply();
+        hold();
+      }
+    });
+  }
   apply();
   start();
   return true;
