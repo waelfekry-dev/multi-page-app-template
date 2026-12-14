@@ -8,6 +8,7 @@ import { prepareData, dataSourceState, sheetOrders, applySheetData, clearCache }
 import { ITEMS } from '../assets/js/data/items.js';
 import { CATEGORIES } from '../assets/js/data/categories.js';
 import { readOrders } from '../assets/js/store.js';
+import { price } from '../assets/js/ui.js';
 
 const template = (name) => readFileSync(path.join(ROOT, 'data', 'sheet-template', `${name}.csv`), 'utf8');
 const docs = readFileSync(path.join(ROOT, 'docs', 'DATA.md'), 'utf8');
@@ -228,4 +229,15 @@ test('رسالة العمود الناقص بالعربي ومعه اسم الع
     assert.match(error.message, /price/);
     return true;
   });
+});
+
+test('صنف بلا سعر يُقرأ عادي ويظهر «السعر عند الطلب»', () => {
+  const csv = 'الكود,الاسم,التصنيف,السعر,السعر القديم,التقييم,الوصف\n1,تورتة,1,,,,\n';
+  const categories = mapCategories(toObjects('categories', parseCsv('الكود,الاسم,الأيقونة,اللون الأول,اللون الثاني\n1,تورتات,box,,\n')).objects);
+  const items = mapProducts(toObjects('products', parseCsv(csv)).objects, categories);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].price, null);
+  assert.equal(price(items[0].price), 'السعر عند الطلب');
+  assert.equal(price(0), '0.00 ج.م');
+  assert.equal(price(320), '320.00 ج.م');
 });

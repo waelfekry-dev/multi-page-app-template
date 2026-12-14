@@ -189,13 +189,12 @@ export function mapProducts(objects, categories) {
     const price = toNumber(row.price, `العنصر ${row.id} السعر`, 'products', problems);
     const oldPrice = toNumber(row.old_price, `العنصر ${row.id} السعر القديم`, 'products', problems);
     const rating = toNumber(row.rating, `العنصر ${row.id} التقييم`, 'products', problems);
-    if (price === null) problems.push(`العنصر ${row.id}: السعر مطلوب`);
     if (rating !== null && rating > 5) problems.push(`العنصر ${row.id}: التقييم أكبر من ٥`);
     return {
       id: row.id,
       name: row.name,
       category: row.category,
-      price: price === null ? 0 : price,
+      price: price === null ? null : price,
       ...(oldPrice ? { oldPrice } : {}),
       rating: rating === null ? 0 : rating,
       desc: row.description || '',

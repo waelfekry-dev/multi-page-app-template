@@ -37,6 +37,7 @@ export function escapeHtml(value) {
 }
 
 export function price(value) {
+  if (value === null || value === undefined || value === '') return 'السعر عند الطلب';
   return `${Number(value).toFixed(2)} ج.م`;
 }
 
