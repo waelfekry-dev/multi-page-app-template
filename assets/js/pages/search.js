@@ -1,51 +1,58 @@
-import { DEMO_ITEMS } from '../data/items.js';
-import { setActiveNav, renderCartBadge, applyTheme, formatPrice } from '../ui.js';
-
-export function filterItems(query, items = DEMO_ITEMS) {
-  const text = (query || '').trim().toLowerCase();
-  if (!text) return items.slice();
-  return items.filter((item) =>
-    [item.name, item.category, item.desc].some((field) => field.toLowerCase().includes(text)));
-}
-
-export function renderResults(doc, items) {
-  const list = doc.querySelector('#results');
-  list.innerHTML = '';
-  items.forEach((item) => {
-    const row = doc.createElement('li');
-    row.className = 'result';
-    row.dataset.itemId = item.id;
-    row.innerHTML = [
-      `<a href="item.html?id=${item.id}" data-nav>${item.name}</a>`,
-      `<span class="muted">${item.category}</span>`,
-      `<span class="price">${formatPrice(item.price)}</span>`,
-    ].join(' ');
-    list.appendChild(row);
-  });
-  const counter = doc.querySelector('#results-count');
-  if (counter) counter.textContent = String(items.length);
-  return items.length;
-}
+import { CATEGORIES } from '../data/categories.js';
+import { ITEMS, searchItems } from '../data/items.js';
+import { boot, emptyState, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
 
 export function runSearch(env = {}) {
   const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
   const input = doc.querySelector('#q');
-  return renderResults(doc, filterItems(input ? input.value : ''));
+  const query = input ? input.value : '';
+  const results = searchItems(query, ITEMS);
+  const grid = doc.querySelector('#results');
+  grid.innerHTML = '';
+  const cards = renderItemGrid(doc, grid, results, CATEGORIES, storage);
+  if (cards === 0) {
+    grid.appendChild(emptyState(doc, { ico: 'search', title: 'لا نتائج', text: 'جرّب كلمة أخرى أو تصفح التصنيفات.' }));
+  }
+  const counter = doc.querySelector('#results-count');
+  if (counter) counter.textContent = String(cards);
+  const title = doc.querySelector('#results-title');
+  if (title) title.textContent = query.trim() ? `نتائج البحث عن «${query.trim()}»` : 'كل العناصر';
+  return cards;
 }
 
-export function init(env = {}) {
+export function clearSearch(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const input = doc.querySelector('#q');
+  if (input) input.value = '';
+  return runSearch({ document: doc, storage: env.storage });
+}
+
+export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
-  setActiveNav(doc, 'search');
-  applyTheme(doc, storage);
-  renderCartBadge(doc, storage);
-  renderResults(doc, DEMO_ITEMS);
+  const load = env.load ?? loadDelay;
+  boot(doc, storage, 'search');
+  const skeleton = doc.querySelector('#search-skeleton');
+  const grid = doc.querySelector('#results');
+  showSkeleton(doc, skeleton, { cards: 2, lines: 0 });
+  grid.hidden = true;
+  await load();
+  hideSkeleton(skeleton);
+  grid.hidden = false;
+
+  const input = doc.querySelector('#q');
+  if (input) {
+    input.addEventListener('input', () => runSearch({ document: doc, storage }));
+    input.addEventListener('search', () => runSearch({ document: doc, storage }));
+  }
   const form = doc.querySelector('#search-form');
-  if (form) form.addEventListener('submit', (event) => { event.preventDefault(); runSearch({ document: doc }); });
+  if (form) form.addEventListener('submit', (event) => { event.preventDefault(); runSearch({ document: doc, storage }); });
   doc.addEventListener('click', (event) => {
-    if (event.target.closest('[data-action="runSearch"]')) runSearch({ document: doc });
+    if (event.target.closest('[data-action="clearSearch"]')) clearSearch({ document: doc, storage });
   });
-  return DEMO_ITEMS.length;
+  wireCardActions(doc, grid, storage);
+  return runSearch({ document: doc, storage });
 }
 
 if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();

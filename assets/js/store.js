@@ -1,6 +1,13 @@
-// حالة التطبيق: السلة والإعدادات، محفوظة في تخزين المتصفح المحلي.
-const CART_KEY = 'demo-app:cart';
-const SETTINGS_KEY = 'demo-app:settings';
+// حالة التطبيق: السلة، المفضلة، الإعدادات، الجلسة، الطلبات، الإشعارات.
+// كلها محفوظة في تخزين المتصفح المحلي، ولا تُرسل إلى أي مكان.
+const KEYS = {
+  cart: 'demo-app:cart',
+  favorites: 'demo-app:favorites',
+  settings: 'demo-app:settings',
+  session: 'demo-app:session',
+  orders: 'demo-app:orders',
+  notifications: 'demo-app:notifications-read',
+};
 
 function readJson(storage, key, fallback) {
   try {
@@ -16,14 +23,15 @@ function writeJson(storage, key, value) {
   storage.setItem(key, JSON.stringify(value));
 }
 
+/* ===== السلة ===== */
 export function readCart(storage) {
-  const cart = readJson(storage, CART_KEY, []);
+  const cart = readJson(storage, KEYS.cart, []);
   if (!Array.isArray(cart)) return [];
   return cart.filter((line) => line && typeof line.id === 'string' && Number.isFinite(line.qty) && line.qty > 0);
 }
 
 export function writeCart(storage, lines) {
-  writeJson(storage, CART_KEY, lines);
+  writeJson(storage, KEYS.cart, lines);
   return lines;
 }
 
@@ -33,6 +41,11 @@ export function addToCart(storage, id, qty = 1) {
   if (line) line.qty += qty;
   else lines.push({ id, qty });
   return writeCart(storage, lines);
+}
+
+export function setLineQty(storage, id, qty) {
+  const lines = readCart(storage).map((line) => (line.id === id ? { ...line, qty } : line));
+  return writeCart(storage, lines.filter((line) => line.qty > 0));
 }
 
 export function removeFromCart(storage, id) {
@@ -47,16 +60,101 @@ export function cartCount(storage) {
   return readCart(storage).reduce((total, line) => total + line.qty, 0);
 }
 
+/* ===== المفضلة ===== */
+export function readFavorites(storage) {
+  const list = readJson(storage, KEYS.favorites, []);
+  return Array.isArray(list) ? list.filter((id) => typeof id === 'string') : [];
+}
+
+export function isFavorite(storage, id) {
+  return readFavorites(storage).includes(id);
+}
+
+export function toggleFavorite(storage, id) {
+  const list = readFavorites(storage);
+  const next = list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id];
+  writeJson(storage, KEYS.favorites, next);
+  return next;
+}
+
+export function favoriteCount(storage) {
+  return readFavorites(storage).length;
+}
+
+/* ===== الإعدادات ===== */
 export function readSettings(storage) {
-  const stored = readJson(storage, SETTINGS_KEY, {});
+  const stored = readJson(storage, KEYS.settings, {});
   return {
-    dark: stored.dark === true,
-    compact: stored.compact === true,
+    theme: stored.theme === 'dark' ? 'dark' : 'light',
+    lang: stored.lang === 'en' ? 'en' : 'ar',
+    notifyOffers: stored.notifyOffers !== false,
+    notifyOrders: stored.notifyOrders !== false,
   };
 }
 
 export function writeSettings(storage, settings) {
-  const clean = { dark: settings.dark === true, compact: settings.compact === true };
-  writeJson(storage, SETTINGS_KEY, clean);
+  const clean = {
+    theme: settings.theme === 'dark' ? 'dark' : 'light',
+    lang: settings.lang === 'en' ? 'en' : 'ar',
+    notifyOffers: settings.notifyOffers !== false,
+    notifyOrders: settings.notifyOrders !== false,
+  };
+  writeJson(storage, KEYS.settings, clean);
   return clean;
+}
+
+/* ===== الجلسة ===== */
+export function readSession(storage) {
+  const session = readJson(storage, KEYS.session, null);
+  if (!session || typeof session.phone !== 'string') return null;
+  return { phone: session.phone, name: typeof session.name === 'string' ? session.name : 'مستخدم تجريبي' };
+}
+
+export function signIn(storage, { phone, name = 'مستخدم تجريبي' }) {
+  const session = { phone, name };
+  writeJson(storage, KEYS.session, session);
+  return session;
+}
+
+export function signOut(storage) {
+  storage.removeItem(KEYS.session);
+  return null;
+}
+
+/* ===== الطلبات ===== */
+export function readOrders(storage) {
+  const orders = readJson(storage, KEYS.orders, []);
+  return Array.isArray(orders) ? orders : [];
+}
+
+export function nextOrderId(storage) {
+  return `DEMO-${1001 + readOrders(storage).length}`;
+}
+
+export function addOrder(storage, order) {
+  const orders = readOrders(storage);
+  orders.unshift(order);
+  writeJson(storage, KEYS.orders, orders);
+  return order;
+}
+
+export function findOrder(storage, id) {
+  return readOrders(storage).find((order) => order.id === id) || null;
+}
+
+/* ===== الإشعارات ===== */
+export function readReadNotifications(storage) {
+  const ids = readJson(storage, KEYS.notifications, []);
+  return Array.isArray(ids) ? ids : [];
+}
+
+export function markNotificationsRead(storage, ids) {
+  const next = Array.from(new Set([...readReadNotifications(storage), ...ids]));
+  writeJson(storage, KEYS.notifications, next);
+  return next;
+}
+
+export function unreadNotifications(storage, notifications) {
+  const read = new Set(readReadNotifications(storage));
+  return notifications.filter((item) => !read.has(item.id)).length;
 }

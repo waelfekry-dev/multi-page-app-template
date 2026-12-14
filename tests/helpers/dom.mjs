@@ -15,7 +15,21 @@ export function click(dom, element) {
   return element;
 }
 
-export function submit(dom, form) {
-  form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
-  return form;
+export const noLoad = () => Promise.resolve();
+
+export function fillCheckout(document, overrides = {}) {
+  const values = {
+    name: 'اسم تجريبي',
+    phone: '01000000000',
+    city: 'city-1',
+    address: 'شارع تجريبي رقم ١٢',
+    notes: '',
+    ...overrides,
+  };
+  document.querySelector('#f-name').value = values.name;
+  document.querySelector('#f-phone').value = values.phone;
+  document.querySelector('#f-city').value = values.city;
+  document.querySelector('#f-address').value = values.address;
+  document.querySelector('#f-notes').value = values.notes;
+  return values;
 }

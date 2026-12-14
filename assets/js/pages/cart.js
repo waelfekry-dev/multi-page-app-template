@@ -1,100 +1,132 @@
-import { DEMO_ITEMS } from '../data/items.js';
-import { readCart, removeFromCart, clearCart } from '../store.js';
-import { setActiveNav, renderCartBadge, applyTheme, toast, formatPrice } from '../ui.js';
+import { CATEGORIES, findCategory } from '../data/categories.js';
+import { findItem } from '../data/items.js';
+import { clearCart, readCart, removeFromCart, setLineQty } from '../store.js';
+import { boot, escapeHtml, icon, loadDelay, price, renderBadges, showSkeleton, hideSkeleton, thumbStyle, toast, emptyState } from '../ui.js';
+
+export const DELIVERY = 25;
 
 export function cartLines(storage) {
   return readCart(storage)
     .map((line) => {
-      const item = DEMO_ITEMS.find((entry) => entry.id === line.id);
+      const item = findItem(line.id);
       return item ? { ...line, item, total: item.price * line.qty } : null;
     })
     .filter(Boolean);
 }
 
-export function cartTotal(storage) {
-  return cartLines(storage).reduce((sum, line) => sum + line.total, 0);
+export function totals(storage) {
+  const subtotal = cartLines(storage).reduce((sum, line) => sum + line.total, 0);
+  const delivery = subtotal > 0 ? DELIVERY : 0;
+  return { subtotal, delivery, total: subtotal + delivery };
 }
 
-export function renderCart(doc, storage) {
-  const box = doc.querySelector('#cart');
+export function renderCart(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
   const lines = cartLines(storage);
+  const list = doc.querySelector('#cart-lines');
   const empty = doc.querySelector('#cart-empty');
-  const table = doc.querySelector('#cart-table');
+  const body = doc.querySelector('#cart-body');
+  const cta = doc.querySelector('#checkout-cta');
+  list.innerHTML = '';
+
   if (lines.length === 0) {
-    box.dataset.state = 'empty';
+    if (body) body.hidden = true;
     if (empty) empty.hidden = false;
-    if (table) table.hidden = true;
-  } else {
-    box.dataset.state = 'filled';
-    if (empty) empty.hidden = true;
-    if (table) table.hidden = false;
+    empty.innerHTML = '';
+    empty.appendChild(emptyState(doc, {
+      ico: 'cart',
+      title: 'السلة فاضية',
+      text: 'أضف عناصر من القائمة لتظهر هنا.',
+      actionLabel: 'تصفح العناصر',
+      actionHref: 'items.html',
+      actionPage: 'items',
+    }));
+    if (cta) cta.hidden = true;
+    renderBadges(doc, storage);
+    return 0;
   }
-  const body = doc.querySelector('#cart-rows');
-  const template = doc.querySelector('#cart-row-template');
-  body.innerHTML = '';
+
+  if (body) body.hidden = false;
+  if (empty) empty.hidden = true;
+  if (cta) cta.hidden = false;
+
+  const template = doc.querySelector('#cart-line-template');
   lines.forEach((line) => {
+    const category = findCategory(line.item.category) || CATEGORIES[0];
     const row = template.content.firstElementChild.cloneNode(true);
     row.dataset.itemId = line.id;
+    const art = row.querySelector('[data-field="art"]');
+    art.setAttribute('style', thumbStyle(category));
+    art.innerHTML = icon(category.icon);
     row.querySelector('[data-field="name"]').textContent = line.item.name;
+    row.querySelector('[data-field="price"]').textContent = price(line.item.price);
     row.querySelector('[data-field="qty"]').textContent = String(line.qty);
-    row.querySelector('[data-field="price"]').textContent = formatPrice(line.item.price);
-    row.querySelector('[data-field="total"]').textContent = formatPrice(line.total);
-    row.querySelector('[data-action="removeLine"]').dataset.id = line.id;
-    body.appendChild(row);
+    row.querySelector('[data-field="total"]').textContent = price(line.total);
+    row.querySelectorAll('[data-action]').forEach((button) => { button.dataset.id = line.id; });
+    list.appendChild(row);
   });
-  const total = doc.querySelector('#cart-total');
-  if (total) total.textContent = formatPrice(cartTotal(storage));
-  renderCartBadge(doc, storage);
+
+  const sums = totals(storage);
+  doc.querySelector('#sum-subtotal').textContent = price(sums.subtotal);
+  doc.querySelector('#sum-delivery').textContent = price(sums.delivery);
+  doc.querySelector('#sum-total').textContent = price(sums.total);
+  renderBadges(doc, storage);
   return lines.length;
 }
 
+export function incLine(env, id) {
+  const storage = env.storage ?? globalThis.localStorage;
+  const line = readCart(storage).find((entry) => entry.id === id);
+  setLineQty(storage, id, (line ? line.qty : 0) + 1);
+  return renderCart(env);
+}
+
+export function decLine(env, id) {
+  const storage = env.storage ?? globalThis.localStorage;
+  const line = readCart(storage).find((entry) => entry.id === id);
+  if (!line) return renderCart(env);
+  if (line.qty <= 1) removeFromCart(storage, id);
+  else setLineQty(storage, id, line.qty - 1);
+  return renderCart(env);
+}
+
 export function removeLine(env, id) {
-  const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   removeFromCart(storage, id);
-  renderCart(doc, storage);
-  toast(doc, 'تمت الإزالة من السلة');
-  return id;
+  toast(env.document ?? globalThis.document, 'أُزيل من السلة');
+  return renderCart(env);
 }
 
 export function clearAll(env = {}) {
-  const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   clearCart(storage);
-  renderCart(doc, storage);
-  toast(doc, 'تم تفريغ السلة');
-  return 0;
+  toast(env.document ?? globalThis.document, 'تم تفريغ السلة');
+  return renderCart(env);
 }
 
-export function checkout(env = {}) {
+export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
-  if (cartLines(storage).length === 0) {
-    toast(doc, 'السلة فاضية');
-    return false;
-  }
-  clearCart(storage);
-  renderCart(doc, storage);
-  const note = doc.querySelector('#checkout-note');
-  if (note) note.hidden = false;
-  toast(doc, 'تم تأكيد الطلب (تجريبي)');
-  return true;
-}
-
-export function init(env = {}) {
-  const doc = env.document ?? globalThis.document;
-  const storage = env.storage ?? globalThis.localStorage;
-  setActiveNav(doc, 'cart');
-  applyTheme(doc, storage);
-  const lines = renderCart(doc, storage);
+  const load = env.load ?? loadDelay;
+  boot(doc, storage, 'cart');
+  const skeleton = doc.querySelector('#cart-skeleton');
+  const wrapper = doc.querySelector('#cart-wrap');
+  showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
+  wrapper.hidden = true;
+  await load();
+  hideSkeleton(skeleton);
+  wrapper.hidden = false;
   doc.addEventListener('click', (event) => {
-    const target = event.target.closest('[data-action]');
-    if (!target) return;
-    if (target.dataset.action === 'removeLine') removeLine({ document: doc, storage }, target.dataset.id);
-    if (target.dataset.action === 'clearAll') clearAll({ document: doc, storage });
-    if (target.dataset.action === 'checkout') checkout({ document: doc, storage });
+    const button = event.target.closest('[data-action]');
+    if (!button) return;
+    const action = button.dataset.action;
+    if (action === 'incLine') incLine({ document: doc, storage }, button.dataset.id);
+    if (action === 'decLine') decLine({ document: doc, storage }, button.dataset.id);
+    if (action === 'removeLine') removeLine({ document: doc, storage }, button.dataset.id);
+    if (action === 'clearAll') clearAll({ document: doc, storage });
   });
-  return lines;
+  return renderCart({ document: doc, storage });
 }
 
 if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();

@@ -2,7 +2,7 @@
 
 هذا الملف مُولَّد آلياً بأمر `npm run build` من ملفات الصفحات نفسها. لا تعدّله بيدك: أي تعديل يدوي سيمسحه البناء التالي، والاختبار `tests/docs.test.mjs` سيفشل إذا كان الملف غير مطابق.
 
-عدد الصفحات: 8 — أزرار التنقل المشترك: 7 — أزرار داخل الصفحات: 24
+عدد الصفحات: 18 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 36
 
 ## الصفحات
 
@@ -10,10 +10,20 @@
 | --- | --- | --- | --- | --- | --- |
 | `home` | / | الرئيسية | `index.html` | `assets/js/pages/home.js` | `tests/pages/home.test.mjs` |
 | `about` | /about.html | حول | `about.html` | `assets/js/pages/about.js` | `tests/pages/about.test.mjs` |
+| `account` | /account.html | الحساب | `account.html` | `assets/js/pages/account.js` | `tests/pages/account.test.mjs` |
 | `cart` | /cart.html | السلة | `cart.html` | `assets/js/pages/cart.js` | `tests/pages/cart.test.mjs` |
+| `categories` | /categories.html | التصنيفات | `categories.html` | `assets/js/pages/categories.js` | `tests/pages/categories.test.mjs` |
+| `category` | /category.html | التصنيف | `category.html` | `assets/js/pages/category.js` | `tests/pages/category.test.mjs` |
+| `checkout` | /checkout.html | إتمام الطلب | `checkout.html` | `assets/js/pages/checkout.js` | `tests/pages/checkout.test.mjs` |
+| `favorites` | /favorites.html | المفضلة | `favorites.html` | `assets/js/pages/favorites.js` | `tests/pages/favorites.test.mjs` |
 | `help` | /help.html | المساعدة | `help.html` | `assets/js/pages/help.js` | `tests/pages/help.test.mjs` |
 | `item` | /item.html | تفاصيل العنصر | `item.html` | `assets/js/pages/item.js` | `tests/pages/item.test.mjs` |
 | `items` | /items.html | العناصر | `items.html` | `assets/js/pages/items.js` | `tests/pages/items.test.mjs` |
+| `login` | /login.html | تسجيل الدخول | `login.html` | `assets/js/pages/login.js` | `tests/pages/login.test.mjs` |
+| `notifications` | /notifications.html | الإشعارات | `notifications.html` | `assets/js/pages/notifications.js` | `tests/pages/notifications.test.mjs` |
+| `order-confirmation` | /order-confirmation.html | تم الطلب | `order-confirmation.html` | `assets/js/pages/order-confirmation.js` | `tests/pages/order-confirmation.test.mjs` |
+| `order` | /order.html | تفاصيل الطلب | `order.html` | `assets/js/pages/order.js` | `tests/pages/order.test.mjs` |
+| `orders` | /orders.html | طلباتي | `orders.html` | `assets/js/pages/orders.js` | `tests/pages/orders.test.mjs` |
 | `search` | /search.html | البحث | `search.html` | `assets/js/pages/search.js` | `tests/pages/search.test.mjs` |
 | `settings` | /settings.html | الإعدادات | `settings.html` | `assets/js/pages/settings.js` | `tests/pages/settings.test.mjs` |
 
@@ -22,38 +32,52 @@
 | الزر (النص الظاهر) | النوع | المسار | ملف الكود |
 | --- | --- | --- | --- |
 | الرئيسية | رابط صفحة | `index.html` | HTML في كل صفحة |
-| العناصر | رابط صفحة | `items.html` | HTML في كل صفحة |
+| الإشعارات | رابط صفحة | `notifications.html` | HTML في كل صفحة |
+| الحساب | رابط صفحة | `account.html` | HTML في كل صفحة |
+| التصنيفات | رابط صفحة | `categories.html` | HTML في كل صفحة |
 | البحث | رابط صفحة | `search.html` | HTML في كل صفحة |
+| المفضلة | رابط صفحة | `favorites.html` | HTML في كل صفحة |
 | السلة | رابط صفحة | `cart.html` | HTML في كل صفحة |
-| الإعدادات | رابط صفحة | `settings.html` | HTML في كل صفحة |
-| المساعدة | رابط صفحة | `help.html` | HTML في كل صفحة |
-| حول | رابط صفحة | `about.html` | HTML في كل صفحة |
 
 ## أزرار كل صفحة
 
 | الصفحة | الزر (النص الظاهر) | النوع | المسار / الوظيفة | ملف الكود |
 | --- | --- | --- | --- | --- |
 | `index.html` | تصفح العناصر | رابط صفحة | `items.html` | `index.html` |
-| `index.html` | البحث | رابط صفحة | `search.html` | `index.html` |
-| `index.html` | السلة | رابط صفحة | `cart.html` | `index.html` |
-| `index.html` | الإعدادات | رابط صفحة | `settings.html` | `index.html` |
-| `index.html` | المساعدة | رابط صفحة | `help.html` | `index.html` |
-| `index.html` | حول | رابط صفحة | `about.html` | `index.html` |
-| `about.html` | المساعدة | رابط صفحة | `help.html` | `about.html` |
-| `about.html` | الرئيسية | رابط صفحة | `index.html` | `about.html` |
-| `cart.html` | تصفح العناصر | رابط صفحة | `items.html` | `cart.html` |
-| `cart.html` | إتمام الطلب | إجراء داخل الصفحة | `checkout()` | `assets/js/pages/cart.js` |
+| `index.html` | التصنيفات | رابط صفحة | `categories.html` | `index.html` |
+| `index.html` | الكل | رابط صفحة | `categories.html` | `index.html` |
+| `index.html` | الكل | رابط صفحة | `items.html` | `index.html` |
+| `index.html` |  | رابط صفحة | `item.html` | `index.html` |
+| `index.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
+| `index.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
+| `about.html` | المساعدة والأسئلة الشائعة‹ | رابط صفحة | `help.html` | `about.html` |
+| `account.html` | تسجيل الدخول | رابط صفحة | `login.html?next=account.html` | `account.html` |
+| `cart.html` | إتمام الطلب | رابط صفحة | `checkout.html` | `cart.html` |
 | `cart.html` | تفريغ السلة | إجراء داخل الصفحة | `clearAll()` | `assets/js/pages/cart.js` |
+| `cart.html` | تقليل | إجراء داخل الصفحة | `decLine()` | `assets/js/pages/cart.js` |
+| `cart.html` | زيادة | إجراء داخل الصفحة | `incLine()` | `assets/js/pages/cart.js` |
 | `cart.html` | إزالة | إجراء داخل الصفحة | `removeLine()` | `assets/js/pages/cart.js` |
+| `category.html` |  | رابط صفحة | `item.html` | `category.html` |
+| `category.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
+| `category.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
+| `checkout.html` | تأكيد الطلب | إجراء داخل الصفحة | `placeOrder()` | `assets/js/pages/checkout.js` |
+| `favorites.html` |  | رابط صفحة | `item.html` | `favorites.html` |
+| `favorites.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
+| `favorites.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
 | `help.html` | تصفح العناصر | رابط صفحة | `items.html` | `help.html` |
-| `help.html` | الرئيسية | رابط صفحة | `index.html` | `help.html` |
-| `item.html` | العناصر | رابط صفحة | `items.html` | `item.html` |
-| `item.html` | الرجوع إلى العناصر | رابط صفحة | `items.html` | `item.html` |
-| `item.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromDetail()` | `assets/js/pages/item.js` |
-| `items.html` | التفاصيل | رابط صفحة | `item.html` | `items.html` |
-| `items.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/pages/items.js` |
-| `search.html` | ابحث | إجراء داخل الصفحة | `runSearch()` | `assets/js/pages/search.js` |
-| `settings.html` | حفظ الإعدادات | إجراء داخل الصفحة | `saveSettings()` | `assets/js/pages/settings.js` |
+| `help.html` | حول القالب | رابط صفحة | `about.html` | `help.html` |
+| `items.html` |  | رابط صفحة | `item.html` | `items.html` |
+| `items.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
+| `items.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
+| `login.html` | دخول | إجراء داخل الصفحة | `submitLogin()` | `assets/js/pages/login.js` |
+| `notifications.html` | تعليم الكل كمقروء | إجراء داخل الصفحة | `markAllRead()` | `assets/js/pages/notifications.js` |
+| `order.html` | دخول | رابط صفحة | `login.html?next=orders.html` | `order.html` |
+| `orders.html` | دخول | رابط صفحة | `login.html?next=orders.html` | `orders.html` |
+| `search.html` |  | رابط صفحة | `item.html` | `search.html` |
+| `search.html` | مسح | إجراء داخل الصفحة | `clearSearch()` | `assets/js/pages/search.js` |
+| `search.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
+| `search.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
+| `settings.html` | حفظ | إجراء داخل الصفحة | `saveSettings()` | `assets/js/pages/settings.js` |
 | `settings.html` | إعادة الضبط | إجراء داخل الصفحة | `resetSettings()` | `assets/js/pages/settings.js` |
 
 ملاحظة: الأزرار المعرَّفة داخل `<template>` في صفحتها تُبنى مرة لكل عنصر أو سطر، ومسارها يتغيّر بالمعرّف (مثل `item.html?id=demo-1`).

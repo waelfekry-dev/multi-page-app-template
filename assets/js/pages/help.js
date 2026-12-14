@@ -1,15 +1,15 @@
-import { setActiveNav, renderCartBadge, applyTheme } from '../ui.js';
+import { boot, loadDelay } from '../ui.js';
 
 export function countFaq(doc) {
   return doc.querySelectorAll('#faq details').length;
 }
 
-export function init(env = {}) {
+export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
-  setActiveNav(doc, 'help');
-  applyTheme(doc, storage);
-  renderCartBadge(doc, storage);
+  const load = env.load ?? loadDelay;
+  boot(doc, storage, 'help');
+  await load();
   const total = countFaq(doc);
   const counter = doc.querySelector('#faq-count');
   if (counter) counter.textContent = String(total);

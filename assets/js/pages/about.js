@@ -1,18 +1,20 @@
 import { APP } from '../config.js';
-import { setActiveNav, renderCartBadge, applyTheme } from '../ui.js';
+import { boot, loadDelay } from '../ui.js';
 
 export function renderInfo(doc) {
   const version = doc.querySelector('#app-version');
   if (version) version.textContent = APP.version;
+  const description = doc.querySelector('#app-description');
+  if (description) description.textContent = APP.description;
   return { version: APP.version };
 }
 
-export function init(env = {}) {
+export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
-  setActiveNav(doc, 'about');
-  applyTheme(doc, storage);
-  renderCartBadge(doc, storage);
+  const load = env.load ?? loadDelay;
+  boot(doc, storage, 'about');
+  await load();
   return renderInfo(doc);
 }
 

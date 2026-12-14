@@ -28,8 +28,12 @@ export function labelOf(element) {
   const heading = element.querySelector('h1, h2, h3, h4');
   if (heading) return heading.textContent.replace(/\s+/g, ' ').trim();
   const clone = element.cloneNode(true);
-  clone.querySelectorAll('[data-cart-badge]').forEach((node) => node.remove());
-  return clone.textContent.replace(/\s+/g, ' ').trim();
+  clone.querySelectorAll('.dot, [data-cart-badge], [data-fav-badge], [data-notif-badge]').forEach((node) => node.remove());
+  const text = clone.textContent.replace(/\s+/g, ' ').trim();
+  const aria = element.getAttribute('aria-label');
+  // زر بأيقونة أو رمز فقط: الاسم الظاهر من aria-label
+  if (aria && text.length < 3) return aria;
+  return text;
 }
 
 // عناصر الصفحة، بما فيها الأزرار الموجودة داخل قوالب <template> (الصفوف المتكررة).
@@ -64,8 +68,11 @@ export async function collect() {
     const title = (doc.title || '').trim();
     if (!title) errors.push(`${file}: لا يوجد <title>`);
 
-    const h1 = (doc.querySelector('main h1')?.textContent || '').trim();
-    if (!h1) errors.push(`${file}: لا يوجد <h1> داخل main`);
+    const headings = doc.querySelectorAll('h1');
+    const h1 = (headings[0]?.textContent || '').trim();
+    if (!h1) errors.push(`${file}: لا يوجد <h1>`);
+    if (headings.length !== 1) errors.push(`${file}: عدد عناوين h1 = ${headings.length} (المطلوب 1)`);
+    if (h1 && title && title !== h1) errors.push(`${file}: عنوان التبويب "${title}" لا يطابق عنوان الصفحة "${h1}"`);
 
     const mainCount = doc.querySelectorAll('main').length;
     if (mainCount !== 1) errors.push(`${file}: عدد عناصر main = ${mainCount} (المطلوب 1)`);
@@ -77,7 +84,8 @@ export async function collect() {
     const testFile = `tests/pages/${pageId}.test.mjs`;
     if (!(await exists(testFile))) errors.push(`${file}: لا يوجد اختبار للصفحة (${testFile})`);
 
-    const moduleSource = script && (await exists(script)) ? await readFile(path.join(ROOT, script), 'utf8') : '';
+    const sharedSource = await readFile(path.join(ROOT, 'assets', 'js', 'ui.js'), 'utf8');
+    const pageSource = script && (await exists(script)) ? await readFile(path.join(ROOT, script), 'utf8') : '';
 
     for (const template of doc.querySelectorAll('template')) {
       if (!template.id) errors.push(`${file}: يوجد <template> بدون id`);
@@ -92,7 +100,7 @@ export async function collect() {
       else if (!(href.startsWith('http')) && !(files.includes(routeOf(href)))) {
         errors.push(`${file}: الرابط ${href} لا يشير إلى صفحة موجودة`);
       }
-      const inNav = Boolean(element.closest('.topbar'));
+      const inNav = Boolean(element.closest('.topbar, .bottomnav'));
       return { label: labelOf(element), href, page: element.dataset.page || '', code: file, inNav };
     });
 
@@ -100,9 +108,11 @@ export async function collect() {
       const name = element.dataset.action;
       if (!name) errors.push(`${file}: data-action بدون اسم`);
       if (!labelOf(element)) errors.push(`${file}: زر ${name} بدون نص ظاهر`);
-      const exported = new RegExp(`export\\s+(async\\s+)?(function|const)\\s+${escapeRe(name)}\\b`).test(moduleSource);
-      if (!exported) errors.push(`${file}: الدالة ${name} غير موجودة في ${script}`);
-      return { label: labelOf(element), name, code: script, page: pageId };
+      const pattern = new RegExp(`export\\s+(async\\s+)?(function|const)\\s+${escapeRe(name)}\\b`);
+      const inPage = pattern.test(pageSource);
+      const inShared = pattern.test(sharedSource);
+      if (!inPage && !inShared) errors.push(`${file}: الدالة ${name} غير موجودة في ${script} ولا في assets/js/ui.js`);
+      return { label: labelOf(element), name, code: inPage ? script : 'assets/js/ui.js', page: pageId };
     });
 
     if (elementsOf(doc, '[data-href]').length) errors.push(`${file}: يوجد [data-href] — التنقل يجب أن يكون بروابط <a href>`);
@@ -149,8 +159,12 @@ export async function renderDocs() {
   lines.push('');
   lines.push(row(['الزر (النص الظاهر)', 'النوع', 'المسار', 'ملف الكود']));
   lines.push(row(['---', '---', '---', '---']));
+  const seenShared = new Set();
   for (const link of sharedLinks) {
-    lines.push(row([link.label, 'رابط صفحة', `\`${link.href}\``, 'HTML في كل صفحة']));
+    const line = row([link.label, 'رابط صفحة', `\`${link.href}\``, 'HTML في كل صفحة']);
+    if (seenShared.has(line)) continue;
+    seenShared.add(line);
+    lines.push(line);
   }
   lines.push('');
   lines.push('## أزرار كل صفحة');

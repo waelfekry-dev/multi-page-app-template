@@ -1,0 +1,67 @@
+import { findOrder } from '../store.js';
+import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton } from '../ui.js';
+import { PAYMENT_LABELS } from './checkout.js';
+
+export function readOrderId(search) {
+  return new URLSearchParams(search || '').get('order');
+}
+
+export function renderConfirmation(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
+  const search = env.search ?? (globalThis.location ? globalThis.location.search : '');
+  const box = doc.querySelector('#confirmation');
+  const order = findOrder(storage, readOrderId(search));
+  box.innerHTML = '';
+  if (!order) {
+    box.dataset.state = 'missing';
+    box.appendChild(emptyState(doc, {
+      ico: 'alert',
+      title: 'لا يوجد طلب بهذا الرقم',
+      text: 'الرابط لا يشير إلى طلب محفوظ في هذا المتصفح.',
+      actionLabel: 'تصفح العناصر',
+      actionHref: 'items.html',
+      actionPage: 'items',
+    }));
+    return null;
+  }
+  box.dataset.state = 'done';
+  const count = order.items.reduce((n, item) => n + item.qty, 0);
+  box.innerHTML = [
+    '<div class="banner ok">',
+    `<span>${icon('check')}</span>`,
+    `<div><div class="strong">تم تسجيل طلبك التجريبي</div><div class="muted small">رقم الطلب ${escapeHtml(order.id)}</div></div>`,
+    '</div>',
+    '<div class="summary" style="margin-top:14px">',
+    `<div class="line"><span>عدد العناصر</span><span>${count}</span></div>`,
+    `<div class="line"><span>طريقة الدفع</span><span>${PAYMENT_LABELS[order.payment] || order.payment}</span></div>`,
+    `<div class="line"><span>الاسم</span><span>${escapeHtml(order.address.name)}</span></div>`,
+    `<div class="line"><span>العنوان</span><span>${escapeHtml(order.address.address)}</span></div>`,
+    `<div class="total"><span>الإجمالي</span><span>${price(order.total)}</span></div>`,
+    '</div>',
+    '<div class="row" style="margin-top:16px">',
+    `<a class="btn btn-primary btn-block" href="order.html?id=${order.id}" data-nav data-page="order">تفاصيل الطلب</a>`,
+    '<a class="btn btn-block" href="orders.html" data-nav data-page="orders">طلباتي</a>',
+    '<a class="btn btn-ghost btn-block" href="index.html" data-nav data-page="home">الرئيسية</a>',
+    '</div>',
+  ].join('');
+  return order;
+}
+
+export async function init(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
+  const load = env.load ?? loadDelay;
+  boot(doc, storage, 'confirmation');
+  const skeleton = doc.querySelector('#confirmation-skeleton');
+  const box = doc.querySelector('#confirmation');
+  showSkeleton(doc, skeleton, { cards: 1, lines: 1 });
+  box.hidden = true;
+  await load();
+  hideSkeleton(skeleton);
+  box.hidden = false;
+  const order = renderConfirmation({ document: doc, storage, search: env.search });
+  return order ? order.id : null;
+}
+
+if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();

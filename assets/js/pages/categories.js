@@ -1,0 +1,38 @@
+import { CATEGORIES } from '../data/categories.js';
+import { itemsByCategory } from '../data/items.js';
+import { boot, icon, loadDelay, showSkeleton, hideSkeleton } from '../ui.js';
+
+export function renderCategories(doc, container, categories) {
+  container.innerHTML = '';
+  categories.forEach((category) => {
+    const count = itemsByCategory(category.id).length;
+    const card = doc.createElement('a');
+    card.className = 'card cat-card';
+    card.href = `category.html?id=${category.id}`;
+    card.dataset.nav = '';
+    card.dataset.page = 'category';
+    card.innerHTML = [
+      `<div class="thumb" style="--a:${category.a};--b:${category.b}">${icon(category.icon)}</div>`,
+      `<div class="card-body"><h3>${category.name}</h3><p class="muted small">${count} عنصر تجريبي</p></div>`,
+    ].join('');
+    container.appendChild(card);
+  });
+  return container.children.length;
+}
+
+export async function init(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
+  const load = env.load ?? loadDelay;
+  boot(doc, storage, 'categories');
+  const skeleton = doc.querySelector('#categories-skeleton');
+  const grid = doc.querySelector('#categories');
+  showSkeleton(doc, skeleton, { cards: 2, lines: 0 });
+  grid.hidden = true;
+  await load();
+  hideSkeleton(skeleton);
+  grid.hidden = false;
+  return renderCategories(doc, grid, CATEGORIES);
+}
+
+if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();

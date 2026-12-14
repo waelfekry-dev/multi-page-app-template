@@ -1,9 +1,9 @@
 {
   "name": "multi-page-app-template",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "قالب تطبيق ويب بصفحات مستقلة: كل شاشة صفحة لها مسارها الخاص، مع اختبارات سلوكية وبناء تلقائي",
+  "description": "قالب تطبيق متجر بصفحات مستقلة: كل شاشة صفحة بمسارها، مع اختبارات سلوكية وبناء تلقائي",
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test",

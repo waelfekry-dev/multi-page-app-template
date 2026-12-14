@@ -1,37 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage } from '../helpers/dom.mjs';
+import { loadPage, click, noLoad } from '../helpers/dom.mjs';
 import { addToCart, writeSettings } from '../../assets/js/store.js';
 import { init } from '../../assets/js/pages/home.js';
 
-test('الرئيسية: تبني بطاقاتها وتظهر عداد السلة', () => {
+test('الرئيسية: تحمّل الهيكل ثم تعرض التصنيفات وأهم العناصر', async () => {
   const { document, storage } = loadPage('index.html');
-  addToCart(storage, 'demo-1', 2);
-  addToCart(storage, 'demo-3', 1);
+  const result = await init({ document, storage, load: noLoad });
 
-  const cards = init({ document, storage });
+  assert.equal(document.querySelector('h1').textContent.trim(), 'الرئيسية');
+  assert.equal(result.tiles, 6);
+  assert.equal(result.cards, 4);
+  assert.equal(document.querySelector('#home-content').hidden, false);
+  assert.equal(document.querySelector('#home-skeleton').hidden, true);
+});
 
-  assert.equal(document.body.dataset.page, 'home');
-  assert.equal(document.querySelector('main h1').textContent.trim(), 'الرئيسية');
-  assert.equal(cards, 6);
+test('الرئيسية: عداد السلة يعكس ما في التخزين', async () => {
+  const { document, storage } = loadPage('index.html');
+  addToCart(storage, 'p-01', 2);
+  await init({ document, storage, load: noLoad });
   const badge = document.querySelector('[data-cart-badge]');
-  assert.equal(badge.textContent, '3');
+  assert.equal(badge.textContent, '2');
   assert.equal(badge.hidden, false);
 });
 
-test('الرئيسية: تطبق الوضع الليلي المحفوظ', () => {
-  const { document, storage } = loadPage('index.html');
-  writeSettings(storage, { dark: true, compact: true });
-
-  init({ document, storage });
-
-  assert.equal(document.body.classList.contains('dark'), true);
-  assert.equal(document.body.classList.contains('compact'), true);
+test('الرئيسية: زر الإضافة على البطاقة يضيف للسلة', async () => {
+  const { dom, document, storage } = loadPage('index.html');
+  await init({ document, storage, load: noLoad });
+  const add = document.querySelector('#home-items [data-action="addToCartFromCard"]');
+  click(dom, add);
+  assert.deepEqual(JSON.parse(storage.getItem('demo-app:cart')), [{ id: add.dataset.id, qty: 1 }]);
+  assert.equal(document.querySelector('#toast').textContent, 'تمت الإضافة إلى السلة');
 });
 
-test('الرئيسية: كل بطاقة تفتح صفحة موجودة', () => {
+test('الرئيسية: تطبق المظهر الداكن المحفوظ', async () => {
   const { document, storage } = loadPage('index.html');
-  init({ document, storage });
-  const hrefs = [...document.querySelectorAll('.cards a.card')].map((link) => link.getAttribute('href'));
-  assert.deepEqual(hrefs.sort(), ['about.html', 'cart.html', 'help.html', 'items.html', 'search.html', 'settings.html']);
+  writeSettings(storage, { theme: 'dark', lang: 'ar', notifyOffers: true, notifyOrders: true });
+  await init({ document, storage, load: noLoad });
+  assert.equal(document.documentElement.dataset.theme, 'dark');
 });

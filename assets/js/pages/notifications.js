@@ -1,0 +1,63 @@
+import { NOTIFICATIONS } from '../data/notifications.js';
+import { markNotificationsRead, readReadNotifications } from '../store.js';
+import { boot, emptyState, icon, loadDelay, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
+
+export function renderNotifications(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
+  const read = new Set(readReadNotifications(storage));
+  const list = doc.querySelector('#notif-list');
+  const empty = doc.querySelector('#notif-empty');
+  list.innerHTML = '';
+  doc.__notifications = NOTIFICATIONS;
+  renderBadges(doc, storage);
+
+  if (NOTIFICATIONS.length === 0) {
+    list.hidden = true;
+    empty.hidden = false;
+    empty.innerHTML = '';
+    empty.appendChild(emptyState(doc, { ico: 'bell', title: 'لا إشعارات', text: 'ستظهر التنبيهات هنا.' }));
+    return 0;
+  }
+  list.hidden = false;
+  empty.hidden = true;
+  NOTIFICATIONS.forEach((item) => {
+    const row = doc.createElement('div');
+    row.className = 'list-row';
+    row.dataset.notifId = item.id;
+    if (!read.has(item.id)) row.classList.add('unread');
+    row.innerHTML = [
+      `<span class="cat-ico">${icon(item.type === 'order' ? 'truck' : item.type === 'offer' ? 'heart' : 'info')}</span>`,
+      `<span class="grow"><span class="title">${item.title}</span><span class="muted small" style="display:block">${item.text}</span></span>`,
+      `<span class="muted small">${item.time}</span>`,
+    ].join('');
+    list.appendChild(row);
+  });
+  return NOTIFICATIONS.length;
+}
+
+export function markAllRead(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
+  markNotificationsRead(storage, NOTIFICATIONS.map((item) => item.id));
+  toast(doc, 'تم تعليم الكل كمقروء');
+  return renderNotifications({ document: doc, storage });
+}
+
+export async function init(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
+  const load = env.load ?? loadDelay;
+  doc.__notifications = NOTIFICATIONS;
+  boot(doc, storage, 'notifications');
+  const skeleton = doc.querySelector('#notif-skeleton');
+  showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
+  await load();
+  hideSkeleton(skeleton);
+  doc.addEventListener('click', (event) => {
+    if (event.target.closest('[data-action="markAllRead"]')) markAllRead({ document: doc, storage });
+  });
+  return renderNotifications({ document: doc, storage });
+}
+
+if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();

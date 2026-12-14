@@ -1,44 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, click } from '../helpers/dom.mjs';
+import { loadPage, click, noLoad } from '../helpers/dom.mjs';
 import { addToCart, readCart } from '../../assets/js/store.js';
-import { init, cartTotal } from '../../assets/js/pages/cart.js';
+import { init, totals } from '../../assets/js/pages/cart.js';
 
-test('السلة: تعرض الأسطر والإجمالي من التخزين', () => {
+test('السلة: حالة فارغة عند عدم وجود عناصر', async () => {
   const { document, storage } = loadPage('cart.html');
-  addToCart(storage, 'demo-1', 2);
-  addToCart(storage, 'demo-2', 1);
-
-  const rows = init({ document, storage });
-
-  assert.equal(rows, 2);
-  assert.equal(document.querySelectorAll('#cart-rows tr').length, 2);
-  assert.equal(cartTotal(storage), 25 * 2 + 40);
-  assert.equal(document.querySelector('#cart-total').textContent, '90.00 $');
-  assert.equal(document.querySelector('#cart').dataset.state, 'filled');
+  const lines = await init({ document, storage, load: noLoad });
+  assert.equal(lines, 0);
+  assert.equal(document.querySelector('#cart-empty').hidden, false);
+  assert.match(document.querySelector('#cart-empty').textContent, /السلة فاضية/);
 });
 
-test('السلة: زر الإزالة يحذف السطر ويحدّث العداد', () => {
-  const { dom, document, storage } = loadPage('cart.html');
-  addToCart(storage, 'demo-1', 1);
-  addToCart(storage, 'demo-2', 1);
-  init({ document, storage });
+test('السلة: تعرض الأسطر والإجمالي مع التوصيل', async () => {
+  const { document, storage } = loadPage('cart.html');
+  addToCart(storage, 'p-01', 2);
+  addToCart(storage, 'p-02', 1);
+  const lines = await init({ document, storage, load: noLoad });
 
-  click(dom, document.querySelector('#cart-rows tr[data-item-id="demo-2"] [data-action="removeLine"]'));
-
-  assert.equal(readCart(storage).length, 1);
-  assert.equal(document.querySelectorAll('#cart-rows tr').length, 1);
-  assert.equal(document.querySelector('[data-cart-badge]').textContent, '1');
+  assert.equal(lines, 2);
+  assert.equal(document.querySelectorAll('#cart-lines .cart-line').length, 2);
+  assert.equal(totals(storage).subtotal, 320 * 2 + 180);
+  assert.equal(document.querySelector('#sum-total').textContent, `${320 * 2 + 180 + 25}.00 $`);
 });
 
-test('السلة: تفريغ السلة يعرض حالة فارغة', () => {
+test('السلة: زيادة وتقليل الكمية', async () => {
   const { dom, document, storage } = loadPage('cart.html');
-  addToCart(storage, 'demo-3', 1);
-  init({ document, storage });
+  addToCart(storage, 'p-01', 1);
+  await init({ document, storage, load: noLoad });
 
+  click(dom, document.querySelector('#cart-lines [data-action="incLine"]'));
+  assert.equal(readCart(storage)[0].qty, 2);
+  click(dom, document.querySelector('#cart-lines [data-action="decLine"]'));
+  assert.equal(readCart(storage)[0].qty, 1);
+});
+
+test('السلة: تفريغ السلة', async () => {
+  const { dom, document, storage } = loadPage('cart.html');
+  addToCart(storage, 'p-04', 1);
+  await init({ document, storage, load: noLoad });
   click(dom, document.querySelector('[data-action="clearAll"]'));
 
   assert.equal(readCart(storage).length, 0);
-  assert.equal(document.querySelector('#cart').dataset.state, 'empty');
   assert.equal(document.querySelector('#cart-empty').hidden, false);
 });

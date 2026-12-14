@@ -1,42 +1,44 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, click } from '../helpers/dom.mjs';
+import { loadPage, click, noLoad } from '../helpers/dom.mjs';
 import { readSettings, writeSettings } from '../../assets/js/store.js';
 import { init } from '../../assets/js/pages/settings.js';
 
-test('الإعدادات: تعرض القيم المحفوظة', () => {
+test('الإعدادات: تعرض القيم المحفوظة', async () => {
   const { document, storage } = loadPage('settings.html');
-  writeSettings(storage, { dark: true, compact: false });
+  writeSettings(storage, { theme: 'dark', lang: 'en', notifyOffers: false, notifyOrders: true });
+  await init({ document, storage, load: noLoad });
 
-  init({ document, storage });
-
-  assert.equal(document.querySelector('#set-dark').checked, true);
-  assert.equal(document.querySelector('#set-compact').checked, false);
-  assert.equal(document.body.classList.contains('dark'), true);
+  assert.equal(document.querySelector('#theme-dark').checked, true);
+  assert.equal(document.querySelector('#set-lang').value, 'en');
+  assert.equal(document.querySelector('#set-offers').checked, false);
+  assert.equal(document.documentElement.dataset.theme, 'dark');
 });
 
-test('الإعدادات: الحفظ يخزّن ويطبق فوراً', () => {
+test('الإعدادات: الحفظ يطبق المظهر واللغة فوراً', async () => {
   const { dom, document, storage } = loadPage('settings.html');
-  init({ document, storage });
+  await init({ document, storage, load: noLoad });
 
-  document.querySelector('#set-dark').checked = true;
-  document.querySelector('#set-compact').checked = true;
+  document.querySelector('#theme-dark').checked = true;
+  document.querySelector('#set-lang').value = 'en';
   click(dom, document.querySelector('[data-action="saveSettings"]'));
 
-  assert.deepEqual(readSettings(storage), { dark: true, compact: true });
-  assert.equal(document.body.classList.contains('dark'), true);
-  assert.equal(document.body.classList.contains('compact'), true);
-  assert.equal(document.querySelector('#toast').textContent, 'تم حفظ الإعدادات');
+  const saved = readSettings(storage);
+  assert.equal(saved.theme, 'dark');
+  assert.equal(saved.lang, 'en');
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+  assert.equal(document.documentElement.dir, 'ltr');
+  assert.equal(document.querySelector('h1').textContent.trim(), 'Settings');
 });
 
-test('الإعدادات: إعادة الضبط ترجع كل شيء', () => {
+test('الإعدادات: إعادة الضبط ترجع كل شيء للافتراضي', async () => {
   const { dom, document, storage } = loadPage('settings.html');
-  writeSettings(storage, { dark: true, compact: true });
-  init({ document, storage });
+  writeSettings(storage, { theme: 'dark', lang: 'en', notifyOffers: false, notifyOrders: false });
+  await init({ document, storage, load: noLoad });
 
   click(dom, document.querySelector('[data-action="resetSettings"]'));
 
-  assert.deepEqual(readSettings(storage), { dark: false, compact: false });
-  assert.equal(document.body.classList.contains('dark'), false);
-  assert.equal(document.querySelector('#set-dark').checked, false);
+  assert.deepEqual(readSettings(storage), { theme: 'light', lang: 'ar', notifyOffers: true, notifyOrders: true });
+  assert.equal(document.documentElement.dataset.theme, 'light');
+  assert.equal(document.querySelector('#theme-light').checked, true);
 });

@@ -1,4 +1,46 @@
-import { cartCount, readSettings } from './store.js';
+import { addToCart, cartCount, favoriteCount, readSettings, isFavorite, toggleFavorite, unreadNotifications } from './store.js';
+import { t } from './i18n.js';
+
+const PATHS = {
+  home: '<path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
+  heart: '<path d="M12 20s-7-4.4-7-9.2A3.8 3.8 0 0 1 12 8a3.8 3.8 0 0 1 7 2.8C19 15.6 12 20 12 20Z"/>',
+  cart: '<path d="M4 5h2l2.2 9.4h9.4L20 8H7"/><circle cx="10" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2.5H4.5L6 16Z"/><path d="M10 21h4"/>',
+  user: '<circle cx="12" cy="9" r="3.5"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>',
+  box: '<path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="M4 8.5 12 13l8-4.5"/><path d="M12 13v7"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  lock: '<rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8.5 10V8a3.5 3.5 0 0 1 7 0v2"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+  alert: '<path d="M12 4.5 21 20H3L12 4.5Z"/><path d="M12 10v4"/><path d="M12 17h.01"/>',
+  truck: '<path d="M3 7h10v8H3z"/><path d="M13 10h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="17" cy="18" r="1.5"/>',
+  shirt: '<path d="M9 4 5 6l-1.5 5L6 12v8h12v-8l2.5-1L19 6l-4-2a3 3 0 0 1-6 0Z"/>',
+  shoe: '<path d="M3 16h11l6-3.5c1.2-.7 1.6-1.6 1-2.4-.5-.7-1.6-.7-2.6-.3l-3.2 1.3-2.4-3.1H8l1 3.5-6 1.5V16Z"/>',
+  bag: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/>',
+  watch: '<circle cx="12" cy="12" r="4.5"/><path d="M12 10v2.5l1.8 1"/><path d="M9.5 7 10 4h4l.5 3"/><path d="M9.5 17 10 20h4l.5-3"/>',
+  bottle: '<path d="M10 3h4v3l2 3v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V9l2-3V3Z"/><path d="M8 13h8"/>',
+  glasses: '<circle cx="7" cy="14" r="3"/><circle cx="17" cy="14" r="3"/><path d="M10 14h4"/><path d="m4.5 11 1.5-3h3"/><path d="m19.5 11-1.5-3h-3"/>',
+  chevron: '<path d="m14 6-6 6 6 6"/>',
+  plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+};
+
+export function icon(name, cls = '') {
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || PATHS.box}</svg>`;
+}
+
+export function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+}
+
+export function price(value) {
+  return `${Number(value).toFixed(2)} $`;
+}
+
+export function loadDelay(ms = 220) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export function setActiveNav(doc, pageId) {
   doc.querySelectorAll('[data-nav]').forEach((link) => {
@@ -6,20 +48,48 @@ export function setActiveNav(doc, pageId) {
   });
 }
 
-export function renderCartBadge(doc, storage) {
-  const badge = doc.querySelector('[data-cart-badge]');
-  if (!badge) return 0;
+export function renderBadges(doc, storage) {
+  const cart = doc.querySelector('[data-cart-badge]');
   const count = cartCount(storage);
-  badge.textContent = String(count);
-  badge.hidden = count === 0;
+  if (cart) {
+    cart.textContent = String(count);
+    cart.hidden = count === 0;
+  }
+  const fav = doc.querySelector('[data-fav-badge]');
+  const favs = favoriteCount(storage);
+  if (fav) {
+    fav.textContent = String(favs);
+    fav.hidden = favs === 0;
+  }
+  const bell = doc.querySelector('[data-notif-badge]');
+  if (bell) {
+    const unread = unreadNotifications(storage, doc.__notifications || []);
+    bell.hidden = unread === 0;
+  }
   return count;
 }
 
 export function applyTheme(doc, storage) {
   const settings = readSettings(storage);
-  doc.body.classList.toggle('dark', settings.dark);
-  doc.body.classList.toggle('compact', settings.compact);
+  doc.documentElement.dataset.theme = settings.theme;
   return settings;
+}
+
+export function applyLang(doc, storage) {
+  const { lang } = readSettings(storage);
+  const root = doc.documentElement;
+  root.lang = lang;
+  root.dir = lang === 'en' ? 'ltr' : 'rtl';
+  doc.querySelectorAll('[data-i18n]').forEach((element) => {
+    element.textContent = t(element.dataset.i18n, lang);
+  });
+  doc.querySelectorAll('[data-i18n-ph]').forEach((element) => {
+    element.setAttribute('placeholder', t(element.dataset.i18nPh, lang));
+  });
+  doc.querySelectorAll('[data-i18n-aria]').forEach((element) => {
+    element.setAttribute('aria-label', t(element.dataset.i18nAria, lang));
+  });
+  return lang;
 }
 
 export function toast(doc, message) {
@@ -28,10 +98,118 @@ export function toast(doc, message) {
   box.textContent = message;
   box.classList.add('show');
   if (box._hideTimer) clearTimeout(box._hideTimer);
-  box._hideTimer = setTimeout(() => box.classList.remove('show'), 1500);
+  box._hideTimer = setTimeout(() => box.classList.remove('show'), 1800);
   return true;
 }
 
-export function formatPrice(value) {
-  return `${Number(value).toFixed(2)} $`;
+export function showSkeleton(doc, container, { cards = 2, lines = 2 } = {}) {
+  if (!container) return false;
+  container.hidden = false;
+  container.innerHTML = [
+    ...Array.from({ length: cards }, () => '<div class="sk sk-card"></div>'),
+    ...Array.from({ length: lines }, () => '<div class="sk sk-line"></div>'),
+  ].join('');
+  return true;
+}
+
+export function hideSkeleton(container) {
+  if (!container) return false;
+  container.hidden = true;
+  container.innerHTML = '';
+  return true;
+}
+
+export function thumbStyle(category) {
+  return `--a:${category.a};--b:${category.b}`;
+}
+
+export function stars(rating) {
+  return `<span class="rating"><span class="star">★</span>${Number(rating).toFixed(1)}</span>`;
+}
+
+export function emptyState(doc, { ico = 'box', title, text, actionLabel, actionHref, actionPage }) {
+  const box = doc.createElement('div');
+  box.className = 'empty';
+  box.innerHTML = [
+    `<div class="ico">${icon(ico)}</div>`,
+    `<h2>${escapeHtml(title)}</h2>`,
+    text ? `<p>${escapeHtml(text)}</p>` : '',
+    actionHref ? `<a class="btn btn-primary" href="${actionHref}" data-nav data-page="${actionPage || ''}">${escapeHtml(actionLabel)}</a>` : '',
+  ].join('');
+  return box;
+}
+
+export function itemCard(doc, item, category, storage) {
+  const template = doc.querySelector('#item-card-template');
+  const card = template.content.firstElementChild.cloneNode(true);
+  card.dataset.itemId = item.id;
+  const link = card.querySelector('[data-field="link"]');
+  link.setAttribute('href', `item.html?id=${item.id}`);
+  const art = card.querySelector('[data-field="art"]');
+  art.setAttribute('style', thumbStyle(category));
+  art.innerHTML = icon(category.icon);
+  card.querySelector('[data-field="name"]').textContent = item.name;
+  card.querySelector('[data-field="category"]').textContent = category.name;
+  card.querySelector('[data-field="price"]').innerHTML = `${price(item.price)}${item.oldPrice ? `<span class="price old">${price(item.oldPrice)}</span>` : ''}`;
+  card.querySelector('[data-field="rating"]').innerHTML = stars(item.rating);
+  const add = card.querySelector('[data-action="addToCartFromCard"]');
+  if (add) add.dataset.id = item.id;
+  const fav = card.querySelector('[data-action="toggleFavoriteFromCard"]');
+  fav.dataset.id = item.id;
+  const on = isFavorite(storage, item.id);
+  fav.classList.toggle('on', on);
+  fav.setAttribute('aria-pressed', String(on));
+  fav.textContent = on ? '♥' : '♡';
+  return card;
+}
+
+export function renderItemGrid(doc, container, items, categories, storage) {
+  container.innerHTML = '';
+  items.forEach((item) => {
+    const category = categories.find((entry) => entry.id === item.category) || categories[0];
+    container.appendChild(itemCard(doc, item, category, storage));
+  });
+  return container.children.length;
+}
+
+export function boot(doc, storage, pageId) {
+  setActiveNav(doc, pageId);
+  applyTheme(doc, storage);
+  applyLang(doc, storage);
+  renderBadges(doc, storage);
+  return readSettings(storage);
+}
+
+export function toggleFavoriteFromCard(env, button) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
+  const on = toggleFavorite(storage, button.dataset.id).includes(button.dataset.id);
+  button.classList.toggle('on', on);
+  button.setAttribute('aria-pressed', String(on));
+  button.textContent = on ? '♥' : '♡';
+  renderBadges(doc, storage);
+  toast(doc, on ? 'أُضيف إلى المفضلة' : 'أُزيل من المفضلة');
+  return on;
+}
+
+export function addToCartFromCard(env, button) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
+  addToCart(storage, button.dataset.id, 1);
+  renderBadges(doc, storage);
+  toast(doc, 'تمت الإضافة إلى السلة');
+  return button.dataset.id;
+}
+
+export function wireCardActions(doc, container, storage) {
+  if (!container) return false;
+  const env = { document: doc, storage };
+  container.addEventListener('click', (event) => {
+    const fav = event.target.closest('[data-action="toggleFavoriteFromCard"]');
+    if (fav) return toggleFavoriteFromCard(env, fav);
+    const add = event.target.closest('[data-action="addToCartFromCard"]');
+    if (add) return addToCartFromCard(env, add);
+    return false;
+  });
+  return true;
 }
