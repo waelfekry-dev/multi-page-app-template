@@ -10,15 +10,19 @@ export function cartLines(storage) {
   return readCart(storage)
     .map((line) => {
       const item = findItem(line.id);
-      return item ? { ...line, item, total: item.price * line.qty } : null;
+      if (!item) return null;
+      const priced = Number(item.price) > 0;
+      return { ...line, item, priced, total: priced ? item.price * line.qty : 0 };
     })
     .filter(Boolean);
 }
 
 export function totals(storage) {
-  const subtotal = cartLines(storage).reduce((sum, line) => sum + line.total, 0);
-  const delivery = subtotal > 0 ? DELIVERY : 0;
-  return { subtotal, delivery, total: subtotal + delivery };
+  const lines = cartLines(storage);
+  const subtotal = lines.filter((line) => line.priced).reduce((sum, line) => sum + line.total, 0);
+  const unpriced = lines.filter((line) => !line.priced).length;
+  const delivery = lines.length ? DELIVERY : 0;
+  return { subtotal, delivery, total: subtotal + delivery, unpriced };
 }
 
 export function renderCart(env = {}) {
@@ -61,9 +65,9 @@ export function renderCart(env = {}) {
     art.setAttribute('style', thumbStyle(category));
     art.innerHTML = icon(category.icon);
     row.querySelector('[data-field="name"]').textContent = line.item.name;
-    row.querySelector('[data-field="price"]').textContent = price(line.item.price);
+    row.querySelector('[data-field="price"]').textContent = line.priced ? price(line.item.price) : 'السعر عند الطلب';
     row.querySelector('[data-field="qty"]').textContent = qtyLabel(line.qty, line.item.unit);
-    row.querySelector('[data-field="total"]').textContent = price(line.total);
+    row.querySelector('[data-field="total"]').textContent = line.priced ? price(line.total) : '—';
     row.querySelectorAll('[data-action]').forEach((button) => { button.dataset.id = line.id; });
     list.appendChild(row);
   });
@@ -72,8 +76,29 @@ export function renderCart(env = {}) {
   doc.querySelector('#sum-subtotal').textContent = price(sums.subtotal);
   doc.querySelector('#sum-delivery').textContent = price(sums.delivery);
   doc.querySelector('#sum-total').textContent = price(sums.total);
+  noteUnpriced(doc, sums.unpriced, '#cart-body .summary');
   renderBadges(doc, storage);
   return lines.length;
+}
+
+// أصناف لسه من غير سعر في الشيت: بنقولها صريحة بدل ما نكتب 0.00.
+function noteUnpriced(doc, count, anchorSelector) {
+  const anchor = doc.querySelector(anchorSelector);
+  if (!anchor) return;
+  let note = doc.querySelector('#unpriced-note');
+  if (!count) {
+    if (note) note.remove();
+    return;
+  }
+  if (!note) {
+    note = doc.createElement('p');
+    note.id = 'unpriced-note';
+    note.className = 'muted small';
+    anchor.after(note);
+  }
+  note.textContent = count === 1
+    ? 'سعر صنف واحد بيتحدد عند تأكيد الطلب، والتوصيل بيتحسب معاه.'
+    : `أسعار ${count} أصناف بتتحدد عند تأكيد الطلب، والتوصيل بيتحسب معاها.`;
 }
 
 // خطوة الكمية: نصف كيلو للأصناف بالكيلو، وواحد للقطع.
@@ -142,4 +167,4 @@ export async function init(env = {}) {
   return renderCart({ document: doc, storage });
 }
 
-if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();
+if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__ && window.document.body?.dataset?.page === 'cart') init();

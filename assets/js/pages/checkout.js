@@ -73,7 +73,7 @@ export async function placeOrder(env = {}) {
   showErrors(doc, {});
 
   const session = readSession(storage);
-  const subtotal = lines.reduce((sum, line) => sum + line.total, 0);
+  const subtotal = lines.filter((line) => line.priced).reduce((sum, line) => sum + line.total, 0);
   const order = {
     id: nextOrderId(storage),
     createdAt: new Date().toISOString(),
@@ -121,13 +121,14 @@ export function renderSummary(env = {}) {
     art.innerHTML = icon(category.icon);
     row.querySelector('[data-field="name"]').textContent = line.item.name;
     row.querySelector('[data-field="qty"]').textContent = `الكمية: ${line.qty}`;
-    row.querySelector('[data-field="total"]').textContent = price(line.total);
+    row.querySelector('[data-field="total"]').textContent = line.priced ? price(line.total) : 'عند الطلب';
     box.appendChild(row);
   });
-  const subtotal = lines.reduce((sum, line) => sum + line.total, 0);
+  const subtotal = lines.filter((line) => line.priced).reduce((sum, line) => sum + line.total, 0);
+  const delivery = lines.length ? DELIVERY : 0;
   doc.querySelector('#sum-subtotal').textContent = price(subtotal);
-  doc.querySelector('#sum-delivery').textContent = price(subtotal ? DELIVERY : 0);
-  doc.querySelector('#sum-total').textContent = price(subtotal ? subtotal + DELIVERY : 0);
+  doc.querySelector('#sum-delivery').textContent = price(delivery);
+  doc.querySelector('#sum-total').textContent = price(subtotal + delivery);
   return lines.length;
 }
 
@@ -173,4 +174,4 @@ export async function init(env = {}) {
   return { lines };
 }
 
-if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();
+if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__ && window.document.body?.dataset?.page === 'checkout') init();

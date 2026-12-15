@@ -16,5 +16,5 @@ test('التصنيفات: بطاقة لكل تصنيف برابط صفحته', a
 test('التصنيفات: كل بطاقة تعرض عدد عناصرها', async () => {
   const { document, storage } = loadPage('categories.html');
   await init({ document, storage, load: noLoad });
-  assert.match(document.querySelector('#categories').textContent, /4 صنف/);
+  assert.match(document.querySelector('#categories').textContent, /4 أصناف/);
 });

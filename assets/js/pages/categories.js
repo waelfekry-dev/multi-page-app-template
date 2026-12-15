@@ -18,7 +18,7 @@ export function renderCategories(doc, container, categories) {
       `<div class="thumb" style="--a:${category.a};--b:${category.b}">${photoItem
         ? `<img class="thumb-img" src="${escapeHtml(photoItem.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
         : icon(category.icon)}</div>`,
-      `<div class="card-body"><h3>${category.name}</h3><p class="muted small">${count} صنف</p></div>`,
+      `<div class="card-body"><h3>${category.name}</h3><p class="muted small">${count} ${count === 1 ? 'صنف' : 'أصناف'}</p></div>`,
     ].join('');
     container.appendChild(card);
   });

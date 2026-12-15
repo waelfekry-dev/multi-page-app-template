@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { loadPage, click, noLoad } from '../helpers/dom.mjs';
 import { addToCart, readCart } from '../../assets/js/store.js';
 import { init, totals } from '../../assets/js/pages/cart.js';
+import { ITEMS } from '../../assets/js/data/items.js';
 
 test('السلة: حالة فارغة عند عدم وجود عناصر', async () => {
   const { document, storage } = loadPage('cart.html');
@@ -43,4 +44,20 @@ test('السلة: تفريغ السلة', async () => {
 
   assert.equal(readCart(storage).length, 0);
   assert.equal(document.querySelector('#cart-empty').hidden, false);
+});
+
+test('السلة: صنف من غير سعر ما بيتكتبش 0.00 والتوصيل بيظهر', async () => {
+  const { document, storage } = loadPage('cart.html');
+  ITEMS.push({ id: 'x-noprice', name: 'صنف من غير سعر', category: 'clothes', price: 0, unit: 'كيلو' });
+  try {
+    addToCart(storage, 'x-noprice', 1);
+    await init({ document, storage, load: noLoad });
+    assert.match(document.querySelector('#cart-lines [data-field="price"]').textContent, /عند الطلب/);
+    assert.equal(document.querySelector('#sum-subtotal').textContent, '0.00 ج.م');
+    assert.equal(document.querySelector('#sum-delivery').textContent, '25.00 ج.م');
+    assert.equal(document.querySelector('#sum-total').textContent, '25.00 ج.م');
+    assert.match(document.querySelector('#unpriced-note').textContent, /بيتحدد عند تأكيد الطلب/);
+  } finally {
+    ITEMS.pop();
+  }
 });
