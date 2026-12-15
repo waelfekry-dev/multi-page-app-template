@@ -30,7 +30,7 @@ test('فودافون كاش: بيعرض الفاتورة والعنوان وحق
   const box = document.querySelector('#pay').textContent;
   assert.match(box, /فودافون كاش/);
   assert.match(box, /تورتة/);
-  assert.match(box, /125\.00/);
+  assert.match(box, /125/);
   assert.match(box, /ميت الديبة/);
   assert.ok(document.querySelector('#pay-number'), 'حقل رقم التحويل');
   assert.ok(document.querySelector('#pay-receipt'), 'حقل صورة التحويل');

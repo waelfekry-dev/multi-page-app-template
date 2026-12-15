@@ -43,13 +43,25 @@ export function icon(name, cls = '') {
   return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || PATHS.box}</svg>`;
 }
 
+// نفس صورة Drive بمقاس أصغر: الكروت مش محتاجة 900 بكسل، والصور الكبيرة بتخلي الصفحة تتقل.
+export function imageAt(url, width) {
+  const value = String(url || '');
+  if (!value) return '';
+  if (!width) return value;
+  return value.replace(/([?&]sz=)w\d+/i, `$1w${width}`).replace(/([?&]sz=)s\d+/i, `$1w${width}`);
+}
+
 export function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 }
 
 export function price(value) {
   if (value === null || value === undefined || value === '') return 'السعر عند الطلب';
-  return `${Number(value).toFixed(2)} ج.م`;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 'السعر عند الطلب';
+  // صيغة واحدة في التطبيق كله: 100 ج.م · 12.50 ج.م (من غير أصفار زيادة).
+  const text = Number.isInteger(number) ? String(number) : number.toFixed(2);
+  return `${text} ج.م`;
 }
 
 // تأخير الرسم الصناعي: صفر في المتصفح عشان التنقل يبقى فوري (الاختبارات بتحدد قيمتها بنفسها).
@@ -209,7 +221,7 @@ export function itemCard(doc, item, category, storage) {
   const art = card.querySelector('[data-field="art"]');
   art.setAttribute('style', thumbStyle(category));
   art.innerHTML = item.photo
-    ? `<img class="thumb-img" src="${escapeHtml(item.photo)}" alt="${escapeHtml(item.name)}" loading="lazy" referrerpolicy="no-referrer">`
+    ? `<img class="thumb-img" src="${escapeHtml(imageAt(item.photo, 400))}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
     : icon(category.icon);
   card.querySelector('[data-field="name"]').textContent = item.name;
   card.querySelector('[data-field="category"]').textContent = item.unit === 'كيلو' ? `${category.name} · كيلو` : category.name;
@@ -469,6 +481,9 @@ export function togglePassword(doc, button) {
 export function wireKeyboardScroll(doc) {
   const view = doc && doc.defaultView;
   if (!doc || !view || typeof doc.addEventListener !== 'function') return false;
+  // boot() بينده الدالة أكتر من مرة في نفس الصفحة: نسجّلها مرة واحدة بس.
+  if (doc.__keyboardWired) return true;
+  doc.__keyboardWired = true;
   const bring = (el) => {
     if (!el || typeof el.scrollIntoView !== 'function') return;
     try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (error) { el.scrollIntoView(); }

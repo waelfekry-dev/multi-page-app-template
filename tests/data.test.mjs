@@ -243,8 +243,8 @@ test('صنف بلا سعر يُقرأ عادي ويظهر «السعر عند ا
   assert.equal(items.length, 1);
   assert.equal(items[0].price, null);
   assert.equal(price(items[0].price), 'السعر عند الطلب');
-  assert.equal(price(0), '0.00 ج.م');
-  assert.equal(price(320), '320.00 ج.م');
+  assert.equal(price(0), '0 ج.م');
+  assert.equal(price(320), '320 ج.م');
 });
 
 test('بلا تقييم: لا نجمة ولا صفر، والرئيسية بلا كلام تجريبي', () => {

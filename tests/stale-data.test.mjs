@@ -75,12 +75,13 @@ test('كاش كتالوج صحيح بيرسم فورًا والتحديث بيح
     let calls = 0;
     const fetcher = async () => { calls += 1; throw new Error('offline'); };
     const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 10, attempts: 1 }, wait: async () => {} });
-    assert.equal(state.status, 'live', 'الكاش بيرسم على طول');
+    assert.equal(state.status, 'live', 'الكاش الطازة بيرسم على طول');
     assert.equal(ITEMS.length, 1);
     assert.equal(ITEMS[0].id, '31');
     await pendingRefresh();
-    assert.ok(calls >= 1, 'لازم يحاول يجدد في الخلفية');
-    assert.equal(ITEMS.length, 1, 'ولو التجديد فشل، الكاش بيفضل معروض');
+    // كاش عمره أقل من دقيقة: مفيش طلب شبكة جديد (كان بيعمل طلب مع كل صفحة).
+    assert.equal(calls, 0, 'مفيش نداء شبكة والكاش طازة');
+    assert.equal(ITEMS.length, 1);
   });
   clearCache();
 });
@@ -153,4 +154,20 @@ test('مفيش تأخير صناعي في رسم الصفحات', async () => {
   const started = Date.now();
   await loadDelay();
   assert.ok(Date.now() - started < 60, 'التأخير الافتراضي لازم يكون صفر');
+});
+
+test('كاش قديم (أكتر من دقيقة): بيترسم مع تنبيه وبيتحدّث في الخلفية', async () => {
+  empty();
+  const good = { items: [{ id: '31', name: 'كنافة مكسرات', category: '3', price: null }], categories: [{ id: '3', name: 'قسم الكنافة' }], offers: [], ads: [], settings: {}, orders: [] };
+  const store = memStore({ 'demo-app:catalog-cache:v2': JSON.stringify({ v: 2, source: 'catalog', at: Date.now() - 5 * 60 * 1000, data: good }) });
+  await withSession(store, async () => {
+    let calls = 0;
+    const fetcher = async () => { calls += 1; throw new Error('offline'); };
+    const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 10, attempts: 1 }, wait: async () => {} });
+    assert.equal(ITEMS.length, 1, 'النسخة القديمة بتترسم');
+    await pendingRefresh();
+    assert.ok(calls >= 1, 'بيحاول يجدد في الخلفية');
+    assert.equal(state.status !== 'demo', true);
+  });
+  clearCache();
 });

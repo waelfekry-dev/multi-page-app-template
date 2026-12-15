@@ -9,6 +9,9 @@ export function renderEmptyCart(env = {}) {
   const count = readCart(storage).reduce((sum, line) => sum + line.qty, 0);
   const box = doc.querySelector('#ec-count');
   if (box) box.textContent = String(count);
+  // صياغة عربية سليمة: صنف واحد / صنفين / أصناف.
+  const label = doc.querySelector('#ec-count-label');
+  if (label) label.textContent = count === 1 ? 'صنف واحد' : count === 2 ? 'صنفين' : `${count} أصناف`;
   renderBadges(doc, storage);
   return count;
 }

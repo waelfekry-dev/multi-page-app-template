@@ -79,8 +79,8 @@ test('رسالة الواتساب: مقدمة ثم الاسم ثم التليف�
   assert.match(lines[3], /^العنوان: ميت الديبة — بجوار المستشفى/);
   assert.equal(lines[4], '');
   assert.match(lines[5], /الفاتورة/);
-  assert.match(message, /تورتة × 1 — 100\.00 ج\.م/);
-  assert.match(message, /الإجمالي: 125\.00 ج\.م/);
+  assert.match(message, /تورتة × 1 — 100 ج\.م/);
+  assert.match(message, /الإجمالي: 125 ج\.م/);
   assert.match(message, /طريقة الدفع: فودافون كاش/);
 });
 

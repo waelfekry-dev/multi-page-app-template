@@ -65,6 +65,27 @@ export async function init(env = {}) {
   hideSkeleton(skeleton);
   const online = await loadCustomerNotifications(storage, { fetchImpl: env.fetchImpl });
   const state = { document: doc, storage, notifications: online.ok ? online.notifications : undefined };
+  // لو الخدمة فشلت ومعندناش أي إشعار محلي نعرضه، بنقول «تعذر تحميل الإشعارات» بدل «مفيش إشعارات».
+  const localList = readReadNotifications(storage);
+  const localCount = Array.isArray(localList) ? localList.length : 0;
+  if (!online.ok && !online.offline && localCount === 0 && NOTIFICATIONS.length === 0) {
+    const empty = doc.querySelector('#notif-empty');
+    const list = doc.querySelector('#notif-list');
+    if (list) list.hidden = true;
+    if (empty) {
+      empty.hidden = false;
+      empty.innerHTML = '';
+      empty.appendChild(emptyState(doc, {
+        ico: 'alert',
+        title: 'تعذر تحميل الإشعارات',
+        text: 'مش عارفين نجيب إشعاراتك من الخادم دلوقتي. جرّب تاني بعد لحظة.',
+        actionLabel: 'حاول تاني',
+        actionHref: 'notifications.html',
+        actionPage: 'notifications',
+      }));
+      return { ok: false };
+    }
+  }
   renderNotifications(state);
   doc.addEventListener('click', (event) => {
     if (event.target.closest('[data-action="markAllRead"]')) markAllRead({ document: doc, storage });

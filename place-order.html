@@ -20,10 +20,10 @@
         var box = document.createElement('div');
         box.id = 'boot-error';
         box.setAttribute('role', 'alert');
-        box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#eef2fb;padding:24px;font-family:system-ui,"Noto Sans Arabic",sans-serif;direction:rtl;text-align:center';
-        box.innerHTML = '<div style="background:#fff;border-radius:18px;padding:24px;max-width:420px;box-shadow:0 8px 20px rgba(18,32,74,.12)">'
-          + '<h1 style="font-size:19px;margin:0 0 8px;color:#12204a">تعذر تحميل المتجر</h1>'
-          + '<p style="color:#6b7a99;font-size:14px;margin:0 0 16px">اتأكد من اتصال النت وحاول تاني.</p>'
+        box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#eef2fb;padding:24px;pointer-events:none;font-family:system-ui,"Noto Sans Arabic",sans-serif;direction:rtl;text-align:center';
+        box.innerHTML = '<div style="pointer-events:auto;background:#fff;border-radius:18px;padding:24px;max-width:420px;box-shadow:0 8px 20px rgba(18,32,74,.12)">'
+          + '<h1 style="font-size:19px;margin:0 0 8px;color:#12204a">حصلت مشكلة، جرّب تاني</h1>'
+          + '<p style="color:#6b7a99;font-size:14px;margin:0 0 16px">اضغط الزرار لتحميل الصفحة من جديد.</p>'
           + '<button type="button" style="background:linear-gradient(135deg,#ffd36a,#f0a92c);color:#3a2600;font-weight:800;border:0;padding:12px 22px;border-radius:14px;font-size:15px">إعادة المحاولة</button></div>';
         box.querySelector('button').addEventListener('click', function () { location.reload(); });
         document.body.appendChild(box);
@@ -53,19 +53,17 @@
           if (document.documentElement.getAttribute('data-ready') === '1') { clear(); return; }
           var main = document.querySelector('main');
           var shown = document.querySelector('main .list-row, main .item-card, main .slide, main .cart-line, #item[data-state="found"], .skeleton-wrap .skeleton');
-          var hasText = main && (main.innerText || '').trim().length > 60;
-          if (shown || hasText) { clear(); }
+          var hasText = main && (main.textContent || '').trim().length > 60;
+          if (shown || hasText) { clear(); if (timer) clearInterval(timer); }
         }
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint);
         else paint();
-        var timer = setInterval(watch, 200);
+        var timer = setInterval(watch, 400);
         setTimeout(function () { clearInterval(timer); clear(); }, 20000);
       })();
-      window.addEventListener('error', function (event) {
-        if (event && event.target && event.target.tagName === 'IMG') return;
-        show();
-      }, true);
-      window.addEventListener('unhandledrejection', function () { show(); });
+      // مفيش عرض فوري على أي خطأ: الطبقة بتظهر بس لو الصفحة فاضية فعلاً بعد ٨ ثواني،
+      // وبتبقى pointer-events:none فما تمنعش أي زرار تاني.
+      window.addEventListener('error', function () { /* فحص الـ٨ ثواني هو اللي يقرر */ }, true);
       setTimeout(function () {
         if (document.documentElement.getAttribute('data-ready') === '1') return;
         // لو في محتوى ظاهر أو هيكل تحميل، الصفحة مش سوداء — مانعرضش رسالة الخطأ.
@@ -75,7 +73,7 @@
     })();
   </script>
 </head>
-<body data-page="place-order">
+<body data-page="place-order" class="has-rail">
   <div class="app">
     <header class="topbar">
       <a class="icon-btn" href="index.html" data-nav data-page="home" aria-label="الرئيسية" data-i18n-aria="nav.home"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg></a>

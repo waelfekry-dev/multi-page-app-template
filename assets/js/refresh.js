@@ -114,6 +114,9 @@ export function wirePullToRefresh(doc, options = {}) {
     if (free && typeof free.unref === 'function') free.unref();
   };
 
+  // السحب للتحديث بيتسجل مرة واحدة بس لكل صفحة.
+  if (doc.__pullWired) return true;
+  doc.__pullWired = true;
   doc.addEventListener('touchstart', onStart, { passive: true });
   doc.addEventListener('touchmove', onMove, { passive: false });
   doc.addEventListener('touchend', onEnd);

@@ -168,6 +168,28 @@ function sessionStore() {
   }
 }
 
+// نفس الكاش بس بيرجّع وقت الحفظ مع البيانات عشان نعرف عمرها.
+function readCacheEntry(minutes) {
+  const store = sessionStore();
+  if (!store) return null;
+  try {
+    const raw = store.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const cached = JSON.parse(raw);
+    if (!cached || !cached.at) return null;
+    if (cached.v !== CACHE_VERSION || cached.source !== CACHE_SOURCE) return null;
+    if (!Array.isArray(cached.data?.items) || cached.data.items.length === 0) return null;
+    if (isDemoPayload(cached.data)) {
+      store.removeItem(CACHE_KEY);
+      return null;
+    }
+    if (Date.now() - cached.at > minutes * 60 * 1000) return null;
+    return { data: cached.data, at: cached.at };
+  } catch (error) {
+    return null;
+  }
+}
+
 function readCache(minutes) {
   const store = sessionStore();
   if (!store) return null;
@@ -342,14 +364,17 @@ async function prepareFromCatalog(config, env) {
     return dataSourceState();
   }
 
-  // 1) كاش موجود (طازة أو قديم): بنرسم فورًا وبنجدد في الخلفية.
-  const cached = readCache(config.cacheMinutes) || readCache(Infinity);
-  if (cached) {
-    applySheetData(cached);
-    state.status = 'live';
-    state.message = '';
-    state.loadedAt = Date.now();
-    if (!env.noRefresh) refreshInBackground(config, env);
+  // 1) كاش موجود: الطازة بترسم كأنها حية، والقديمة بترسم مع تنبيه وبتتحدّث في الخلفية،
+  // وبنمنع أي طلب شبكة جديد لو آخر تحديث كان من أقل من دقيقة (10 صفحات = طلب واحد).
+  const fresh = readCacheEntry(config.cacheMinutes);
+  const entry = fresh || readCacheEntry(Infinity);
+  if (entry) {
+    applySheetData(entry.data);
+    state.status = fresh ? 'live' : 'cached';
+    state.message = fresh ? '' : 'بينعرض آخر نسخة محفوظة، وبيتحدّث في الخلفية.';
+    state.loadedAt = entry.at;
+    const age = Date.now() - entry.at;
+    if (!env.noRefresh && age > 60 * 1000) refreshInBackground(config, env);
     return dataSourceState();
   }
 

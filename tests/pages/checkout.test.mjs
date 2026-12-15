@@ -23,8 +23,8 @@ test('الشيك أوت: الصفحة بتعرض عناصر الطلب والإ�
   addToCart(storage, 'p-1', 2);
   await init({ document, storage, load: noLoad, navigate: () => {} });
   assert.match(document.querySelector('#checkout-items').textContent, /تورتة/);
-  assert.equal(document.querySelector('#sum-subtotal').textContent, '200.00 ج.م');
-  assert.equal(document.querySelector('#sum-total').textContent, '225.00 ج.م');
+  assert.equal(document.querySelector('#sum-subtotal').textContent, '200 ج.م');
+  assert.equal(document.querySelector('#sum-total').textContent, '225 ج.م');
 });
 
 test('الشيك أوت: اختيار طريقة الدفع بيتحفظ وبيبان', async () => {

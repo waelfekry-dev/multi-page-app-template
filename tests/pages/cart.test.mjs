@@ -23,7 +23,7 @@ test('السلة: تعرض الأسطر والإجمالي مع التوصيل',
   assert.equal(lines, 2);
   assert.equal(document.querySelectorAll('#cart-lines .cart-line').length, 2);
   assert.equal(totals(storage).subtotal, 320 * 2 + 180);
-  assert.equal(document.querySelector('#sum-total').textContent, `${320 * 2 + 180 + 25}.00 ج.م`);
+  assert.equal(document.querySelector('#sum-total').textContent, `${320 * 2 + 180 + 25} ج.م`);
 });
 
 test('السلة: زيادة وتقليل الكمية', async () => {
@@ -53,8 +53,8 @@ test('السلة: صنف من غير سعر ما بيتكتبش 0.00 والتو�
     addToCart(storage, 'x-noprice', 1);
     await init({ document, storage, load: noLoad });
     assert.match(document.querySelector('#cart-lines [data-field="price"]').textContent, /عند الطلب/);
-    assert.equal(document.querySelector('#sum-subtotal').textContent, '0.00 ج.م');
-    assert.equal(document.querySelector('#sum-delivery').textContent, '25.00 ج.م');
+    assert.equal(document.querySelector('#sum-subtotal').textContent, '0 ج.م');
+    assert.equal(document.querySelector('#sum-delivery').textContent, '25 ج.م');
     // صنف من غير سعر: الإجمالي ما يتكتبش رقم وهمي، بيقول «عند التأكيد».
     assert.equal(document.querySelector('#sum-total').textContent, 'عند التأكيد');
     assert.match(document.querySelector('#unpriced-note').textContent, /بيتحدد عند تأكيد الطلب/);

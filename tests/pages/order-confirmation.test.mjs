@@ -25,7 +25,7 @@ test('تأكيد الطلب: يعرض رقم الطلب والإجمالي', asy
   assert.equal(id, 'DEMO-1001');
   assert.equal(document.querySelector('#confirmation').dataset.state, 'done');
   assert.match(document.querySelector('#confirmation').textContent, /DEMO-1001/);
-  assert.match(document.querySelector('#confirmation').textContent, /665\.00/);
+  assert.match(document.querySelector('#confirmation').textContent, /665/);
 });
 
 test('تأكيد الطلب: رقم غير موجود يعرض حالة واضحة', async () => {

@@ -69,7 +69,6 @@ html { -webkit-text-size-adjust: 100%; background: #eef2fb; }
 body {
   margin: 0;
   background: var(--bg-grad);
-  background-attachment: fixed;
   color: var(--ink);
   font-family: "Noto Sans Arabic", "Segoe UI", system-ui, Tahoma, Arial, sans-serif;
   font-size: 15px;

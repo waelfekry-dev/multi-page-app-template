@@ -11,7 +11,9 @@ test('كل صفحة فيها حماية من الشاشة السوداء (رسا
   for (const page of pages) {
     const html = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
     assert.match(html, /boot-error/, `${page}: مفيش حماية من الشاشة السوداء`);
-    assert.match(html, /تعذر تحميل المتجر/, `${page}: مفيش رسالة عربية`);
+    assert.match(html, /حصلت مشكلة، جرّب تاني/, `${page}: مفيش رسالة عربية`);
+    // الطبقة ما تمنعش اللمس، وما تظهرش على أي خطأ صغير (بس لو الصفحة فاضية بعد ٨ ثواني).
+    assert.match(html, /pointer-events:none/, `${page}: الطبقة بتمنع اللمس`);
     assert.match(html, /إعادة المحاولة/, `${page}: مفيش زرار إعادة المحاولة`);
   }
 });

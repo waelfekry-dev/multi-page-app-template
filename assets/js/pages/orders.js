@@ -25,6 +25,23 @@ export function renderOrders(env = {}) {
   }
   if (gate) gate.hidden = true;
 
+  // فشل الاتصال بالسيرفر مش معناه «مفيش طلبات»: بنقولها صريحة مع زرار محاولة تاني.
+  if (env.failed) {
+    if (list) list.hidden = true;
+    if (empty) {
+      empty.hidden = false;
+      empty.innerHTML = '';
+      empty.appendChild(emptyState(doc, {
+        ico: 'alert',
+        title: 'تعذر تحميل طلباتك',
+        text: 'مش عارفين نجيب طلباتك من الخادم دلوقتي. جرّب تاني بعد لحظة.',
+        actionLabel: 'حاول تاني',
+        actionHref: 'orders.html',
+        actionPage: 'orders',
+      }));
+    }
+    return { session: session.phone, orders: 0, failed: true };
+  }
   const orders = Array.isArray(env.orders) ? env.orders : readOrders(storage);
   list.innerHTML = '';
   list.hidden = false;
@@ -73,7 +90,11 @@ export async function init(env = {}) {
   hideSkeleton(skeleton);
   const online = await loadCustomerOrders(storage, { fetchImpl: env.fetchImpl });
   if (online.ok && online.driverPhone) applySheetData({ settings: { ...liveSettings(), driver_phone: online.driverPhone } });
-  return renderOrders({ document: doc, storage, orders: online.ok ? online.orders : undefined });
+  const local = readOrders(storage);
+  // لو الخدمة فشلت ومعندناش نسخة محلية نعرضها، بنقول للعميل إن فيه مشكلة بدل «لا توجد طلبات».
+  // «offline» معناها مفيش جلسة على الخدمة (حساب محلي)، مش عطل: بنعرض اللي على الجهاز.
+  const failed = !online.ok && !online.offline && local.length === 0;
+  return renderOrders({ document: doc, storage, orders: online.ok ? online.orders : undefined, failed });
 }
 
 if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();
