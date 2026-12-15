@@ -29,7 +29,14 @@ function handle(e, params) {
     // تطبيق المالك بينادي ownerLogin: بنقبله كاسم بديل لنفس تسجيل الدخول.
     else if (action === 'login' || action === 'ownerLogin' || action === 'owner.login') result = login(params);
     else if (action === 'setPassword') result = setPassword(params);
-    else if (action === 'listUsers') result = listUsers(params);
+    else if (action === 'listUsers' || action === 'users.list' || action === 'users' || action === 'listusers' || action === 'getUsers') result = listUsers(params);
+    else if (action === 'orders.list' || action === 'orders' || action === 'listOrders') result = listOrders(params);
+    else if (action === 'catalog' || action === 'catalog.all') result = catalogSlice('all', params);
+    else if (action === 'items.list' || action === 'items' || action === 'products.list' || action === 'products' || action === 'listItems') result = catalogSlice('items', params);
+    else if (action === 'categories.list' || action === 'categories' || action === 'listCategories') result = catalogSlice('categories', params);
+    else if (action === 'offers.list' || action === 'offers' || action === 'listOffers') result = catalogSlice('offers', params);
+    else if (action === 'ads.list' || action === 'ads' || action === 'listAds') result = catalogSlice('ads', params);
+    else if (action === 'settings.get' || action === 'settings' || action === 'getSettings' || action === 'store.settings') result = catalogSlice('settings', params);
     else if (action === 'myOrders') result = myOrders(params);
     else if (action === 'myNotifications') result = myNotifications(params);
     else if (action === 'createOrder') result = createOrder(params);
@@ -365,6 +372,56 @@ function ownerPhoneNumber() {
   var extra = PropertiesService.getScriptProperties().getProperty('OWNER_PHONES') || '';
   var list = extra ? extra.split(',') : OWNER_PHONES;
   return String(list[0] || '').trim();
+}
+
+// ---------- أسماء بديلة لتطبيق المالك ----------
+// تطبيق المالك بينادي أسماء زي users.list / items.list / offers.list… فبنقبلها كلها
+// ونرجّع نفس الشكل، عشان يشتغل من غير ما يحتاج تحديث.
+var CATALOG_URL = 'https://script.google.com/macros/s/AKfycbwOyPUIAkYYDoHBXk7xQOrtvqbVWdb7NSmu-QSaflAN_R9t9hWDslJtEmMelJnkOLeU/exec';
+
+function catalogPayload() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('catalog:payload');
+  if (hit) {
+    try { return JSON.parse(hit); } catch (err) { /* نكمل ونجيبه من جديد */ }
+  }
+  var response = UrlFetchApp.fetch(CATALOG_URL + '?action=public.catalog', { muteHttpExceptions: true });
+  var text = response.getContentText();
+  var payload = JSON.parse(text);
+  if (!payload || payload.ok !== true) return null;
+  try { cache.put('catalog:payload', text, 60); } catch (err) { /* الكاش اختياري */ }
+  return payload;
+}
+
+// بيرجّع جزء من الكتالوج: items / categories / offers / ads / settings / all
+function catalogSlice(key, params) {
+  var payload = catalogPayload();
+  if (!payload) return { ok: false, error: 'تعذر قراءة كتالوج المتجر دلوقتي. حاول تاني.' };
+  var data = payload.data || {};
+  if (key === 'all') return { ok: true, data: data };
+  var value = data[key];
+  if (value === undefined || value === null) return { ok: false, error: 'مفيش بيانات ' + key + ' في الكتالوج.' };
+  var out = { ok: true };
+  out[key] = value;
+  return out;
+}
+
+// قايمة الطلبات للمالك (كل الصفوف في تبويب الطلبات).
+function listOrders(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var tab = ordersSheet();
+  var last = tab.getLastRow();
+  if (last < 2) return { ok: true, orders: [] };
+  var width = Math.max(tab.getLastColumn(), ORDER_HEADERS.length);
+  var header = tab.getRange(1, 1, 1, width).getValues()[0].map(function (cell) { return String(cell || '').trim(); });
+  var values = tab.getRange(2, 1, last - 1, width).getValues();
+  var orders = values.map(function (row) {
+    var obj = {};
+    header.forEach(function (name, index) { if (name) obj[name] = row[index]; });
+    return obj;
+  });
+  return { ok: true, orders: orders };
 }
 
 function isOwnerPhone(phone) {

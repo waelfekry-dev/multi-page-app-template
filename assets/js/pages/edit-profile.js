@@ -35,14 +35,7 @@ export function saveProfileRemote(env = {}) {
   clearErrors(doc);
   if (!session) return Promise.resolve({ ok: false, errors: { session: 'مش مسجل الدخول' } });
   const token = readSessionToken(storage);
-  if (!token) {
-    // حساب على الخدمة من غير توكن: مينفعش نحفظ محليًا (الحساب مش في قايمة الجهاز).
-    // بنطلب منه يسجل الدخول تاني بدل رسالة «الرقم غير مسجل في التطبيق».
-    if (usersApiEnabled()) {
-      return Promise.resolve(fail(doc, 'phone', 'لازم تسجّل الدخول تاني عشان نحفظ بياناتك على الحساب.'));
-    }
-    return null;
-  }
+  if (!token) return null;
   const name = value(doc, '#f-name');
   const phone = value(doc, '#f-phone');
   const city = value(doc, '#f-city');
@@ -78,12 +71,16 @@ export function saveProfile(env = {}) {
   const phone = value(doc, '#f-phone');
   if (name.length < 2) return fail(doc, 'name', 'الاسم قصير جداً.');
   if (!EGYPT_PHONE.test(phone)) return fail(doc, 'phone', 'رقم الهاتف غير صحيح (11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015).');
+  // حساب على الخدمة من غير توكن (جلسة قديمة): بنطلب تسجيل دخول تاني برسالة واضحة،
+  // مش «الرقم غير مسجل في التطبيق».
+  const relogin = 'لازم تسجّل الدخول تاني عشان نحفظ بياناتك على الحساب.';
+  const unknown = (message) => /غير مسجل في التطبيق/.test(String(message || ''));
   if (phone !== session.phone) {
     const moved = setUserPhone(storage, session.phone, phone);
-    if (!moved.ok) return fail(doc, 'phone', moved.error);
+    if (!moved.ok) return fail(doc, 'phone', usersApiEnabled() && unknown(moved.error) ? relogin : moved.error);
   }
   const named = setUserName(storage, phone, name);
-  if (!named.ok) return fail(doc, 'name', named.error);
+  if (!named.ok) return fail(doc, 'name', usersApiEnabled() && unknown(named.error) ? relogin : named.error);
   signIn(storage, { phone: named.user.phone, role: named.user.role, name: named.user.name });
   // عنوان التوصيل بيتحفظ مع الحساب عشان السلة والطلب يستخدموه تلقائي.
   writeDelivery(storage, {

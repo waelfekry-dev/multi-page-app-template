@@ -61,7 +61,7 @@ test('تعديل البيانات: حساب أونلاين من غير توكن 
   document.querySelector('#f-phone').value = '01027478579';
   const result = await saveProfile({ document, storage, navigate: () => {} });
   assert.equal(result.ok, false);
-  const message = document.querySelector('#err-phone').textContent;
+  const message = ['#err-phone', '#err-name'].map((sel) => document.querySelector(sel).textContent).join(' ');
   assert.match(message, /تسجّل الدخول تاني/);
   assert.doesNotMatch(message, /غير مسجل في التطبيق/);
 });
