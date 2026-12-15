@@ -90,23 +90,15 @@
       <div class="summary">
         <div class="strong">حذف بيانات المستخدم</div>
         <p class="muted small">بيمسح حسابك من هذا الجهاز مع السلة والمفضلة والجلسة. الطلبات المسجلة عند المتجر مش بتتأثر.</p>
-        <div class="row" id="row-delete">
-          <button class="btn btn-danger" type="button" data-action="askDelete">حذف بيانات المستخدم</button>
-        </div>
-        <div class="row" id="confirm-delete" hidden>
-          <button class="btn btn-danger" type="button" data-action="confirmDelete">تأكيد الحذف</button>
-          <button class="btn btn-ghost" type="button" data-action="cancelDelete">إلغاء</button>
+        <div class="row">
+          <a class="btn btn-danger" href="delete-data-confirm.html" data-nav data-page="delete-data-confirm">حذف بيانات المستخدم</a>
         </div>
       </div>
       <div class="summary" style="margin-top:12px">
         <div class="strong">مسح ذاكرة التخزين المؤقت</div>
         <p class="muted small">بيمسح نسخة بيانات المتجر المحفوظة على الجهاز، وبعدها بتتحمّل من جديد من الشيت.</p>
-        <div class="row" id="row-cache">
-          <button class="btn btn-ghost" type="button" data-action="askCache">مسح ذاكرة التخزين المؤقت</button>
-        </div>
-        <div class="row" id="confirm-cache" hidden>
-          <button class="btn btn-primary" type="button" data-action="confirmCache">تأكيد المسح</button>
-          <button class="btn btn-ghost" type="button" data-action="cancelCache">إلغاء</button>
+        <div class="row">
+          <a class="btn btn-ghost" href="clear-cache.html" data-nav data-page="clear-cache">مسح ذاكرة التخزين المؤقت</a>
         </div>
       </div>
     </main>

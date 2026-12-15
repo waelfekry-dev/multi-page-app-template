@@ -49,18 +49,14 @@ test('الشيك أوت: تأكيد العنوان بيرفض لو العنوا�
   assert.equal(isAddressConfirmed(storage), true);
 });
 
-test('الشيك أوت: «الطلب عبر واتساب» بيفتح رسالة الطلب', async () => {
+test('الشيك أوت: زراير الطلب بقت صفحات مستقلة بلينك خاص', async () => {
   seed();
-  const { dom, document, storage } = loadPage('checkout.html');
+  const { document, storage } = loadPage('checkout.html');
   signIn(storage, { phone: '01027478579', role: 'customer', name: 'وائل' });
   writeDelivery(storage, { name: 'وائل', phone: '01027478579', city: 'ميت الديبة', address: 'بجوار المستشفى' });
   addToCart(storage, 'p-1', 1);
-  const opened = [];
-  await init({ document, storage, load: noLoad, navigate: () => {}, search: '?method=cod', openWindow: (url) => opened.push(url) });
-  click(dom, document.querySelector('[data-action="confirmAddress"]'));
-  click(dom, document.querySelector('[data-action="orderWhatsapp"]'));
-  assert.equal(opened.length, 1);
-  assert.match(opened[0], /^https:\/\/wa\.me\//);
-  assert.match(decodeURIComponent(opened[0]), /طلبية جديدة/);
-  assert.match(decodeURIComponent(opened[0]), /الاسم: وائل/);
+  await init({ document, storage, load: noLoad, navigate: () => {}, search: '?method=cod' });
+  const hrefs = [...document.querySelectorAll('main a[href]')].map((a) => a.getAttribute('href'));
+  assert.ok(hrefs.includes('place-order.html'), 'الطلب على متجر المحل صفحة لوحده');
+  assert.ok(hrefs.includes('order-whatsapp.html'), 'الطلب عبر واتساب صفحة لوحده');
 });

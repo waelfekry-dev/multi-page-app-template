@@ -143,8 +143,10 @@ export function categoryPhoto(categoryId) {
 // شكل دايرة التصنيف: صورة أول منتج، ولو مفيش صورة تفضل الأيقونة زي ما هي.
 export function railIconHtml(category) {
   const photo = categoryPhoto(category.id);
-  if (!photo) return `<span class="rail-ico" style="--a:${category.a};--b:${category.b}">${icon(category.icon)}</span>`;
-  return `<span class="rail-ico has-photo" style="--a:${category.a};--b:${category.b}"><img src="${escapeHtml(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`;
+  const fallback = icon(category.icon);
+  if (!photo) return `<span class="rail-ico" style="--a:${category.a};--b:${category.b}">${fallback}</span>`;
+  // الأيقونة تحت الصورة: لو الصورة اتأخرت أو فشلت تتحمّل، الدايرة ما تبقاش فاضية بيضاء.
+  return `<span class="rail-ico has-photo" style="--a:${category.a};--b:${category.b}">${fallback}<img src="${escapeHtml(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`;
 }
 
 export function thumbStyle(category) {
@@ -246,8 +248,10 @@ export function renderItemGrid(doc, container, items, categories, storage) {
 
 const CUSTOMER_PAGES = new Set([
   'home', 'categories', 'category', 'items', 'item', 'search', 'favorites', 'cart', 'checkout',
-  'order-confirmation', 'orders', 'order', 'account', 'login', 'settings', 'notifications', 'unavailable', 'help', 'about',
-  'edit-profile', 'change-password', 'delete-data', 'privacy',
+  'place-order', 'order-whatsapp', 'empty-cart',
+  'order-confirmation', 'orders', 'order', 'account', 'login', 'settings', 'save-settings', 'reset-settings',
+  'notifications', 'unavailable', 'help', 'about',
+  'edit-profile', 'change-password', 'delete-data', 'delete-data-confirm', 'clear-cache', 'clear-cache-confirm', 'privacy',
 ]);
 
 // عمود التصنيفات الجانبي: تنقّل دائم في صفحات العميل، ولكل تصنيف صورته الدائرية.
@@ -512,6 +516,11 @@ export function boot(doc, storage, pageId, options = {}) {
   wireKeyboardScroll(doc);
   registerServiceWorker(doc.defaultView);
   wirePullToRefresh(doc);
+  // صورة منتج أو قسم فشلت تتحمّل: بنعلّمها عشان تختفي وتظهر الأيقونة اللي تحتها.
+  doc.addEventListener('error', (event) => {
+    const target = event.target;
+    if (target && target.tagName === 'IMG' && !target.dataset.broken) target.dataset.broken = '1';
+  }, true);
   doc.addEventListener('click', (event) => {
     const share = event.target.closest('[data-action="shareStore"]');
     if (share) {

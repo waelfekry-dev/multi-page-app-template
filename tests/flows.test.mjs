@@ -5,6 +5,7 @@ import { readCart, readFavorites, readOrders, readSession, signIn, writeDelivery
 import { init as initItems } from '../assets/js/pages/items.js';
 import { init as initCart } from '../assets/js/pages/cart.js';
 import { init as initCheckout } from '../assets/js/pages/checkout.js';
+import { init as initPlaceOrder } from '../assets/js/pages/place-order.js';
 import { init as initConfirmation } from '../assets/js/pages/order-confirmation.js';
 import { init as initCod } from '../assets/js/pages/cod.js';
 import { init as initLogin } from '../assets/js/pages/login.js';
@@ -50,8 +51,12 @@ test('تدفق الشراء: إضافة من القائمة ← السلة ← �
   const navigations = [];
   await initCheckout({ document: checkout.document, storage: checkout.storage, load: noLoad, navigate: (url) => navigations.push(url), search: '?method=cod' });
   click(checkout.dom, checkout.document.querySelector('[data-action="confirmAddress"]'));
-  click(checkout.dom, checkout.document.querySelector('[data-action="placeOrder"]'));
-  assert.deepEqual(navigations, ['cod.html']);
+  const place = loadPage('place-order.html');
+  carry(checkout.storage, place.storage);
+  const placeNav = [];
+  await initPlaceOrder({ document: place.document, storage: place.storage, load: noLoad, navigate: (url) => placeNav.push(url) });
+  click(place.dom, place.document.querySelector('[data-action="confirmOrder"]'));
+  assert.deepEqual(placeNav, ['cod.html']);
 
   // صفحة الدفع عند الاستلام: تأكيد الدفع بينشئ الطلب وبيوصل لطلباتي
   const cod = loadPage('cod.html');

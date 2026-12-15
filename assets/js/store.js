@@ -8,6 +8,7 @@ const KEYS = {
   cart: 'demo-app:cart',
   favorites: 'demo-app:favorites',
   settings: 'demo-app:settings',
+  settingsDraft: 'demo-app:settings-draft',
   session: 'demo-app:session',
   orders: 'demo-app:orders',
   notifications: 'demo-app:notifications-read',
@@ -329,6 +330,30 @@ export function writeOrders(storage, orders) {
 
 /* ===== عنوان التوصيل المحفوظ ===== */
 // العنوان اللي بيتحفظ من الحساب وبيتستخدم تلقائي في السلة والطلب.
+// مسودة الإعدادات: صفحة «حفظ الإعدادات» هي اللي بتحفظ فعلاً، والصفحة دي بتحفظ اللي المستخدم اختاره.
+export function readSettingsDraft(storage) {
+  const stored = readJson(storage, KEYS.settingsDraft, null);
+  if (!stored || typeof stored !== 'object') return null;
+  return {
+    theme: stored.theme === 'dark' ? 'dark' : 'light',
+    lang: stored.lang === 'en' ? 'en' : 'ar',
+    notifyOffers: stored.notifyOffers !== false,
+    notifyOrders: stored.notifyOrders !== false,
+    fontSize: ['small', 'normal', 'large'].includes(stored.fontSize) ? stored.fontSize : 'normal',
+    shopName: typeof stored.shopName === 'string' ? stored.shopName : '',
+    shopPhone: typeof stored.shopPhone === 'string' ? stored.shopPhone : '',
+  };
+}
+
+export function writeSettingsDraft(storage, settings) {
+  writeJson(storage, KEYS.settingsDraft, settings || {});
+  return readSettingsDraft(storage);
+}
+
+export function clearSettingsDraft(storage) {
+  try { storage.removeItem(KEYS.settingsDraft); return true; } catch (error) { return false; }
+}
+
 export function readDelivery(storage) {
   const stored = readJson(storage, KEYS.delivery, {});
   const session = readSession(storage);
@@ -395,8 +420,13 @@ export async function authenticate(storage, phone, password, options = {}) {
 
 export async function registerOnline(storage, { phone, name, password }, options = {}) {
   if (!usersOnline(options)) return addUser(storage, { phone, name, role: 'customer', password });
-  const result = await signupRequest({ phone: String(phone || '').trim(), name: String(name || '').trim(), password }, { fetchImpl: options.fetchImpl });
+  const cleanPhone = String(phone || '').trim();
+  const result = await signupRequest({ phone: cleanPhone, name: String(name || '').trim(), password }, { fetchImpl: options.fetchImpl });
   if (result && result.ok && result.user) {
+    // الحساب اتفتح خلاص: بنعمل دخول وراه على طول عشان التوكن يبقى موجود وتعديل البيانات يشتغل
+    // من غير ما نطلب من العميل يسجّل الدخول تاني بعد ما سجّل.
+    const session = await loginRequest({ phone: cleanPhone, password }, { fetchImpl: options.fetchImpl });
+    if (session && session.ok && session.token) writeSessionToken(storage, session.token);
     return { ok: true, user: { phone: result.user.phone, name: result.user.name, role: result.user.role || 'customer' } };
   }
   return { ok: false, field: (result && result.field) || 'phone', error: (result && result.error) || 'خدمة المستخدمين مش متاحة دلوقتي. حاول تاني.' };

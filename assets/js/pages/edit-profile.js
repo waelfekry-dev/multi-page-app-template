@@ -37,7 +37,8 @@ export function saveProfileRemote(env = {}) {
   const token = readSessionToken(storage);
   if (!token) return null;
   const name = value(doc, '#f-name');
-  const phone = value(doc, '#f-phone');
+  // رقم حساب المالك مايتغيّرش من هنا: بنبعت الرقم المسجّل زي ما هو والحفظ بيكمّل عادي.
+  const phone = session.role === 'owner' ? session.phone : value(doc, '#f-phone');
   const city = value(doc, '#f-city');
   const address = value(doc, '#f-address');
   if (name.length < 2) return Promise.resolve(fail(doc, 'name', 'الاسم قصير جداً.'));
@@ -109,6 +110,16 @@ export async function init(env = {}) {
   const phoneInput = doc.querySelector('#f-phone');
   if (session && nameInput) nameInput.value = session.name || '';
   if (session && phoneInput) phoneInput.value = session.phone || '';
+  // حساب المالك: الرقم مقفول ومكتوب جنبه السبب، بدل ما الحفظ كله يفشل.
+  if (session && session.role === 'owner' && phoneInput) {
+    phoneInput.readOnly = true;
+    phoneInput.setAttribute('aria-readonly', 'true');
+    const hint = doc.createElement('span');
+    hint.className = 'hint';
+    hint.id = 'owner-phone-hint';
+    hint.textContent = 'رقم حساب المالك مش بيتغيّر من هنا، وباقي البيانات بتتحفظ عادي.';
+    phoneInput.after(hint);
+  }
   const delivery = readDelivery(storage);
   const cityInput = doc.querySelector('#f-city');
   const addressInput = doc.querySelector('#f-address');

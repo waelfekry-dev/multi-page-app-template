@@ -1,6 +1,6 @@
 import { CATEGORIES, findCategory } from '../data/categories.js';
 import { findItem } from '../data/items.js';
-import { clearCart, readCart, removeFromCart, readSession, setLineQty } from '../store.js';
+import { readCart, removeFromCart, readSession, setLineQty } from '../store.js';
 import { boot, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, thumbStyle, toast, emptyState } from '../ui.js';
 import { prepareData, storeInfo } from '../data/live.js';
 
@@ -184,13 +184,6 @@ export function removeLine(env, id) {
   return renderCart(env);
 }
 
-export function clearAll(env = {}) {
-  const storage = env.storage ?? globalThis.localStorage;
-  clearCart(storage);
-  toast(env.document ?? globalThis.document, 'تم تفريغ السلة');
-  return renderCart(env);
-}
-
 export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
@@ -211,7 +204,6 @@ export async function init(env = {}) {
     if (action === 'incLine') incLine({ document: doc, storage }, button.dataset.id);
     if (action === 'decLine') decLine({ document: doc, storage }, button.dataset.id);
     if (action === 'removeLine') removeLine({ document: doc, storage }, button.dataset.id);
-    if (action === 'clearAll') clearAll({ document: doc, storage });
   });
   return renderCart({ document: doc, storage });
 }

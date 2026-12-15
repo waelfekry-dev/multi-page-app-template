@@ -37,14 +37,13 @@ test('السلة: زيادة وتقليل الكمية', async () => {
   assert.equal(readCart(storage)[0].qty, 1);
 });
 
-test('السلة: تفريغ السلة', async () => {
-  const { dom, document, storage } = loadPage('cart.html');
+test('السلة: «تفريغ السلة» رابط لصفحته المستقلة', async () => {
+  const { document, storage } = loadPage('cart.html');
   addToCart(storage, 'p-04', 1);
   await init({ document, storage, load: noLoad });
-  click(dom, document.querySelector('[data-action="clearAll"]'));
-
-  assert.equal(readCart(storage).length, 0);
-  assert.equal(document.querySelector('#cart-empty').hidden, false);
+  const link = document.querySelector('main a[href="empty-cart.html"]');
+  assert.ok(link, 'الزرار بقى رابط لصفحة تفريغ السلة');
+  assert.equal(readCart(storage).length, 1, 'مفيش تفريغ من صفحة السلة');
 });
 
 test('السلة: صنف من غير سعر ما بيتكتبش 0.00 والتوصيل بيظهر', async () => {

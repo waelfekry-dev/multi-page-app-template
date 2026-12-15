@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { loadPage, noLoad, click, fillCheckout } from '../helpers/dom.mjs';
 import { addOrder, addToCart, readCart, readOrders, signIn, writeDelivery } from '../../assets/js/store.js';
 import { init } from '../../assets/js/pages/checkout.js';
+import { confirmOrder } from '../../assets/js/pages/place-order.js';
 import { whatsappOrderMessage, submitOrder, PAY_METHODS } from '../../assets/js/pages/pay-shared.js';
 import { applySheetData } from '../../assets/js/data/live.js';
 
@@ -46,26 +47,23 @@ test('الشيك أوت: العنوان المحفوظ بيظهر وبينتأك
   assert.match(document.querySelector('#checkout-address-body').textContent, /العنوان مؤكد/);
 });
 
-test('الشيك أوت: من غير طريقة دفع بيروح لصفحة طرق الدفع', async () => {
+test('تأكيد الطلب: من غير طريقة دفع بيروح لصفحة طرق الدفع', async () => {
   seedData();
-  const { dom, document, storage } = loadPage('checkout.html');
+  const { document, storage } = loadPage('place-order.html');
   signedIn(storage);
   const urls = [];
-  await init({ document, storage, load: noLoad, navigate: (u) => urls.push(u) });
-  click(dom, document.querySelector('[data-action="confirmAddress"]'));
-  click(dom, document.querySelector('[data-action="placeOrder"]'));
+  confirmOrder({ document, storage, navigate: (u) => urls.push(u) });
   assert.deepEqual(urls, ['payment-method.html']);
 });
 
-test('الشيك أوت: بعد اختيار الدفع والتأكيد بيروح لصفحة الطريقة', async () => {
+test('تأكيد الطلب: بعد اختيار الدفع والتأكيد بيروح لصفحة الطريقة', async () => {
   seedData();
-  const { dom, document, storage } = loadPage('checkout.html');
+  const { document, storage } = loadPage('place-order.html');
   signedIn(storage);
+  storage.setItem('demo-app:payment', 'vodafone');
+  storage.setItem('demo-app:address-confirmed', '1');
   const urls = [];
-  await init({ document, storage, load: noLoad, navigate: (u) => urls.push(u), search: '?method=vodafone' });
-  click(dom, document.querySelector('[data-action="confirmAddress"]'));
-  assert.match(document.querySelector('#checkout-payment-label').textContent, /فودافون كاش/);
-  click(dom, document.querySelector('[data-action="placeOrder"]'));
+  confirmOrder({ document, storage, navigate: (u) => urls.push(u) });
   assert.deepEqual(urls, ['vodafone-cash.html']);
 });
 

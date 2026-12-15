@@ -230,11 +230,16 @@ function updateProfile(params) {
   try {
     var user = findUser(phone);
     if (!user) return { ok: false, field: 'session', error: 'الحساب مش موجود. سجّل الدخول تاني.' };
+    var phoneNote = '';
     if (newPhone !== user.phone) {
+      // رقم حساب المالك مقفول: بنسيب الرقم زي ما هو ونكمّل حفظ الاسم والمدينة والعنوان.
       if (isOwnerPhone(user.phone) || isOwnerPhone(newPhone)) {
-        return { ok: false, field: 'phone', error: 'رقم حساب المالك مايتغيّرش من هنا.' };
+        newPhone = user.phone;
+        phoneNote = 'رقم حساب المالك مايتغيّرش من هنا، وباقي البيانات اتحفظت.';
       }
       if (findUser(newPhone)) return { ok: false, field: 'phone', error: 'الرقم ده مسجل بالفعل.' };
+    }
+    if (newPhone !== user.phone) {
       var tab = sheet();
       var clear = tab.getRange(user.rowIndex, 1, 1, HEADERS.length);
       clear.setNumberFormat('@');
@@ -246,7 +251,9 @@ function updateProfile(params) {
     user.city = city;
     user.address = address;
     writeRow(user);
-    return { ok: true, user: { phone: user.phone, name: user.name, role: user.role, city: user.city, address: user.address } };
+    var saved = { ok: true, user: { phone: user.phone, name: user.name, role: user.role, city: user.city, address: user.address } };
+    if (phoneNote) saved.note = phoneNote;
+    return saved;
   } catch (err) {
     return { ok: false, error: 'تعذر حفظ البيانات: ' + err };
   } finally { lock.releaseLock(); }

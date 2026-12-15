@@ -1,5 +1,5 @@
-import { readSettings, writeSettings } from '../store.js';
-import { applyLang, applyTheme, boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
+import { readSettings, writeSettingsDraft } from '../store.js';
+import { boot, loadDelay, showSkeleton, hideSkeleton } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
 export function syncForm(doc, storage) {
@@ -32,10 +32,9 @@ export function applyFont(doc, storage) {
   return settings.fontSize;
 }
 
-export function saveSettings(env = {}) {
-  const doc = env.document ?? globalThis.document;
-  const storage = env.storage ?? globalThis.localStorage;
-  const settings = writeSettings(storage, {
+// قيم الفورم الحالية. الحفظ نفسه في صفحة «حفظ الإعدادات» و«إعادة الضبط» في صفحتها.
+export function formValues(doc) {
+  return {
     theme: doc.querySelector('#theme-dark').checked ? 'dark' : 'light',
     lang: doc.querySelector('#set-lang').value,
     notifyOffers: doc.querySelector('#set-offers').checked,
@@ -43,24 +42,14 @@ export function saveSettings(env = {}) {
     fontSize: doc.querySelector('#set-font') ? doc.querySelector('#set-font').value : 'normal',
     shopName: doc.querySelector('#set-shop-name') ? doc.querySelector('#set-shop-name').value.trim() : '',
     shopPhone: doc.querySelector('#set-shop-phone') ? doc.querySelector('#set-shop-phone').value.trim() : '',
-  });
-  applyTheme(doc, storage);
-  applyLang(doc, storage);
-  applyFont(doc, storage);
-  toast(doc, 'تم حفظ الإعدادات');
-  return settings;
+  };
 }
 
-export function resetSettings(env = {}) {
+// زرار «حفظ» رابط لصفحة الحفظ: بنسجّل اللي اختاره المستخدم في مسودة قبل ما الصفحة تتغيّر.
+export function saveDraft(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
-  const settings = writeSettings(storage, { theme: 'light', lang: 'ar', notifyOffers: true, notifyOrders: true, fontSize: 'normal', shopName: '', shopPhone: '' });
-  syncForm(doc, storage);
-  applyTheme(doc, storage);
-  applyLang(doc, storage);
-  applyFont(doc, storage);
-  toast(doc, 'تمت إعادة الضبط');
-  return settings;
+  return writeSettingsDraft(storage, formValues(doc));
 }
 
 export async function init(env = {}) {
@@ -78,11 +67,10 @@ export async function init(env = {}) {
   wrapper.hidden = false;
   syncForm(doc, storage);
   applyFont(doc, storage);
+  // «حفظ» رابط لصفحة الحفظ و«إعادة الضبط» رابط لصفحتها: بنسجّل المسودة وبنكمّل التنقل عادي.
   doc.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-action]');
-    if (!button) return;
-    if (button.dataset.action === 'saveSettings') saveSettings({ document: doc, storage });
-    if (button.dataset.action === 'resetSettings') resetSettings({ document: doc, storage });
+    const link = event.target.closest('[data-page="save-settings"]');
+    if (link) saveDraft({ document: doc, storage });
   });
   return readSettings(storage);
 }

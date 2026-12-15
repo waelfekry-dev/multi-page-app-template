@@ -2,7 +2,7 @@ import { readSession, readDelivery, writeDelivery } from '../store.js';
 import { boot, emptyState, escapeHtml, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 import { cartLines, totals, deliveryFee } from './cart.js';
-import { PAY_METHODS, payMethodFrom, whatsappOrderUrl } from './pay-shared.js';
+import { PAY_METHODS, payMethodFrom } from './pay-shared.js';
 
 export const PAYMENT_LABELS = { cod: 'الدفع عند الاستلام', vodafone: 'فودافون كاش', instapay: 'انستا باي', card: 'بطاقة', wallet: 'محفظة إلكترونية' };
 const PAYMENT_KEY = 'demo-app:payment';
@@ -103,8 +103,6 @@ export function renderCheckout(env = {}) {
   const method = readChosenPayment(storage);
   const label = doc.querySelector('#checkout-payment-label');
   if (label) label.textContent = method ? PAYMENT_LABELS[method] : 'لسه ماختارتش طريقة دفع.';
-  const wa = doc.querySelector('#order-whatsapp');
-  if (wa) wa.dataset.url = whatsappOrderUrl(storage, method);
   return { lines: lines.length, session: session.phone, method, addressConfirmed: isAddressConfirmed(storage) };
 }
 
@@ -116,30 +114,6 @@ export function confirmAddressStep(env = {}) {
   toast(doc, result.ok ? 'تم تأكيد العنوان' : result.error);
   renderCheckout({ document: doc, storage });
   return result;
-}
-
-// «الطلب على متجر المحل»: لازم عنوان مؤكد وطريقة دفع، وبعدها صفحة الطريقة هي اللي بتتمم الطلب.
-export function placeOrder(env = {}) {
-  const doc = env.document ?? globalThis.document;
-  const storage = env.storage ?? globalThis.localStorage;
-  const navigate = env.navigate ?? ((url) => { globalThis.location.assign(url); });
-  const method = readChosenPayment(storage);
-  if (!method) { toast(doc, 'اختار طريقة الدفع الأول'); navigate('payment-method.html'); return { ok: false, reason: 'payment' }; }
-  if (!isAddressConfirmed(storage)) { toast(doc, 'أكد عنوان التوصيل الأول'); return { ok: false, reason: 'address' }; }
-  navigate(PAY_METHODS[method].page);
-  return { ok: true, method, url: PAY_METHODS[method].page };
-}
-
-// «الطلب عبر واتساب»: نفس الشروط، وبيفتح واتساب برسالة الطلب جاهزة.
-export function orderWhatsapp(env = {}, button = null) {
-  const doc = env.document ?? globalThis.document;
-  const storage = env.storage ?? globalThis.localStorage;
-  if (!isAddressConfirmed(storage)) { toast(doc, 'أكد عنوان التوصيل الأول'); return { ok: false, reason: 'address' }; }
-  const url = (button && button.dataset.url) || whatsappOrderUrl(storage, readChosenPayment(storage));
-  const view = doc.defaultView || globalThis;
-  if (env.openWindow) env.openWindow(url);
-  else if (view.open) view.open(url, '_blank', 'noopener');
-  return { ok: true, url };
 }
 
 export async function init(env = {}) {
@@ -164,8 +138,6 @@ export async function init(env = {}) {
     if (!button) return;
     const pageEnv = { document: doc, storage, navigate, openWindow: env.openWindow };
     if (button.dataset.action === 'confirmAddress') confirmAddressStep(pageEnv);
-    else if (button.dataset.action === 'orderWhatsapp') orderWhatsapp(pageEnv, button);
-    else if (button.dataset.action === 'placeOrder') placeOrder(pageEnv);
   });
   return state;
 }
