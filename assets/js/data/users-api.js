@@ -56,6 +56,10 @@ export function setPasswordRequest({ phone, current, next }, options) {
 }
 
 
+export function createOrderRequest(payload, options) {
+  return callUsers('createOrder', payload, options);
+}
+
 export function myOrdersRequest({ token }, options) {
   return callUsers('myOrders', { token }, options);
 }

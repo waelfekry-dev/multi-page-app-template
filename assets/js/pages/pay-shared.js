@@ -1,4 +1,5 @@
-import { readSession, readDelivery, addOrder, nextOrderId, writeDelivery } from '../store.js';
+import { readSession, readDelivery, readSessionToken, addOrder, nextOrderId, writeDelivery } from '../store.js';
+import { createOrderRequest } from '../data/users-api.js';
 import { cartLines, totals, deliveryFee } from './cart.js';
 import { escapeHtml, price, qtyLabel, toast } from '../ui.js';
 import { storeInfo } from '../data/live.js';
@@ -103,6 +104,28 @@ export function submitOrder(env, method) {
     account: session.phone,
   };
   addOrder(storage, order);
+  // بنبعت الطلب للخدمة كمان عشان المدير يشوفه في الشيت ومعاه طريقة الدفع والإيصال.
+  const token = readSessionToken(storage);
+  if (token && !env.skipRemote) {
+    const payload = {
+      id: order.id,
+      token,
+      created_at: order.createdAt,
+      customer_name: order.address.name,
+      customer_phone: order.address.phone,
+      city: order.address.city,
+      address: order.address.address,
+      payment: order.payment,
+      transfer_number: order.transferNumber || '',
+      receipt_name: order.receiptName || '',
+      receipt_data: order.receiptPhoto || '',
+      items: JSON.stringify(order.items),
+    };
+    try {
+      const sent = createOrderRequest(payload, { fetchImpl: env.fetchImpl });
+      if (sent && typeof sent.catch === 'function') sent.catch(() => {});
+    } catch (error) { /* الطلب محفوظ على الجهاز حتى لو الشبكة وقعت */ }
+  }
   if (env.clearCart !== false) {
     storage.setItem('demo-app:cart', JSON.stringify([]));
   }

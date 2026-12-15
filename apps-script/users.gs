@@ -52,7 +52,8 @@ function handle(e, params) {
 var ORDERS_SHEET = 'الطلبات';
 var DUPLICATE_WINDOW_MS = 10 * 60 * 1000; // نفس الكود + نفس الموبايل خلال 10 دقايق = تكرار
 var ORDER_HEADERS = ['الكود', 'التاريخ', 'اسم العميل', 'هاتف العميل', 'المدينة', 'العنوان', 'الدفع', 'الحالة',
-  'كود الصنف', 'اسم الصنف', 'سعر الصنف', 'الكمية', 'هاتف المندوب', 'اسم المندوب', 'خط سير المندوب'];
+  'كود الصنف', 'اسم الصنف', 'سعر الصنف', 'الكمية', 'هاتف المندوب', 'اسم المندوب', 'خط سير المندوب',
+  'رقم التحويل', 'رابط الإيصال'];
 
 function ordersSheet() {
   var book = bookOf();
@@ -101,6 +102,7 @@ function createOrder(params) {
         if (Math.abs(nowMs - when) <= DUPLICATE_WINDOW_MS) return { ok: true, id: id, rows: 0, duplicate: true };
       }
     }
+    var receiptUrl = saveReceipt(params.receipt_data, params.receipt_name, id);
     var rows = items.map(function (item) {
       return [
         id,
@@ -117,7 +119,9 @@ function createOrder(params) {
         String(item.qty == null ? 1 : item.qty),
         '',
         '',
-        ''
+        '',
+        String(params.transfer_number || ''),
+        String(params.receipt_url || '')
       ];
     });
     // تنسيق نصي عشان رقم الموبايل يحتفظ بالصفر الأول.
@@ -474,6 +478,25 @@ function myNotifications(params) {
   return { ok: true, notifications: list };
 }
 
+
+// حفظ صورة إيصال التحويل في Drive بتاع صاحب المحل ويرجّع رابطها.
+function saveReceipt(dataUrl, name, orderId) {
+  var raw = String(dataUrl || '');
+  if (!raw) return '';
+  var match = raw.match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) return '';
+  try {
+    var folderName = 'إيصالات الطلبات';
+    var it = DriveApp.getFoldersByName(folderName);
+    var folder = it.hasNext() ? it.next() : DriveApp.createFolder(folderName);
+    var blob = Utilities.newBlob(Utilities.base64Decode(match[2]), match[1], (name || ('receipt-' + orderId + '.jpg')));
+    var file = folder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return file.getUrl();
+  } catch (err) {
+    return '';
+  }
+}
 
 // شكاوى واقتراحات العملاء في تبويب «الشكاوى والاقتراحات».
 var FEEDBACK_SHEET = 'الشكاوى والاقتراحات';
