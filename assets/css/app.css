@@ -973,7 +973,7 @@ html.viewer-open body {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(8, 12, 24, .95);
+  background: #0b1220;
   display: flex;
   align-items: center;
   justify-content: center;
