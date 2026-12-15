@@ -79,3 +79,17 @@ test('حذف البيانات: من غير طلبات جارية مفيش تحذ
   button.click();
   assert.equal(dom.window.document.querySelector('#dd-done').hidden, false, 'دوسة واحدة بتحذف');
 });
+
+test('شاشة حذف البيانات: بتقول بالظبط اللي بيتحذف واللي بيفضل', async () => {
+  const { JSDOM } = await import('jsdom');
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../../delete-data-confirm.html', import.meta.url), 'utf8');
+  const dom = new JSDOM(html, { url: 'https://example.test/delete-data-confirm.html' });
+  const text = dom.window.document.querySelector('#dd-wrap').textContent;
+  assert.match(text, /هيتشال من جهازك/);
+  assert.match(text, /السلة/);
+  assert.match(text, /بيفضل زي ما هو/);
+  assert.match(text, /السيرفر/, 'بيوضّح إن الحساب على السيرفر بيفضل');
+  assert.match(text, /طلباتك القديمة/, 'بيوضّح إن الطلبات القديمة بتفضل');
+  assert.ok(dom.window.document.querySelector('a[href="feedback.html"]'), 'فيه طريق لطلب حذف الحساب من السيرفر');
+});

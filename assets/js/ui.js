@@ -541,9 +541,40 @@ export function watchKeyboard(doc) {
   return true;
 }
 
+// شريط «النت واقف»: بيظهر أعلى الصفحة أول ما الشبكة تقطع، وبيختفي أول ما ترجع.
+// مش بيمنع أي حاجة على الشاشة: اللي اتحمّل قبل كده بيفضل ظاهر.
+export function watchNetwork(doc) {
+  const view = doc && doc.defaultView;
+  if (!view || typeof view.addEventListener !== 'function') return false;
+  const paint = () => {
+    const main = doc.querySelector('main');
+    if (!main) return false;
+    const offline = view.navigator && view.navigator.onLine === false;
+    let bar = doc.querySelector('#net-banner');
+    if (!offline) {
+      if (bar) bar.remove();
+      return true;
+    }
+    if (!bar) {
+      bar = doc.createElement('div');
+      bar.id = 'net-banner';
+      bar.className = 'banner warn';
+      bar.setAttribute('role', 'status');
+      main.insertBefore(bar, main.firstChild);
+    }
+    bar.innerHTML = '<span class="grow"><strong>النت واقف</strong><br><span class="small muted">اللي على الشاشة محفوظ من آخر مرة. أي طلب جديد أو تحديث محتاج نت.</span></span>';
+    return true;
+  };
+  view.addEventListener('offline', paint);
+  view.addEventListener('online', paint);
+  paint();
+  return true;
+}
+
 export function boot(doc, storage, pageId, options = {}) {
   if (doc && doc.documentElement) doc.documentElement.dataset.ready = '1';
   watchKeyboard(doc);
+  watchNetwork(doc);
   fitTopbarTitle(doc);
   // الخط العربي بيوصل بعد الرسم، فبنعيد الضبط لما يجهز وكمان بعد تحميل الصفحة.
   if (doc.fonts && doc.fonts.ready && typeof doc.fonts.ready.then === 'function') {

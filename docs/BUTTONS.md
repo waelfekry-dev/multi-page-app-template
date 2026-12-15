@@ -2,7 +2,7 @@
 
 هذا الملف مُولَّد آلياً بأمر `npm run build` من ملفات الصفحات نفسها. لا تعدّله بيدك: أي تعديل يدوي سيمسحه البناء التالي، والاختبار `tests/docs.test.mjs` سيفشل إذا كان الملف غير مطابق.
 
-عدد الصفحات: 38 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 85
+عدد الصفحات: 38 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 86
 
 ## الصفحات
 
@@ -93,6 +93,7 @@
 | `clear-cache.html` | مسح ذاكرة التخزين المؤقت | رابط صفحة | `clear-cache-confirm.html` | `clear-cache.html` |
 | `clear-cache.html` | رجوع | رابط صفحة | `delete-data.html` | `clear-cache.html` |
 | `cod.html` | تسجيل الدخول | رابط صفحة | `login.html?next=checkout.html` | `cod.html` |
+| `delete-data-confirm.html` | الشكاوى والاقتراحات | رابط صفحة | `feedback.html` | `delete-data-confirm.html` |
 | `delete-data-confirm.html` | إلغاء | رابط صفحة | `delete-data.html` | `delete-data-confirm.html` |
 | `delete-data-confirm.html` | رجوع للرئيسية | رابط صفحة | `index.html` | `delete-data-confirm.html` |
 | `delete-data-confirm.html` | تأكيد حذف البيانات | إجراء داخل الصفحة | `confirmDelete()` | `assets/js/pages/delete-data-confirm.js` |

@@ -2,7 +2,8 @@ import { readSession, readDelivery, readSessionToken, addOrder, nextOrderId, sig
 import { createOrderRequest, usersApiEnabled } from '../data/users-api.js';
 import { cartLines, totals, deliveryFee } from './cart.js';
 import { escapeHtml, price, qtyLabel, toast } from '../ui.js';
-import { storeInfo, whatsappLink } from '../data/live.js';
+import { applyFreshItems, storeInfo, whatsappLink } from '../data/live.js';
+import { priceChangeLines, recheckPrices } from './price-check.js';
 
 // طرق الدفع المعتمدة في المتجر.
 export const PAY_METHODS = {
@@ -122,6 +123,13 @@ async function submitOrderOnce(env, method) {
     toast(doc, 'السلة فاضية');
     return { ok: false, reason: 'empty' };
   }
+  // النت واقف: بنقولها صريحة قبل أي محاولة إرسال، والسلة بتفضل زي ما هي.
+  const netOffline = env.online === false
+    || (env.online === undefined && typeof globalThis.navigator !== 'undefined' && globalThis.navigator.onLine === false);
+  if (netOffline) {
+    toast(doc, 'النت واقف. وصّل النت واضغط تأكيد تاني — طلبك لسه في السلة.');
+    return { ok: false, reason: 'offline' };
+  }
   const money = orderTotals(storage);
   // مفيش طلب بإجمالي ٠ من غير موافقة صريحة إن السعر يتحدد مع المحل.
   if (money.unpriced > 0 && !readPriceAck(storage)) {
@@ -222,6 +230,7 @@ export function payErrorText(result) {
   switch (result.reason) {
     case 'auth': return 'انتهت جلستك. سجّل الدخول تاني وابعت الطلب.';
     case 'network': return 'الطلب ما اتبعتش. راجع النت واضغط تأكيد تاني.';
+    case 'offline': return 'النت واقف. وصّل النت واضغط تأكيد تاني — طلبك لسه في السلة.';
     case 'remote': return result.error || 'الخدمة ما استلمتش الطلب. جرّب تاني.';
     case 'storage': return 'مساحة التخزين على الجهاز مليانة. امسح الكاش وجرّب تاني.';
     case 'price': return 'فيه أصناف سعرها لسه ما اتحددش. ارجع لصفحة تأكيد الطلب ووافق على تحديد السعر الأول.';
@@ -230,6 +239,70 @@ export function payErrorText(result) {
     case 'empty': return 'السلة فاضية.';
     default: return 'الطلب ما اتبعتش. جرّب تاني.';
   }
+}
+
+// صندوق تغيّر السعر/التوفر: بيتكتب فوق زرار التأكيد، وبيوضّح كل تغيير بالسعر القديم والجديد.
+export function renderPriceChangeBox(doc, check, options = {}) {
+  let box = doc.querySelector('#pay-change');
+  if (!box) {
+    box = doc.createElement('div');
+    box.id = 'pay-change';
+  }
+  box.className = 'summary warn';
+  box.setAttribute('role', 'alert');
+  const blocked = Boolean(options.blocked);
+  const head = blocked
+    ? 'الطلب ما اتسجلش: فيه أصناف اتغيرت في المتجر'
+    : 'الأسعار اتغيرت قبل تسجيل الطلب';
+  const tail = blocked
+    ? 'شيل الأصناف دي من السلة أو كلّم المحل، وبعدها ارجع أكد الطلب.'
+    : 'الطلب ما اتسجلش. السعر الجديد ظاهر فوق، اضغط التأكيد تاني لو موافق.';
+  box.innerHTML = [
+    `<div class="strong" id="pay-change-title">${escapeHtml(head)}</div>`,
+    priceChangeLines(check).map((line) => `<p class="muted small" id="pay-change-line" style="margin:4px 0">${escapeHtml(line)}</p>`).join(''),
+    `<p class="muted small" style="margin:6px 0 0">${escapeHtml(tail)}</p>`,
+    blocked ? '<a class="btn btn-ghost btn-block" style="margin-top:8px" href="cart.html" data-nav data-page="cart">افتح السلة</a>' : '',
+  ].join('');
+  if (!box.parentElement) {
+    const err = doc.querySelector('#pay-err');
+    const host = err && err.parentElement ? err.parentElement : doc.querySelector('#pay');
+    if (host) host.insertBefore(box, err && err.parentElement ? err : null);
+  }
+  return box;
+}
+
+// الحقول المهمة قبل إعادة رسم الصفحة: رقم المحفظة ورقم التحويل وصورة الإيصال ما يضيعوش.
+function snapshotPayFields(doc) {
+  const receiptInput = doc.querySelector('#pay-receipt');
+  const numberBox = doc.querySelector('#pay-number');
+  const transferBox = doc.querySelector('#pay-receipt-number');
+  return {
+    number: numberBox ? String(numberBox.value || '') : '',
+    transfer: transferBox ? String(transferBox.value || '') : '',
+    receipt: receiptInput && receiptInput.__receipt ? { ...receiptInput.__receipt } : null,
+    receiptName: (doc.querySelector('#pay-receipt-name') || {}).textContent || '',
+  };
+}
+
+function restorePayFields(doc, snap) {
+  if (!snap) return false;
+  const numberBox = doc.querySelector('#pay-number');
+  if (numberBox && snap.number) numberBox.value = snap.number;
+  const transferBox = doc.querySelector('#pay-receipt-number');
+  if (transferBox && snap.transfer) transferBox.value = snap.transfer;
+  const input = doc.querySelector('#pay-receipt');
+  if (input && snap.receipt) {
+    input.__receipt = { ...snap.receipt };
+    const nameBox = doc.querySelector('#pay-receipt-name');
+    if (nameBox && snap.receiptName) nameBox.textContent = snap.receiptName;
+    if (snap.receipt.photo) {
+      const preview = doc.querySelector('#pay-receipt-preview');
+      if (preview) { preview.src = snap.receipt.photo; preview.hidden = false; }
+      const stateBox = doc.querySelector('#pay-receipt-state');
+      if (stateBox) { stateBox.hidden = false; stateBox.textContent = 'الصورة جاهزة وهتتبعت مع الطلب.'; }
+    }
+  }
+  return true;
 }
 
 // زرار «تأكيد الدفع»: نفس المنطق لكل صفحات الدفع (الدفع عند الاستلام، فودافون كاش، انستا باي).
@@ -274,6 +347,24 @@ export function wireConfirmPay(env = {}) {
         receipt = { number: transfer, photo: fromReceipt.photo, name: fromReceipt.name };
       }
     }
+    // ٥) التأكد من السعر والتوفر قبل تسجيل الطلب: بنقرا الكتالوج من جديد.
+    // لو حاجة اتغيرت بنوقف هنا ونشرح التغيير، ومفيش طلب بيتسجل بسعر قديم.
+    const priceCheck = await recheckPrices(storage, { fetchImpl: inner.fetchImpl, wait: inner.wait });
+    if (priceCheck.ok && priceCheck.blocked.length) {
+      renderPriceChangeBox(doc, priceCheck, { blocked: true });
+      button.disabled = true;
+      return;
+    }
+    if (priceCheck.ok && priceCheck.changed.length) {
+      const snap = snapshotPayFields(doc);
+      applyFreshItems(priceCheck.fresh);
+      renderPayPage({ document: doc, storage, method });
+      restorePayFields(doc, snap);
+      renderPriceChangeBox(doc, priceCheck, { blocked: false });
+      const again = doc.querySelector('[data-action="confirmPay"]');
+      if (again) again.textContent = 'أكد الطلب بالسعر الجديد';
+      return;
+    }
     const label = button.textContent;
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
@@ -287,6 +378,7 @@ export function wireConfirmPay(env = {}) {
         fetchImpl: inner.fetchImpl,
         timeoutMs: inner.timeoutMs,
         skipRemote: inner.skipRemote,
+        online: inner.online,
         receipt: { number, photo: receipt.photo, name: receipt.name },
       }, method);
     } finally {

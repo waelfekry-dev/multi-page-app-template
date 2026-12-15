@@ -380,6 +380,26 @@ function showCachedBanner() {
   }
 }
 
+// كتالوج طازة من الخدمة من غير ما نلمس اللي على الشاشة: بيتستخدم قبل تسجيل الطلب
+// عشان نتأكد إن السعر والتوفر زي ما العميل شافهم.
+export async function freshCatalogItems(env = {}) {
+  const config = readDataConfig(env.dataConfig || {});
+  if (!config.catalog) return null;
+  // محاولة واحدة: لو الكتالوج مش متاح دلوقتي بنكمّل، والسيرفر بيراجع السعر بنفسه وقت التسجيل.
+  const payload = await fetchCatalogPayload({ ...config, attempts: 1 }, env);
+  if (!payload) return null;
+  const data = mapCatalog(payload);
+  return Array.isArray(data.items) && data.items.length ? data.items : null;
+}
+
+// بعد ما نتأكد إن الأسعار اتغيرت: بنحدّث اللي على الشاشة ونلغي الكاش عشان مفيش صفحة تعرض سعر قديم.
+export function applyFreshItems(items) {
+  if (!Array.isArray(items) || !items.length) return false;
+  replaceContents(ITEMS, items);
+  clearCache();
+  return true;
+}
+
 export function pendingRefresh() {
   return state.refreshPromise || Promise.resolve(null);
 }
