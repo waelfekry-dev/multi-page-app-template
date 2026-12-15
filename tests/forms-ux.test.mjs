@@ -55,3 +55,12 @@ test('لينك تطبيق المالك رابط https كامل مش intent://', 
   assert.equal(href, 'https://example.test/owner.apk');
   assert.doesNotMatch(href, /;end|intent:\/\//);
 });
+
+test('مفيش أي سكيم مخصص يتفتح من الموقع (سبب ERR_UNKNOWN_URL_SCHEME)', () => {
+  const source = readFileSync(path.join(ROOT, 'assets/js/owner-app.js'), 'utf8');
+  const body = source.slice(source.indexOf('export function openOwnerApp'));
+  assert.doesNotMatch(body, /location\.href\s*=\s*(ownerDeepLink|`intent)/, 'مايفتحش intent:// في المتصفح');
+  assert.doesNotMatch(body, /openWith\(ownerDeepLink/, 'مايفتحش اللينك العميق');
+  const html = readFileSync(path.join(ROOT, 'account.html'), 'utf8');
+  assert.doesNotMatch(html, /intent:\/\/|\.apk/, 'صفحة الحساب مافيهاش لينكات تحميل');
+});

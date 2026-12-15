@@ -208,10 +208,10 @@ test('تطبيق المالك: لو التطبيق مش متثبت بيقول ل
     config: { scheme: 'roseowner', deepLink: 'roseowner://open', packageName: '', apkUrl: '' },
     window: {}, open: (href) => opened.push(href), notify: (m) => notes.push(m),
   });
-  await new Promise((resolve) => setTimeout(resolve, 1700));
-  assert.deepEqual(opened, ['roseowner://open']);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.deepEqual(opened, [], 'مايفتحش أي سكيم مخصص (سبب ERR_UNKNOWN_URL_SCHEME)');
   assert.equal(notes.length, 1);
-  assert.match(notes[0], /مش متثبت/);
+  assert.match(notes[0], /أيقونته/);
 });
 
 test('تطبيق المالك: لو فيه رابط APK بينزل عليه بدل الرسالة', async () => {

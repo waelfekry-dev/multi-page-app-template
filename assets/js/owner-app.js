@@ -43,10 +43,11 @@ export function openOwnerApp(env = {}) {
     openWith(cfg.apkUrl);
     return { ok: true, href: cfg.apkUrl, timer: null, hasApk: true };
   }
-  openWith(ownerDeepLink(cfg));
-  const timer = setTimeout(() => {
-    if (env.document && env.document.hidden) return;
-    if (typeof env.notify === 'function') env.notify('تطبيق المالك مش متثبت على الجهاز. نزّله الأول.');
-  }, 1500);
-  return { ok: true, href: ownerDeepLink(cfg), timer, hasApk: false };
+  // مفيش رابط تحميل: مابنفتحش أي سكيم مخصص (intent:// أو roseowner://) عشان ما يطلعش
+  // صفحة خطأ net::ERR_UNKNOWN_URL_SCHEME. بنقول للمالك يفتح التطبيق من أيقونته،
+  // وتطبيق المالك بيتحدّث من جوه نفسه (OTA) فمش محتاج تحميل.
+  if (typeof env.notify === 'function') {
+    env.notify('افتح تطبيق المالك من أيقونته على الشاشة. التطبيق بيتحدّث لوحده.');
+  }
+  return { ok: true, href: '', timer: null, hasApk: false };
 }
