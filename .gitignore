@@ -7,3 +7,5 @@ android/keystore/
 *.jks
 *.keystore
 keystore.properties
+.clasp.json
+.clasp-stage/

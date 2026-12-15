@@ -573,3 +573,21 @@ test('التسجيل بيرجّع توكن جلسة شغال على طول', () 
   });
   assert.equal(orders.ok, true, orders.error);
 });
+
+/* ===== ٩) بصمة البناء ===== */
+
+test('version.info بيرجّع بصمة البناء', () => {
+  const service = serviceWith();
+  const info = service.run('versionInfo', {});
+  assert.equal(info.ok, true);
+  assert.equal(typeof info.build, 'string');
+  assert.ok(info.build.length > 0);
+});
+
+test('المحاكي بيرفض HMAC بمصفوفة أرقام زي المنصة الحقيقية', () => {
+  const service = serviceWith();
+  assert.throws(
+    () => service.context.Utilities.computeHmacSha256Signature([1, 2, 3], 'key'),
+    /don't match the method signature/,
+  );
+});

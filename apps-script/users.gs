@@ -5,6 +5,8 @@
  */
 
 var SPREADSHEET_ID = '17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw';
+// بصمة البناء: سكربت النشر بيحط هنا بصمة الـcommit اللي اتنشر، والفحص بيتأكد إنها مطابقة.
+var BUILD_ID = 'dev-local';
 var SHEET_NAME = 'المستخدمين';
 var HEADERS = ['phone', 'name', 'role', 'password_hash', 'salt', 'created_at', 'status', 'failed_attempts', 'city', 'address', 'lock_until', 'last_fail_at'];
 var MAX_ATTEMPTS = 5;
@@ -139,6 +141,7 @@ function handle(e, params) {
     else if (action === 'listFeedback') result = listFeedback(params);
     else if (action === 'feedback.delete') result = deleteFeedback(params);
     else if (action === 'session.whoami') result = sessionWhoami(params);
+    else if (action === 'version.info') result = versionInfo();
     // تحديث بيانات الحساب من صفحة «تعديل البيانات الشخصية».
     else if (action === 'updateProfile' || action === 'profile.update') result = updateProfile(params);
     else result = { ok: false, error: 'الخدمة مافيهاش الطلب ده. حدّث التطبيق لأحدث نسخة.' };
@@ -244,6 +247,11 @@ function serverUnitPrice(item, catalog, nowMs) {
   var next = isPercent ? Math.round(base * (1 - value / 100) * 100) / 100 : value;
   if (!isFinite(next) || next < 0 || next >= base) return base;
   return next;
+}
+
+// معلومات البناء: بتتقرا بعد كل نشر عشان نتأكد إن اللي شغال هو نفس الكود اللي اتختبر.
+function versionInfo() {
+  return { ok: true, build: BUILD_ID, time: new Date().toISOString() };
 }
 
 function createOrder(params) {

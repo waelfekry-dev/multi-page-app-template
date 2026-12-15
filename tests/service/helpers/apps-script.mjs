@@ -135,17 +135,27 @@ export function loadService(options = {}) {
     Charset: { UTF_8: 'UTF_8' },
     computeDigest(algorithm, value) {
       const digest = createHash('sha256').update(String(value), 'utf8').digest();
-      return [...digest].map((byte) => (byte > 127 ? byte - 256 : byte));
+      const out = [...digest].map((byte) => (byte > 127 ? byte - 256 : byte));
+      Object.defineProperty(out, '__platformBytes', { value: true, enumerable: false });
+      return out;
     },
     getUuid() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, () => Math.floor(Math.random() * 16).toString(16)); },
-    // HMAC-SHA256: زي Apps Script، القيمة والمفتاح ممكن يبقوا نص أو بايتات.
+    // HMAC-SHA256: المنصة الحقيقية بترفض أي مصفوفة أرقام عادية (number[]) —
+    // بتقبل نصوص أو Byte[] راجعة من دوالها هي بس. المحاكي بيقلّدها بالظبط
+    // عشان الاختبار يفشل هنا بدل ما يفشل على الخدمة الحقيقية.
     computeHmacSha256Signature(value, key) {
+      const looksLikePlainArray = (input) => Array.isArray(input) && !input.__platformBytes;
+      if (looksLikePlainArray(value) || looksLikePlainArray(key)) {
+        throw new Error('The parameters (number[],String) don\'t match the method signature for Utilities.computeHmacSha256Signature.');
+      }
       const toBuffer = (input) => {
         if (typeof input === 'string') return Buffer.from(input, 'utf8');
         return Buffer.from((input || []).map((byte) => (byte < 0 ? byte + 256 : byte)));
       };
       const digest = createHmac('sha256', toBuffer(key)).update(toBuffer(value)).digest();
-      return [...digest].map((byte) => (byte > 127 ? byte - 256 : byte));
+      const out = [...digest].map((byte) => (byte > 127 ? byte - 256 : byte));
+      Object.defineProperty(out, '__platformBytes', { value: true, enumerable: false });
+      return out;
     },
     base64Decode(text) {
       const buffer = Buffer.from(String(text), 'base64');
