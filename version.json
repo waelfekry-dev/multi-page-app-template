@@ -1,6 +1,6 @@
 {
-  "versionName": "2.0.0",
-  "versionCode": 7,
+  "versionName": "2.0.1",
+  "versionCode": 8,
   "releasedAt": "2026-12-15",
   "notes": [
     "المتجر بيقرا المنتجات والأقسام والعروض والإعلانات من كتالوج الـAPI بدل الشيت.",

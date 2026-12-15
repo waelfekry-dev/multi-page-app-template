@@ -40,6 +40,8 @@ public class MainActivity extends Activity {
 
     private static final String START_URL = "https://waelfekry-dev.github.io/multi-page-app-template/";
     private static final String VERSION_URL = START_URL + "android/version.json";
+    // بصمة شهادة التوقيع المقبولة: أي APK بشهادة غير دي بيترفض قبل التثبيت.
+    private static final String EXPECTED_CERT_SHA256 = "b298699d75659720de459f97f80f4777a32452ab0e6a3ce6c02115290ada3df1";
 
     private WebView web;
     private TextView chip;
@@ -252,6 +254,11 @@ public class MainActivity extends Activity {
                         toast("أنت على أحدث إصدار (v" + versionName + ")");
                         return;
                     }
+                    if (!isAllowedApkUrl(apkUrl)) {
+                        setChipText("⟳  v" + versionName);
+                        toast("رابط التحديث مش على موقع التطبيق، فما تمش التنزيل.");
+                        return;
+                    }
                     toast("يوجد تحديث " + remoteName + " — جارٍ التنزيل");
                     downloadAndInstall(apkUrl, remoteName, apkSha);
                 } catch (Exception error) {
@@ -306,10 +313,57 @@ public class MainActivity extends Activity {
                 toast("ملف التحديث تالف أو مش أصلي (البصمة مش مطابقة)، فما تمش التثبيت. جرّب تاني.");
                 return;
             }
+            if (!certMatches(target)) {
+                target.delete();
+                toast("شهادة توقيع التحديث مش مطابقة لشهادة التطبيق، فما تمش التثبيت.");
+                return;
+            }
             installApk(target, remoteName);
         } catch (Exception error) {
             setChipText("⟳  v" + versionName);
             toast("تعذر تنزيل التحديث: " + error.getMessage());
+        }
+    }
+
+    // رابط التحديث لازم يكون على نطاق الموقع نفسه وبنفس المسار.
+    private static boolean isAllowedApkUrl(String url) {
+        try {
+            Uri u = Uri.parse(url);
+            String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase();
+            String host = u.getHost() == null ? "" : u.getHost().toLowerCase();
+            String path = u.getPath() == null ? "" : u.getPath();
+            return "https".equals(scheme) && ALLOWED_HOST.equals(host) && path.startsWith(ALLOWED_PATH);
+        } catch (Exception error) {
+            return false;
+        }
+    }
+
+    // شهادة توقيع الـAPK المنزّل لازم تطابق البصمة المثبتة في الكود.
+    private boolean certMatches(File apk) {
+        try {
+            android.content.pm.PackageManager pm = getPackageManager();
+            int flags = Build.VERSION.SDK_INT >= 28
+                    ? android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+                    : android.content.pm.PackageManager.GET_SIGNATURES;
+            android.content.pm.PackageInfo info = pm.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
+            if (info == null) return false;
+            byte[] signature;
+            if (Build.VERSION.SDK_INT >= 28) {
+                if (info.signingInfo == null) return false;
+                android.content.pm.Signature[] signers = info.signingInfo.getApkContentsSigners();
+                if (signers == null || signers.length == 0) return false;
+                signature = signers[0].toByteArray();
+            } else {
+                if (info.signatures == null || info.signatures.length == 0) return false;
+                signature = info.signatures[0].toByteArray();
+            }
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            digest.update(signature);
+            StringBuilder hex = new StringBuilder();
+            for (byte b : digest.digest()) hex.append(String.format("%02x", b));
+            return EXPECTED_CERT_SHA256.equalsIgnoreCase(hex.toString());
+        } catch (Exception error) {
+            return false;
         }
     }
 
