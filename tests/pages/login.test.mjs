@@ -128,3 +128,34 @@ test('نسيت كلمة السر: اللينك موجود في صفحة الدخ
   assert.match(decodeURIComponent(url), /01098765432/);
   assert.equal(fakeWindow.location.href, url, 'الصفحة فتحت واتساب');
 });
+
+test('الدخول بيقبل كلمة سر قديمة قصيرة (٤ أرقام)', async () => {
+  const { JSDOM } = await import('jsdom');
+  const { validate } = await import('../../assets/js/pages/login.js');
+  const dom = new JSDOM('<input id="f-phone" value="01027478579"><input id="f-password" value="1234">');
+  const errors = validate(dom.window.document);
+  assert.deepEqual(errors, {}, 'مفيش خطأ على كلمة سر ٤ أرقام');
+  const empty = new JSDOM('<input id="f-phone" value="01027478579"><input id="f-password" value="">');
+  assert.ok(validate(empty.window.document).password, 'كلمة السر الفاضية لسه مطلوبة');
+});
+
+test('الخدمة نفسها بتقبل كلمة سر قصيرة في الدخول وبترفضها في الإنشاء والتغيير', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../../apps-script/users.gs', import.meta.url), 'utf8');
+  const body = (name) => {
+    const start = source.indexOf(`function ${name}(`);
+    return source.slice(start, source.indexOf('\n}', start));
+  };
+  assert.ok(body('login').length > 100, 'دالة الدخول موجودة');
+  assert.doesNotMatch(body('login'), /length < 8|length<8/, 'الدخول مافيهوش شرط الطول');
+  assert.match(body('signup'), /length < 8/, 'إنشاء الحساب لسه بيطلب ٨ أحرف');
+  assert.match(body('setPassword'), /length < 8/, 'تغيير كلمة السر لسه بيطلب ٨ أحرف');
+});
+
+test('إنشاء حساب بكلمة سر قصيرة لسه مرفوض', async () => {
+  const { addUser } = await import('../../assets/js/store.js');
+  const storage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  const result = await addUser(storage, { phone: '01011112222', name: 'اختبار', password: '1234' });
+  assert.equal(result.ok, false, 'اترفض');
+  assert.match(result.error, /قصيرة/, 'برسالة عربية واضحة');
+});

@@ -31,7 +31,9 @@ export function validate(doc) {
   const phone = doc.querySelector('#f-phone').value.trim();
   const password = doc.querySelector('#f-password').value;
   if (!/^[0-9+\s-]{8,16}$/.test(phone)) errors.phone = 'رقم الهاتف غير صحيح (8 إلى 16 رقماً).';
-  if (password.length < 8) errors.password = 'كلمة السر قصيرة (8 أحرف على الأقل).';
+  // الدخول بيقبل أي كلمة سر موجودة أصلًا مهما كان طولها (حسابات قديمة بكلمة سر قصيرة).
+  // الحد الأدنى ٨ بيتطبّق عند إنشاء حساب جديد أو تغيير كلمة السر بس.
+  if (!password) errors.password = 'اكتب كلمة السر.';
   return errors;
 }
 
