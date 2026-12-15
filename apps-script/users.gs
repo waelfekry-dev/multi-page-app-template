@@ -73,7 +73,33 @@ function pruneRateLimits() {
   } catch (err) { /* التنظيف اختياري */ }
 }
 
-function doGet(e) { return handle(e, (e && e.parameter) || {}); }
+// الإجراءات المسموح بيها في الرابط (GET): قراءة كتالوج عامة بس.
+// أي حاجة فيها توكن أو رمز أو كلمة سر لازم POST — الرابط بيتسجل في المتصفح والسجلات والـreferrer.
+var GET_ACTIONS = {
+  'catalog': 1, 'catalog.all': 1, 'items.list': 1, 'items': 1, 'products.list': 1, 'products': 1, 'listItems': 1,
+  'categories.list': 1, 'categories': 1, 'listCategories': 1,
+  'offers.list': 1, 'offers': 1, 'listOffers': 1, 'ads.list': 1, 'ads': 1, 'listAds': 1,
+  'settings.get': 1, 'settings': 1, 'getSettings': 1, 'store.settings': 1
+};
+
+function getNeedsPost(params) {
+  var keys = ['token', 'pin', 'pinHash', 'pin_old', 'pinHash_old', 'password', 'current', 'next'];
+  for (var i = 0; i < keys.length; i += 1) {
+    if (params[keys[i]]) return true;
+  }
+  return false;
+}
+
+function doGet(e) {
+  var params = (e && e.parameter) || {};
+  var action = String(params.action || '');
+  if (!GET_ACTIONS[action] || getNeedsPost(params)) {
+    return ContentService.createTextOutput(JSON.stringify({
+      ok: false, code: 'post_required', error: 'الإجراء ده لازم يتبعت بـPOST مش في الرابط.'
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+  return handle(e, params);
+}
 
 function doPost(e) {
   var body = {};
@@ -299,15 +325,37 @@ function createOrder(params) {
     var last = tab.getLastRow();
     var existing = last > 1 ? tab.getRange(2, 1, last - 1, width).getValues() : [];
     var nowMs = Date.now();
-    // نفس كود الطلب لنفس الحساب = نفس الطلب (الضغط مرتين أو إعادة إرسال) مش طلب جديد.
+    // منع التكرار بطريقتين: نفس كود الطلب، أو نفس الحساب ونفس الأصناف والكميات وطريقة الدفع
+    // خلال 10 دقايق (لو العميل جرّب تاني بعد فشل الإرسال والكود اتغيّر).
+    var fingerprint = orderFingerprint(account, params.payment || 'cod', lines);
+    var byOrder = {};
+    var sameId = false;
     for (var i = 0; i < existing.length; i += 1) {
       var existingRow = existing[i];
-      if (String(existingRow[cols.map.id] == null ? '' : existingRow[cols.map.id]).trim() !== id) continue;
+      var rowId = String(existingRow[cols.map.id] == null ? '' : existingRow[cols.map.id]).trim();
+      if (!rowId) continue;
       var rowAccount = cols.map.account >= 0 ? normalizePhone(existingRow[cols.map.account]) : '';
       var rowPhone = cols.map.phone >= 0 ? normalizePhone(existingRow[cols.map.phone]) : '';
-      if (rowAccount && rowAccount !== account) continue;
-      if (!rowAccount && rowPhone !== account) continue;
+      var mine = rowAccount ? rowAccount === account : rowPhone === account;
+      if (!mine) continue;
+      if (rowId === id) { sameId = true; break; }
+      var when = parseWhen(existingRow[cols.map.created]);
+      if (when === null || Math.abs(nowMs - when) > DUPLICATE_WINDOW_MS) continue;
+      if (!byOrder[rowId]) {
+        byOrder[rowId] = { payment: String(existingRow[cols.map.payment] == null ? '' : existingRow[cols.map.payment]), items: {} };
+      }
+      var rowCode = String(existingRow[cols.map.itemId] == null ? '' : existingRow[cols.map.itemId]).trim();
+      var rowQty = Number(existingRow[cols.map.itemQty] || 0);
+      byOrder[rowId].items[rowCode] = (byOrder[rowId].items[rowCode] || 0) + rowQty;
+    }
+    if (sameId) {
       return { ok: true, id: id, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
+    }
+    for (var dupKey in byOrder) {
+      if (!byOrder.hasOwnProperty(dupKey)) continue;
+      if (orderFingerprintFrom(account, byOrder[dupKey].payment, byOrder[dupKey].items) === fingerprint) {
+        return { ok: true, id: dupKey, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
+      }
     }
 
     var receipt = saveReceipt(params.receipt_data, params.receipt_name, id);
@@ -344,6 +392,25 @@ function createOrder(params) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// بصمة الطلب: نفس الحساب + نفس الأصناف والكميات + نفس طريقة الدفع = نفس الطلب.
+function orderFingerprint(account, payment, lines) {
+  var items = {};
+  (lines || []).forEach(function (line) { items[line.id] = (items[line.id] || 0) + Number(line.qty || 0); });
+  return orderFingerprintFrom(account, payment, items);
+}
+
+function orderFingerprintFrom(account, payment, items) {
+  var codes = Object.keys(items || {}).sort();
+  var parts = codes.map(function (code) { return code + 'x' + Number(items[code]); });
+  return normalizePhone(account) + '|' + String(payment == null ? '' : payment) + '|' + parts.join(',');
+}
+
+function parseWhen(value) {
+  if (value instanceof Date) return value.getTime();
+  var parsed = Date.parse(String(value == null ? '' : value));
+  return isFinite(parsed) ? parsed : null;
 }
 
 // إجمالي الطلب محسوب على السيرفر: null معناها فيه صنف سعره بيتحدد مع المحل.
@@ -551,11 +618,16 @@ function updateProfile(params) {
       user.phone = newPhone;
       user.rowIndex = Math.max(tab.getLastRow() + 1, 2);
       writeRow(user);
-      var blank = [];
-      for (var i = 0; i < width; i += 1) blank.push('');
-      var clear = tab.getRange(oldIndex, 1, 1, width);
-      clear.setNumberFormat('@');
-      clear.setValues([blank]);
+      // الصف القديم بيتشال بالكامل بعد ما الصف الجديد اتكتب. لو الحذف فشل بنفضّيه كاحتياط.
+      try {
+        tab.deleteRow(oldIndex);
+      } catch (deleteError) {
+        var blank = [];
+        for (var i = 0; i < width; i += 1) blank.push('');
+        var clear = tab.getRange(oldIndex, 1, 1, width);
+        clear.setNumberFormat('@');
+        clear.setValues([blank]);
+      }
       // الجلسة بتنتقل مع الرقم الجديد بدل ما العميل يطلع برة.
       renameTokensPhone(phone, newPhone);
     } else {
@@ -899,11 +971,7 @@ function issueToken(phone) {
   var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   var tab = sessionsSheet();
   pruneSessions(tab);
-  // عمود الرقم لازم يبقى نص: appendRow بيفسّر «01000000155» كرقم فالصفر في الأول بيضيع.
-  var row = tab.getLastRow() + 1;
-  var range = tab.getRange(row, 1, 1, 4);
-  range.setNumberFormat('@');
-  range.setValues([[token, String(phone), new Date().toISOString(), String(Date.now() + TOKEN_TTL_MS)]]);
+  appendRowAsText(tab, [token, String(phone), new Date().toISOString(), String(Date.now() + TOKEN_TTL_MS)]);
   try { CacheService.getScriptCache().put('tok:' + token, String(phone), 21600); } catch (err) { /* الكاش اختياري */ }
   return token;
 }
@@ -929,7 +997,7 @@ function phoneFromToken(token) {
     if (String(values[i][0] || '') !== clean) continue;
     var expires = Number(values[i][3]);
     if (!isFinite(expires) || expires <= now) return '';
-    var phone = String(values[i][1] || '');
+    var phone = normalizeStoredPhone(values[i][1]);
     if (phone) {
       try { cache.put('tok:' + clean, phone, 21600); } catch (err) { /* الكاش اختياري */ }
     }
@@ -964,11 +1032,30 @@ function renameTokensPhone(oldPhone, newPhone) {
   var moved = 0;
   for (var i = 0; i < values.length; i += 1) {
     if (normalizePhone(values[i][1]) !== normalizePhone(oldPhone)) continue;
-    tab.getRange(i + 2, 2).setNumberFormat('@').setValue(String(newPhone));
+    var phoneCell = tab.getRange(i + 2, 2);
+    phoneCell.setNumberFormat('@');
+    phoneCell.setValue(String(newPhone));
     try { CacheService.getScriptCache().put('tok:' + String(values[i][0] || ''), String(newPhone), 21600); } catch (err) { /* الكاش اختياري */ }
     moved += 1;
   }
   return moved;
+}
+
+// كتابة صف كنص: أرقام الموبايل بتبدأ بصفر، ولو الخلية اتكتبت كرقم الصفر بيضيع
+// (0100000155 بتتحول 100000155) وكل ربط بالرقم بعد كده يفشل.
+function appendRowAsText(tab, values) {
+  var rowIndex = Math.max(tab.getLastRow() + 1, 2);
+  var range = tab.getRange(rowIndex, 1, 1, values.length);
+  range.setNumberFormat('@');
+  range.setValues([values]);
+  return rowIndex;
+}
+
+// رقم مقروء من الشيت ممكن يكون اتحول لرقم: بنرجّع الصفر اللي في الأول.
+function normalizeStoredPhone(value) {
+  var raw = String(value == null ? '' : value).replace(/[^0-9]/g, '');
+  if (/^1[0-9]{9}$/.test(raw)) return '0' + raw;
+  return raw;
 }
 
 // تنشيف الجلسات المنتهية لما التبويب يكبر.
@@ -1280,7 +1367,7 @@ function createFeedback(params) {
   try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
   try {
     var tab = feedbackSheet();
-    tab.appendRow([
+    appendRowAsText(tab, [
       cellText(params.created_at || new Date().toISOString()),
       type,
       cellText(params.name || ''),

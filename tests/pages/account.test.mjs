@@ -113,7 +113,7 @@ test('الحساب: سطر الإصدار بيقول «فيه تحديث جدي�
   signIn(storage, { phone: '01000000001', role: 'customer', name: 'وائل' });
   const fetchImpl = async () => ({
     ok: true,
-    json: async () => ({ versionCode: 2, versionName: '1.0.1', apkUrl: 'https://example.test/app.apk' }),
+    json: async () => ({ versionCode: 5, versionName: '1.4.0', apkUrl: 'https://example.test/app.apk' }),
   });
   await init({ document, storage, load: noLoad, fetchImpl });
 
