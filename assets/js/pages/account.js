@@ -4,7 +4,6 @@ import { ROLE_LABEL } from '../data/users.js';
 import { boot, escapeHtml, icon, loadDelay, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 import { isNewer } from './release.js';
-import { openOwnerApp, ownerAppHref } from '../owner-app.js';
 
 // رقم البناء اللي الصفحة اتبنت بيه (بيتكتب وقت البناء في ميتا الصفحة).
 function buildLabel(doc) {
@@ -100,9 +99,6 @@ export function renderAccount(env = {}) {
     '</div>',
     '<div class="acct-top"><button class="btn btn-danger btn-block" type="button" data-action="askSignOut">تسجيل الخروج</button></div>',
     '<div id="acct-panel"></div>',
-    session.role === 'owner' ? [
-      '<a class="btn btn-primary btn-block" id="owner-app-btn" style="margin-top:14px" href="' + escapeHtml(ownerAppHref()) + '" data-action="openOwnerApp">تطبيق المالك</a>',
-    ].join('') : '',
     '<div class="section-head" style="margin-top:18px"><h2>الإعدادات</h2></div>',
     '<div class="list">',
     `<a class="list-row" href="edit-profile.html" data-nav data-page="edit-profile"><span class="cat-ico">${icon('user')}</span><span class="grow"><span class="title">تعديل البيانات الشخصية</span></span><span class="chev">‹</span></a>`,
@@ -254,7 +250,6 @@ export async function init(env = {}) {
     else if (action === 'saveProfile') saveProfile({ document: doc, storage });
     else if (action === 'saveCreate') saveCreate({ document: doc, storage });
     else if (action === 'signOut') signOutFromAccount({ document: doc, storage });
-    else if (action === 'openOwnerApp') { event.preventDefault(); openOwnerApp({ document: doc, window: doc.defaultView || globalThis, notify: (message) => toast(doc, message) }); }
     else if (action === 'updateApp') updateApp(doc);
   });
   const result = renderAccount({ document: doc, storage });

@@ -49,18 +49,15 @@ test('كل لينكات الموقع سليمة: مفيش ;end ولا مسافا
   assert.deepEqual(bad, [], 'لينكات مبنية غلط');
 });
 
-test('لينك تطبيق المالك رابط https كامل مش intent://', async () => {
-  const { ownerAppHref } = await import('../assets/js/owner-app.js');
-  const href = ownerAppHref({ scheme: 'roseowner', deepLink: 'roseowner://open', packageName: 'com.rose.owner', apkUrl: 'https://example.test/owner.apk' });
-  assert.equal(href, 'https://example.test/owner.apk');
-  assert.doesNotMatch(href, /;end|intent:\/\//);
-});
 
-test('مفيش أي سكيم مخصص يتفتح من الموقع (سبب ERR_UNKNOWN_URL_SCHEME)', () => {
-  const source = readFileSync(path.join(ROOT, 'assets/js/owner-app.js'), 'utf8');
-  const body = source.slice(source.indexOf('export function openOwnerApp'));
-  assert.doesNotMatch(body, /location\.href\s*=\s*(ownerDeepLink|`intent)/, 'مايفتحش intent:// في المتصفح');
-  assert.doesNotMatch(body, /openWith\(ownerDeepLink/, 'مايفتحش اللينك العميق');
-  const html = readFileSync(path.join(ROOT, 'account.html'), 'utf8');
-  assert.doesNotMatch(html, /intent:\/\/|\.apk/, 'صفحة الحساب مافيهاش لينكات تحميل');
+test('مفيش زرار تطبيق مالك ولا أي لينك APK أو سكيم مخصص في الموقع', () => {
+  const files = [...pages];
+  const bad = [];
+  files.forEach((name) => {
+    const html = readFileSync(path.join(ROOT, name), 'utf8');
+    if (/\.apk|intent:\/\/|roseowner:\/\//.test(html)) bad.push(name);
+  });
+  assert.deepEqual(bad, [], 'صفحات فيها لينك APK أو سكيم مخصص');
+  const account = readFileSync(path.join(ROOT, 'assets/js/pages/account.js'), 'utf8');
+  assert.doesNotMatch(account, /owner-app-btn|openOwnerApp|ownerAppHref/, 'زرار تطبيق المالك اتشال من صفحة الحساب');
 });

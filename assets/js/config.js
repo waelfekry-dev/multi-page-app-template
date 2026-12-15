@@ -16,12 +16,6 @@ export const APP = {
   // ملف الإصدار المنشور: بيتقرأ عشان صفحة الحساب تقول «فيه تحديث جديد» لما ينزل إصدار.
   versionUrl: 'https://waelfekry-dev.github.io/multi-page-app-template/android/version.json',
   // تطبيق المالك: زرار بيظهر للمالك بس في صفحة الحساب.
-  ownerApp: {
-    scheme: 'roseowner',
-    deepLink: 'roseowner://open',
-    packageName: 'com.waelfekry.roseowner',
-    apkUrl: 'https://expo.dev/artifacts/eas/pK0OEVKiGoiORBPJlGqNOrb1ZGpVEI9ieMJYcdFF504.apk',
-  },
   description: 'متجر إلكتروني: تصفح التصنيفات، بحث، مفضلة، سلة، إتمام طلب، حساب وإعدادات.',
 };
 

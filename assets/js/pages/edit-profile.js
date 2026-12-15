@@ -1,5 +1,5 @@
 import { EGYPT_PHONE, readDelivery, readSession, readSessionToken, setUserName, setUserPhone, signIn, writeDelivery } from '../store.js';
-import { updateProfileRequest } from '../data/users-api.js';
+import { updateProfileRequest, usersApiEnabled } from '../data/users-api.js';
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
@@ -35,7 +35,14 @@ export function saveProfileRemote(env = {}) {
   clearErrors(doc);
   if (!session) return Promise.resolve({ ok: false, errors: { session: 'مش مسجل الدخول' } });
   const token = readSessionToken(storage);
-  if (!token) return null;
+  if (!token) {
+    // حساب على الخدمة من غير توكن: مينفعش نحفظ محليًا (الحساب مش في قايمة الجهاز).
+    // بنطلب منه يسجل الدخول تاني بدل رسالة «الرقم غير مسجل في التطبيق».
+    if (usersApiEnabled()) {
+      return Promise.resolve(fail(doc, 'phone', 'لازم تسجّل الدخول تاني عشان نحفظ بياناتك على الحساب.'));
+    }
+    return null;
+  }
   const name = value(doc, '#f-name');
   const phone = value(doc, '#f-phone');
   const city = value(doc, '#f-city');

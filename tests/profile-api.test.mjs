@@ -53,3 +53,15 @@ test('الخدمة: updateProfile موجود وبيتحقق من التوكن و
   assert.match(source, /الرقم ده مسجل بالفعل/, 'رسالة عربية لو الرقم مكرر');
   assert.match(source, /'city', 'address'/, 'أعمدة المدينة والعنوان في العناوين');
 });
+
+test('تعديل البيانات: حساب أونلاين من غير توكن بيطلب تسجيل الدخول تاني (مش «الرقم غير مسجل»)', async () => {
+  const { document, storage } = loadPage('edit-profile.html');
+  signIn(storage, { phone: '01027478579', role: 'customer', name: 'وائل' });
+  document.querySelector('#f-name').value = 'وائل';
+  document.querySelector('#f-phone').value = '01027478579';
+  const result = await saveProfile({ document, storage, navigate: () => {} });
+  assert.equal(result.ok, false);
+  const message = document.querySelector('#err-phone').textContent;
+  assert.match(message, /تسجّل الدخول تاني/);
+  assert.doesNotMatch(message, /غير مسجل في التطبيق/);
+});
