@@ -1,6 +1,6 @@
 {
-  "versionCode": 5,
-  "versionName": "1.4.0",
+  "versionCode": 6,
+  "versionName": "1.4.1",
   "apkUrl": "https://waelfekry-dev.github.io/multi-page-app-template/android/app.apk",
-  "notes": "اسم التطبيق بقى «روز سويتس» على التليفون، وروابط فيسبوك/انستجرام/تيك توك بتتفتح برّه التطبيق."
+  "notes": "لوحة المفاتيح ما بقتش تغطي خانة الكتابة (adjustResize + إخفاء الشريط السفلي)، ونصوص المساعدة والخصوصية بقت بالعربي للمحل."
 }
