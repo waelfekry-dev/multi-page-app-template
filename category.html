@@ -33,7 +33,10 @@
       }, true);
       window.addEventListener('unhandledrejection', function () { show(); });
       setTimeout(function () {
-        if (document.documentElement.getAttribute('data-ready') !== '1') show();
+        if (document.documentElement.getAttribute('data-ready') === '1') return;
+        // لو في محتوى ظاهر أو هيكل تحميل، الصفحة مش سوداء — مانعرضش رسالة الخطأ.
+        if (document.querySelector('main .list-row, main .card, main a, #profile .list-row, .skeleton')) return;
+        show();
       }, 8000);
     })();
   </script>

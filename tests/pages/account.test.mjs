@@ -227,3 +227,15 @@ test('تطبيق المالك: لو فيه رابط APK بينزل عليه بد
   assert.equal(opened[1], 'https://example.test/owner.apk');
   assert.equal(notes.length, 0);
 });
+
+test('حماية الشاشة السوداء: مفيش رسالة خطأ لو الصفحة فيها محتوى ظاهر', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const pages = readdirSync(new URL('../../', import.meta.url)).filter((f) => f.endsWith('.html'));
+  assert.ok(pages.length > 10);
+  const missing = pages.filter((page) => {
+    const html = readFileSync(new URL(`../../${page}`, import.meta.url), 'utf8');
+    if (!/data-ready/.test(html)) return false; // صفحات بدون حماية أصلًا
+    return !/main \.list-row, main \.card, main a, #profile \.list-row, \.skeleton/.test(html);
+  });
+  assert.deepEqual(missing, [], 'كل صفحة لازم تتحقق إن المحتوى ظهر قبل ما توري رسالة الخطأ');
+});
