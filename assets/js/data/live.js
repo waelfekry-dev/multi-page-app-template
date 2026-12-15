@@ -1,6 +1,6 @@
 // يربط بيانات الورقة بصفحات التطبيق: يحمّلها مرة عند فتح الصفحة، ويحفظ نسخة مؤقتة،
 // ولو فشل المصدر يكمل التطبيق ببيانات العرض ويظهر شريط خطأ واضح للمستخدم.
-import { DATA } from '../config.js';
+import { DATA, SOCIAL } from '../config.js';
 import { ITEMS } from './items.js';
 import { CATEGORIES } from './categories.js';
 import { loadSheetData, SheetError } from './sheet.js';
@@ -23,6 +23,53 @@ export function dataSourceState() {
 
 export function liveSettings() {
   return { ...state.settings };
+}
+
+// قيم المتجر الظاهرة للزبون: من تبويب «الإعدادات»، وأي مفتاح غايب بيرجع للقيمة الاحتياطية،
+// وأي مفتاح موجود وفاضي بيخفي الحاجة بتاعته.
+export const STORE_FALLBACK = {
+  name: '',
+  desc: '',
+  logo: '',
+  address: '',
+  delivery: 25,
+  facebook: SOCIAL.facebook,
+  instagram: SOCIAL.instagram,
+  tiktok: SOCIAL.tiktok,
+};
+
+// رقم واتساب بالصيغة الدولية: 01013983753 و +201013983753 و 0020... كلهم يوصلوا لنفس الرقم.
+export function normalizeWhatsapp(raw) {
+  let digits = String(raw == null ? '' : raw).replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.startsWith('0')) digits = `20${digits.slice(1)}`;
+  else if (digits.length === 10 && digits.startsWith('1')) digits = `20${digits}`;
+  return digits.length >= 8 ? digits : '';
+}
+
+export function storeInfo() {
+  const settings = state.settings || {};
+  const pick = (key, fallback) => (Object.prototype.hasOwnProperty.call(settings, key)
+    ? String(settings[key] == null ? '' : settings[key]).trim()
+    : fallback);
+  const fee = Number(String(pick('delivery_fee', '')).replace(/[^0-9.]/g, ''));
+  const digits = normalizeWhatsapp(pick('order_whatsapp', SOCIAL.whatsappNumber));
+  return {
+    name: pick('shop_name', STORE_FALLBACK.name),
+    desc: pick('shop_desc', STORE_FALLBACK.desc),
+    logo: pick('shop_logo', STORE_FALLBACK.logo),
+    address: pick('shop_address', STORE_FALLBACK.address),
+    whatsapp: digits || normalizeWhatsapp(SOCIAL.whatsappNumber),
+    delivery: Number.isFinite(fee) && fee > 0 ? fee : STORE_FALLBACK.delivery,
+    facebook: pick('facebook', STORE_FALLBACK.facebook),
+    instagram: pick('instagram', STORE_FALLBACK.instagram),
+    tiktok: pick('tiktok', STORE_FALLBACK.tiktok),
+  };
+}
+
+export function whatsappLink(info = storeInfo()) {
+  return `https://wa.me/${info.whatsapp}?text=${encodeURIComponent(SOCIAL.whatsappText)}`;
 }
 
 export function liveDriverPhone() {

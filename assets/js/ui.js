@@ -2,7 +2,7 @@ import { addToCart, cartCount, favoriteCount, readSettings, readSession, isFavor
 import { t } from './i18n.js';
 import { CATEGORIES } from './data/categories.js';
 import { findItem, itemsByCategory } from './data/items.js';
-import { renderDataSourceBanner } from './data/live.js';
+import { renderDataSourceBanner, storeInfo, whatsappLink } from './data/live.js';
 import { refreshNow, wirePullToRefresh } from './refresh.js';
 
 const PATHS = {
@@ -298,20 +298,87 @@ export function renderRefreshButton(doc) {
 }
 
 // شعار دائري في بداية شريط الغلاف، بلا أي اسم أو علامة.
+const BRAND_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2.2"/><rect x="13" y="4" width="7" height="7" rx="2.2"/><rect x="4" y="13" width="7" height="7" rx="2.2"/><rect x="13" y="13" width="7" height="7" rx="2.2"/></svg>';
+
+// الهيدر: لوجو المتجر واسمه والجملة تحته من تبويب «الإعدادات».
+// أي حاجة مش متظبطة بتفضل زي ما هي (أيقونة افتراضية بدون اسم).
 export function renderBrand(doc) {
   const bar = doc.querySelector('.topbar');
-  if (!bar || bar.querySelector('.brand')) return false;
-  const brand = doc.createElement('span');
-  brand.className = 'brand';
+  if (!bar) return false;
+  const info = storeInfo();
+  let brand = bar.querySelector('.brand');
+  if (!brand) {
+    brand = doc.createElement('span');
+    brand.className = 'brand';
+    bar.insertBefore(brand, bar.firstChild);
+  }
+  brand.innerHTML = info.logo
+    ? `<img class="brand-logo" src="${escapeHtml(info.logo)}" alt="" referrerpolicy="no-referrer">`
+    : BRAND_ICON;
   brand.setAttribute('aria-hidden', 'true');
-  brand.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2.2"/><rect x="13" y="4" width="7" height="7" rx="2.2"/><rect x="4" y="13" width="7" height="7" rx="2.2"/><rect x="13" y="13" width="7" height="7" rx="2.2"/></svg>';
-  bar.insertBefore(brand, bar.firstChild);
+  return true;
+}
+
+// اسم المتجر والجملة تحته تحت الهيدر في الرئيسية (الهيدر بيفضل للوجو عشان الزراير متتزحمش).
+export function renderStoreHeader(doc) {
+  const main = doc.querySelector('main');
+  if (!main) return false;
+  const info = storeInfo();
+  const existing = doc.querySelector('#store-line');
+  if (!info.name && !info.desc) {
+    if (existing) existing.remove();
+    return false;
+  }
+  const box = existing || doc.createElement('div');
+  box.id = 'store-line';
+  box.className = 'store-line';
+  box.innerHTML = `${info.name ? `<span class="store-name">${escapeHtml(info.name)}</span>` : ''}${info.desc ? `<span class="store-desc">${escapeHtml(info.desc)}</span>` : ''}`;
+  if (!existing) main.insertBefore(box, main.firstChild);
+  return true;
+}
+
+// روابط التواصل: بتتظبط من الإعدادات، ولو مفتاح فاضي العنصر بيختفي.
+export function wireSocial(doc) {
+  const block = doc.querySelector('.social-block');
+  if (!block) return false;
+  const info = storeInfo();
+  const wa = block.querySelector('.social-btn.wa');
+  if (wa) {
+    const href = whatsappLink(info);
+    wa.setAttribute('href', href);
+    if (info.whatsapp) wa.hidden = false;
+    else wa.hidden = true;
+  }
+  const pairs = [['facebook', info.facebook], ['instagram', info.instagram], ['tiktok', info.tiktok]];
+  pairs.forEach(([key, href]) => {
+    const link = block.querySelector(`.social-ico[data-social="${key}"]`);
+    if (!link) return;
+    if (href) {
+      link.setAttribute('href', href);
+      link.hidden = false;
+    } else {
+      link.hidden = true;
+    }
+  });
+  let address = block.querySelector('.social-address');
+  if (info.address) {
+    if (!address) {
+      address = doc.createElement('p');
+      address.className = 'social-address';
+      block.appendChild(address);
+    }
+    address.textContent = info.address;
+  } else if (address) {
+    address.remove();
+  }
   return true;
 }
 
 export function boot(doc, storage, pageId, options = {}) {
   setActiveNav(doc, pageId);
   renderBrand(doc);
+  renderStoreHeader(doc);
+  wireSocial(doc);
   renderRail(doc, pageId, options.categoryId || '');
   renderRefreshButton(doc);
   registerServiceWorker(doc.defaultView);

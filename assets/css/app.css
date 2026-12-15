@@ -866,3 +866,10 @@ html, body { overscroll-behavior-y: contain; }
   color: var(--blue-2);
 }
 .social-ico svg { width: 21px; height: 21px; }
+
+/* هوية المتجر: اللوجو في الهيدر، والاسم والجملة تحته */
+.brand-logo { width: 40px; height: 40px; border-radius: 999px; object-fit: cover; display: block; }
+.store-line { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; }
+.store-name { font-size: 18px; font-weight: 800; color: var(--ink); }
+.store-desc { font-size: 12px; color: var(--muted); }
+.social-address { margin: 12px 0 0; font-size: 12px; color: var(--muted); text-align: center; }

@@ -2,9 +2,15 @@ import { CATEGORIES, findCategory } from '../data/categories.js';
 import { findItem } from '../data/items.js';
 import { clearCart, readCart, removeFromCart, setLineQty } from '../store.js';
 import { boot, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, thumbStyle, toast, emptyState } from '../ui.js';
-import { prepareData } from '../data/live.js';
+import { prepareData, storeInfo } from '../data/live.js';
 
+// الاحتياطي لو «سعر التوصيل» مش متظبط في الإعدادات.
 export const DELIVERY = 25;
+
+export function deliveryFee() {
+  const fee = Number(storeInfo().delivery);
+  return Number.isFinite(fee) && fee > 0 ? fee : DELIVERY;
+}
 
 export function cartLines(storage) {
   return readCart(storage)
@@ -21,7 +27,7 @@ export function totals(storage) {
   const lines = cartLines(storage);
   const subtotal = lines.filter((line) => line.priced).reduce((sum, line) => sum + line.total, 0);
   const unpriced = lines.filter((line) => !line.priced).length;
-  const delivery = lines.length ? DELIVERY : 0;
+  const delivery = lines.length ? deliveryFee() : 0;
   return { subtotal, delivery, total: subtotal + delivery, unpriced };
 }
 

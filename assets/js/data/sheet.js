@@ -438,6 +438,14 @@ export function applyOffers(items, offers, categories, today = new Date()) {
 export const SETTING_ALIASES = {
   driver_phone: ['driver_phone', 'رقم المندوب', 'هاتف المندوب', 'جوال المندوب', 'مندوب'],
   shop_name: ['shop_name', 'اسم المحل', 'اسم المتجر'],
+  shop_desc: ['shop_desc', 'وصف المتجر', 'وصف المحل', 'الجملة تحت الاسم'],
+  shop_logo: ['shop_logo', 'لوجو المتجر', 'لوجو المحل', 'شعار المتجر', 'لوجو'],
+  order_whatsapp: ['order_whatsapp', 'رقم واتساب الطلبات', 'واتساب الطلبات', 'رقم الواتساب'],
+  shop_address: ['shop_address', 'عنوان المحل', 'العنوان'],
+  delivery_fee: ['delivery_fee', 'سعر التوصيل', 'قيمة التوصيل', 'التوصيل'],
+  facebook: ['facebook', 'فيسبوك', 'فيس بوك'],
+  instagram: ['instagram', 'انستجرام', 'إنستجرام'],
+  tiktok: ['tiktok', 'تيك توك', 'تيكتوك'],
   shop_phone: ['shop_phone', 'رقم المحل', 'رقم استقبال الطلبات', 'هاتف المحل', 'تليفون المحل'],
   welcome_text: ['welcome_text', 'نص الترحيب', 'رسالة الترحيب', 'نص الشريط', 'الشريط'],
 };
@@ -456,8 +464,8 @@ export function mapSettings(objects) {
   (objects || []).forEach((row) => {
     const key = canonicalSettingKey(row.key);
     if (!key) return;
-    const value = String(row.value == null ? '' : row.value).trim();
-    if (value) settings[key] = value;
+    // بنحفظ حتى القيمة الفاضية: المفتاح الموجود وفاضي = اخفيه، والمفتاح الغايب = القيمة الاحتياطية.
+    settings[key] = String(row.value == null ? '' : row.value).trim();
   });
   return settings;
 }

@@ -3,7 +3,7 @@ import { addOrder, clearCart, nextOrderId, readSession } from '../store.js';
 import { callUsers } from '../data/users-api.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton, thumbStyle, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
-import { DELIVERY, cartLines } from './cart.js';
+import { cartLines, deliveryFee } from './cart.js';
 
 export const PAYMENT_LABELS = { cod: 'الدفع عند الاستلام', card: 'بطاقة', wallet: 'محفظة إلكترونية' };
 
@@ -79,8 +79,8 @@ export async function placeOrder(env = {}) {
     createdAt: new Date().toISOString(),
     items: lines.map((line) => ({ id: line.id, name: line.item.name, price: line.item.price, qty: line.qty })),
     subtotal,
-    delivery: DELIVERY,
-    total: subtotal + DELIVERY,
+    delivery: deliveryFee(),
+    total: subtotal + deliveryFee(),
     address: {
       name: doc.querySelector('#f-name').value.trim(),
       phone: doc.querySelector('#f-phone').value.trim(),
@@ -127,7 +127,7 @@ export function renderSummary(env = {}) {
     box.appendChild(row);
   });
   const subtotal = lines.filter((line) => line.priced).reduce((sum, line) => sum + line.total, 0);
-  const delivery = lines.length ? DELIVERY : 0;
+  const delivery = lines.length ? deliveryFee() : 0;
   doc.querySelector('#sum-subtotal').textContent = price(subtotal);
   doc.querySelector('#sum-delivery').textContent = price(delivery);
   doc.querySelector('#sum-total').textContent = price(subtotal + delivery);
