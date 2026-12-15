@@ -64,50 +64,31 @@
           <div class="total"><span>الإجمالي</span><span id="sum-total">0.00 $</span></div>
         </div>
 
-        <form class="form" id="checkout-form" style="margin-top:16px">
-          <div class="field" data-field="name">
-            <label for="f-name">اسم المستلم</label>
-            <input id="f-name" class="input" type="text" autocomplete="name">
-            <span class="error-text" id="err-name"></span>
+        <div class="summary" id="checkout-address" style="margin-top:16px">
+          <div class="strong">عنوان التوصيل</div>
+          <div id="checkout-address-body" class="muted small" style="margin-top:8px"></div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn btn-primary" type="button" data-action="confirmAddress">تأكيد العنوان</button>
+            <a class="btn btn-ghost" href="edit-profile.html" data-nav data-page="edit-profile">تعديل</a>
           </div>
-          <div class="field" data-field="phone">
-            <label for="f-phone">هاتف التوصيل</label>
-            <input id="f-phone" class="input" type="tel" inputmode="tel" autocomplete="tel">
-            <span class="error-text" id="err-phone"></span>
+          <span class="error-text" id="err-address"></span>
+        </div>
+
+        <div class="summary" id="checkout-payment" style="margin-top:12px">
+          <div class="row-between">
+            <div class="strong">طريقة الدفع</div>
+            <a class="btn btn-ghost" href="payment-method.html" data-nav data-page="payment-method">اختيار طريقة الدفع</a>
           </div>
-          <div class="field" data-field="city">
-            <label for="f-city">مدينة التوصيل</label>
-            <input id="f-city" class="input" type="text" autocomplete="address-level2" placeholder="اكتب المدينة">
-            <span class="error-text" id="err-city"></span>
-          </div>
-          <div class="field" data-field="address">
-            <label for="f-address">عنوان التوصيل بالتفصيل</label>
-            <textarea id="f-address" class="textarea" autocomplete="street-address"></textarea>
-            <span class="error-text" id="err-address"></span>
-          </div>
-          <div class="field" data-field="notes">
-            <label for="f-notes">ملاحظات على الطلب (اختياري)</label>
-            <input id="f-notes" class="input" type="text">
-          </div>
-          <div class="field" data-field="payment">
-            <span class="label">طريقة الدفع</span>
-            <label class="radio-card"><input type="radio" name="payment" value="cod" checked><span>الدفع عند الاستلام</span></label>
-            <span class="error-text" id="err-payment"></span>
-          </div>
-          <button class="btn btn-primary btn-block" type="button" data-action="placeOrder" data-i18n="action.placeOrder">تأكيد الطلب</button>
-        </form>
+          <div class="muted small" id="checkout-payment-label" style="margin-top:6px">لسه ماختارتش طريقة دفع.</div>
+        </div>
+
+        <div class="row" style="margin-top:16px">
+          <button class="btn btn-primary btn-block" type="button" data-action="placeOrder">الطلب على متجر المحل</button>
+          <button class="btn btn-block" id="order-whatsapp" type="button" data-action="orderWhatsapp">الطلب عبر واتساب</button>
+        </div>
       </div>
 
-      <template id="summary-line-template">
-      <div class="cart-line">
-        <div class="thumb" data-field="art"></div>
-        <div class="grow">
-          <div class="title" data-field="name"></div>
-          <div class="muted small" data-field="qty"></div>
-        </div>
-        <div class="price" data-field="total"></div>
-      </div>
-    </template>
+
     </main>
   </div>
 

@@ -1,179 +1,174 @@
-import { CATEGORIES, findCategory } from '../data/categories.js';
-import { addOrder, clearCart, nextOrderId, readSession } from '../store.js';
-import { callUsers } from '../data/users-api.js';
-import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton, thumbStyle, toast } from '../ui.js';
+import { readSession, readDelivery, writeDelivery } from '../store.js';
+import { boot, emptyState, escapeHtml, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
-import { cartLines, deliveryFee } from './cart.js';
+import { cartLines, totals, deliveryFee } from './cart.js';
+import { PAY_METHODS, payMethodFrom, whatsappOrderUrl } from './pay-shared.js';
 
-export const PAYMENT_LABELS = { cod: 'الدفع عند الاستلام', card: 'بطاقة', wallet: 'محفظة إلكترونية' };
+export const PAYMENT_LABELS = { cod: 'الدفع عند الاستلام', vodafone: 'فودافون كاش', instapay: 'انستا باي', card: 'بطاقة', wallet: 'محفظة إلكترونية' };
+const PAYMENT_KEY = 'demo-app:payment';
+const ADDRESS_OK_KEY = 'demo-app:address-confirmed';
 
-export function validate(doc) {
-  const errors = {};
-  const name = doc.querySelector('#f-name').value.trim();
-  const phone = doc.querySelector('#f-phone').value.trim();
-  const city = doc.querySelector('#f-city').value;
-  const address = doc.querySelector('#f-address').value.trim();
-  const payment = doc.querySelector('input[name="payment"]:checked');
-
-  if (name.length < 2) errors.name = 'اكتب الاسم (حرفان على الأقل).';
-  if (!/^[0-9+\s-]{8,16}$/.test(phone)) errors.phone = 'رقم الهاتف غير صحيح (8 إلى 16 رقماً).';
-  if (!city) errors.city = 'اختر المدينة.';
-  if (address.length < 5) errors.address = 'اكتب العنوان بالتفصيل (5 أحرف على الأقل).';
-  if (!payment) errors.payment = 'اختر طريقة الدفع.';
-  return errors;
+export function readChosenPayment(storage) {
+  try {
+    const value = String(storage.getItem(PAYMENT_KEY) || '');
+    return PAY_METHODS[value] ? value : '';
+  } catch { return ''; }
 }
 
-export function showErrors(doc, errors) {
-  ['name', 'phone', 'city', 'address', 'payment'].forEach((key) => {
-    const field = doc.querySelector(`[data-field="${key}"]`);
-    const box = doc.querySelector(`#err-${key}`);
-    if (box) box.textContent = errors[key] || '';
-    if (field) field.classList.toggle('invalid', Boolean(errors[key]));
-  });
-  return Object.keys(errors).length;
+export function choosePayment(storage, method) {
+  if (!PAY_METHODS[method]) return false;
+  storage.setItem(PAYMENT_KEY, method);
+  return true;
 }
 
-// إرسال الطلب لخدمة المتجر (Apps Script) عشان يتسجل في تبويب «الطلبات» في الشيت.
-export async function sendOrder(order, env = {}) {
-  const result = await callUsers('createOrder', {
-    id: order.id,
-    created_at: order.createdAt,
-    customer_name: order.address.name,
-    customer_phone: order.address.phone,
-    city: order.address.city,
-    address: order.address.address,
-    notes: order.address.notes || '',
-    payment: order.payment,
-    account: order.account || '',
-    total: String(order.total),
-    items: JSON.stringify(order.items || []),
-  }, { fetchImpl: env.fetchImpl });
-  if (!result || !result.ok) {
-    return { ok: false, error: (result && result.error) || 'تعذر إرسال الطلب للمتجر. حاول تاني.' };
+export function isAddressConfirmed(storage) {
+  try { return storage.getItem(ADDRESS_OK_KEY) === '1'; } catch { return false; }
+}
+
+export function confirmAddress(storage) {
+  const delivery = readDelivery(storage);
+  if (!delivery.name || !delivery.phone || !delivery.city || !delivery.address) {
+    return { ok: false, error: 'كمّل عنوانك الأول من «تعديل البيانات».' };
   }
-  return { ok: true, id: result.id || order.id };
+  storage.setItem(ADDRESS_OK_KEY, '1');
+  return { ok: true, delivery };
 }
 
-export async function placeOrder(env = {}) {
+export function renderCheckout(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
+  const wrap = doc.querySelector('#checkout-wrap');
+  const empty = doc.querySelector('#checkout-empty');
+  const session = readSession(storage);
+
+  if (!session) {
+    if (wrap) wrap.hidden = true;
+    if (empty) {
+      empty.hidden = false;
+      empty.innerHTML = '';
+      empty.appendChild(emptyState(doc, {
+        ico: 'user',
+        title: 'برجاء تسجيل الدخول لإتمام عملية التوصيل',
+        text: 'لازم حساب عشان نعرف نوصل الطلب لمين.',
+        actionLabel: 'تسجيل الدخول',
+        actionHref: 'login.html?next=checkout.html',
+        actionPage: 'login',
+      }));
+    }
+    return { lines: 0, session: null };
+  }
+  const lines = cartLines(storage);
+  if (!lines.length) {
+    if (wrap) wrap.hidden = true;
+    if (empty) {
+      empty.hidden = false;
+      empty.innerHTML = '';
+      empty.appendChild(emptyState(doc, {
+        ico: 'cart',
+        title: 'السلة فاضية',
+        text: 'أضف عناصر من القائمة الأول.',
+        actionLabel: 'تصفح العناصر',
+        actionHref: 'items.html',
+        actionPage: 'items',
+      }));
+    }
+    return { lines: 0, session: session.phone };
+  }
+  if (empty) empty.hidden = true;
+  if (wrap) wrap.hidden = false;
+
+  const itemsBox = doc.querySelector('#checkout-items');
+  if (itemsBox) {
+    itemsBox.innerHTML = lines.map((line) => `<div class="row-between"><span>${escapeHtml(line.item.name)} × ${line.item.unit === 'كيلو' ? qtyLabel(line.qty, 'كيلو') : line.qty}</span><span>${line.priced ? price(line.total) : 'السعر عند الطلب'}</span></div>`).join('');
+  }
+  const money = totals(storage);
+  const delivery = lines.length ? deliveryFee() : 0;
+  const set = (id, value) => { const el = doc.querySelector(id); if (el) el.textContent = value; };
+  set('#sum-subtotal', price(money.subtotal));
+  set('#sum-delivery', price(delivery));
+  set('#sum-total', price(money.subtotal + delivery));
+
+  // العنوان المحفوظ في الحساب بيظهر هنا للتأكيد قبل الطلب.
+  const address = readDelivery(storage);
+  const addressBox = doc.querySelector('#checkout-address-body');
+  if (addressBox) {
+    const complete = Boolean(address.name && address.phone && address.city && address.address);
+    addressBox.innerHTML = complete
+      ? [`<div class="line"><span>الاسم</span><span>${escapeHtml(address.name)}</span></div>`,
+        `<div class="line"><span>الهاتف</span><span dir="ltr">${escapeHtml(address.phone)}</span></div>`,
+        `<div class="line"><span>العنوان</span><span>${escapeHtml(`${address.city} — ${address.address}`)}</span></div>`,
+        isAddressConfirmed(storage) ? '<div class="pill ok" id="address-ok">العنوان مؤكد</div>' : '<div class="pill" id="address-ok">محتاج تأكيد</div>'].join('')
+      : '<div class="muted small">مفيش عنوان محفوظ. اضغط «تعديل» واكتب عنوانك.</div>';
+  }
+
+  const method = readChosenPayment(storage);
+  const label = doc.querySelector('#checkout-payment-label');
+  if (label) label.textContent = method ? PAYMENT_LABELS[method] : 'لسه ماختارتش طريقة دفع.';
+  const wa = doc.querySelector('#order-whatsapp');
+  if (wa) wa.dataset.url = whatsappOrderUrl(storage, method);
+  return { lines: lines.length, session: session.phone, method, addressConfirmed: isAddressConfirmed(storage) };
+}
+
+// تأكيد العنوان خطوة قبل الطلب.
+export function confirmAddressStep(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
+  const result = confirmAddress(storage);
+  toast(doc, result.ok ? 'تم تأكيد العنوان' : result.error);
+  renderCheckout({ document: doc, storage });
+  return result;
+}
+
+// «الطلب على متجر المحل»: لازم عنوان مؤكد وطريقة دفع، وبعدها صفحة الطريقة هي اللي بتتمم الطلب.
+export function placeOrder(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const navigate = env.navigate ?? ((url) => { globalThis.location.assign(url); });
-  const lines = cartLines(storage);
-
-  if (lines.length === 0) {
-    toast(doc, 'السلة فاضية');
-    return { ok: false, reason: 'empty' };
-  }
-  const errors = validate(doc);
-  if (Object.keys(errors).length) {
-    showErrors(doc, errors);
-    toast(doc, 'راجع الحقول المطلوبة');
-    return { ok: false, reason: 'invalid', errors };
-  }
-  showErrors(doc, {});
-
-  const session = readSession(storage);
-  const subtotal = lines.filter((line) => line.priced).reduce((sum, line) => sum + line.total, 0);
-  const order = {
-    id: nextOrderId(storage),
-    createdAt: new Date().toISOString(),
-    items: lines.map((line) => ({ id: line.id, name: line.item.name, price: line.item.price, qty: line.qty })),
-    subtotal,
-    delivery: deliveryFee(),
-    total: subtotal + deliveryFee(),
-    address: {
-      name: doc.querySelector('#f-name').value.trim(),
-      phone: doc.querySelector('#f-phone').value.trim(),
-      city: doc.querySelector('#f-city').value,
-      address: doc.querySelector('#f-address').value.trim(),
-      notes: doc.querySelector('#f-notes').value.trim(),
-    },
-    payment: doc.querySelector('input[name="payment"]:checked').value,
-    account: session ? session.phone : null,
-    status: 'new',
-  };
-  // الطلب لازم يوصل للمتجر الأول؛ لو الإرسال فشل السلة بتفضل زي ما هي وبنقول للعميل.
-  const sent = await sendOrder(order, env);
-  if (!sent.ok) {
-    toast(doc, sent.error);
-    return { ok: false, reason: 'not-sent', error: sent.error, order };
-  }
-  addOrder(storage, order);
-  clearCart(storage);
-  const url = `order-confirmation.html?order=${order.id}`;
-  navigate(url);
-  return { ok: true, order, url };
+  const method = readChosenPayment(storage);
+  if (!method) { toast(doc, 'اختار طريقة الدفع الأول'); navigate('payment-method.html'); return { ok: false, reason: 'payment' }; }
+  if (!isAddressConfirmed(storage)) { toast(doc, 'أكد عنوان التوصيل الأول'); return { ok: false, reason: 'address' }; }
+  navigate(PAY_METHODS[method].page);
+  return { ok: true, method, url: PAY_METHODS[method].page };
 }
 
-export function renderSummary(env = {}) {
+// «الطلب عبر واتساب»: نفس الشروط، وبيفتح واتساب برسالة الطلب جاهزة.
+export function orderWhatsapp(env = {}, button = null) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
-  const lines = cartLines(storage);
-  const box = doc.querySelector('#checkout-items');
-  box.innerHTML = '';
-  const template = doc.querySelector('#summary-line-template');
-  lines.forEach((line) => {
-    const category = findCategory(line.item.category) || CATEGORIES[0];
-    const row = template.content.firstElementChild.cloneNode(true);
-    row.dataset.itemId = line.id;
-    const art = row.querySelector('[data-field="art"]');
-    art.setAttribute('style', thumbStyle(category));
-    art.innerHTML = line.item.photo
-      ? `<img class="thumb-img" src="${escapeHtml(line.item.photo)}" alt="${escapeHtml(line.item.name)}" referrerpolicy="no-referrer">`
-      : icon(category.icon);
-    row.querySelector('[data-field="name"]').textContent = line.item.name;
-    row.querySelector('[data-field="qty"]').textContent = `الكمية: ${line.qty}`;
-    row.querySelector('[data-field="total"]').textContent = line.priced ? price(line.total) : 'عند الطلب';
-    box.appendChild(row);
-  });
-  const subtotal = lines.filter((line) => line.priced).reduce((sum, line) => sum + line.total, 0);
-  const delivery = lines.length ? deliveryFee() : 0;
-  doc.querySelector('#sum-subtotal').textContent = price(subtotal);
-  doc.querySelector('#sum-delivery').textContent = price(delivery);
-  doc.querySelector('#sum-total').textContent = price(subtotal + delivery);
-  return lines.length;
+  if (!isAddressConfirmed(storage)) { toast(doc, 'أكد عنوان التوصيل الأول'); return { ok: false, reason: 'address' }; }
+  const url = (button && button.dataset.url) || whatsappOrderUrl(storage, readChosenPayment(storage));
+  const view = doc.defaultView || globalThis;
+  if (env.openWindow) env.openWindow(url);
+  else if (view.open) view.open(url, '_blank', 'noopener');
+  return { ok: true, url };
 }
 
 export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  const navigate = env.navigate ?? ((url) => { globalThis.location.assign(url); });
   await prepareData(env);
   boot(doc, storage, 'checkout');
   const skeleton = doc.querySelector('#checkout-skeleton');
-  const wrapper = doc.querySelector('#checkout-wrap');
   showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
-  wrapper.hidden = true;
   await load();
   hideSkeleton(skeleton);
-  wrapper.hidden = false;
 
-  const lines = renderSummary({ document: doc, storage });
-  const empty = doc.querySelector('#checkout-empty');
-  if (lines === 0) {
-    wrapper.hidden = true;
-    empty.hidden = false;
-    empty.innerHTML = '';
-    empty.appendChild(emptyState(doc, {
-      ico: 'cart',
-      title: 'السلة فاضية',
-      text: 'لا يمكن إتمام طلب بدون عناصر.',
-      actionLabel: 'تصفح العناصر',
-      actionHref: 'items.html',
-      actionPage: 'items',
-    }));
-    return { lines: 0 };
-  }
+  const chosen = payMethodFrom(env.search ?? (globalThis.location ? globalThis.location.search : ''));
+  if (chosen) choosePayment(storage, chosen);
+  renderBadges(doc, storage);
+  const state = renderCheckout({ document: doc, storage });
 
-  const session = readSession(storage);
-  if (session) {
-    doc.querySelector('#f-phone').value = session.phone;
-    doc.querySelector('#f-name').value = session.name;
-  }
   doc.addEventListener('click', (event) => {
-    if (event.target.closest('[data-action="placeOrder"]')) placeOrder({ document: doc, storage, navigate: env.navigate, fetchImpl: env.fetchImpl });
+    const button = event.target.closest('[data-action]');
+    if (!button) return;
+    const pageEnv = { document: doc, storage, navigate, openWindow: env.openWindow };
+    if (button.dataset.action === 'confirmAddress') confirmAddressStep(pageEnv);
+    else if (button.dataset.action === 'orderWhatsapp') orderWhatsapp(pageEnv, button);
+    else if (button.dataset.action === 'placeOrder') placeOrder(pageEnv);
   });
-  return { lines };
+  return state;
 }
 
 if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__ && window.document.body?.dataset?.page === 'checkout') init();

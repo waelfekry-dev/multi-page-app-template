@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage, click, noLoad, fillCheckout, flush } from './helpers/dom.mjs';
-import { readCart, readFavorites, readOrders, readSession } from '../assets/js/store.js';
+import { readCart, readFavorites, readOrders, readSession, signIn, writeDelivery } from '../assets/js/store.js';
 import { init as initItems } from '../assets/js/pages/items.js';
 import { init as initCart } from '../assets/js/pages/cart.js';
 import { init as initCheckout } from '../assets/js/pages/checkout.js';
 import { init as initConfirmation } from '../assets/js/pages/order-confirmation.js';
+import { init as initCod } from '../assets/js/pages/cod.js';
 import { init as initLogin } from '../assets/js/pages/login.js';
 import { init as initAccount } from '../assets/js/pages/account.js';
 import { init as initSearch } from '../assets/js/pages/search.js';
@@ -22,7 +23,7 @@ function carry(from, to) {
   return to;
 }
 
-test('تدفق الشراء: إضافة من القائمة ← السلة ← الدفع ← التأكيد', async () => {
+test('تدفق الشراء: إضافة من القائمة ← السلة ← الشيك أوت ← طريقة الدفع ← طلباتي', async () => {
   const items = loadPage('items.html');
   await initItems({ document: items.document, storage: items.storage, load: noLoad });
 
@@ -40,32 +41,32 @@ test('تدفق الشراء: إضافة من القائمة ← السلة ← �
   assert.equal(cart.document.querySelector('#sum-subtotal').textContent, '1440.00 ج.م');
   assert.equal(cart.document.querySelector('#sum-total').textContent, '1465.00 ج.م');
 
+  // تسجيل دخول + عنوان محفوظ قبل الشيك أوت
+  signIn(cart.storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
+  writeDelivery(cart.storage, { name: 'عميل', phone: '01000000001', city: 'ميت الديبة', address: 'بجوار المستشفى' });
+
   const checkout = loadPage('checkout.html');
   carry(cart.storage, checkout.storage);
   const navigations = [];
-  const apiOk = async () => ({ ok: true, json: async () => ({ ok: true, id: 'srv-1' }) });
-  await initCheckout({ document: checkout.document, storage: checkout.storage, load: noLoad, fetchImpl: apiOk, navigate: (url) => navigations.push(url) });
-  fillCheckout(checkout.document);
+  await initCheckout({ document: checkout.document, storage: checkout.storage, load: noLoad, navigate: (url) => navigations.push(url), search: '?method=cod' });
+  click(checkout.dom, checkout.document.querySelector('[data-action="confirmAddress"]'));
   click(checkout.dom, checkout.document.querySelector('[data-action="placeOrder"]'));
-  await flush();
+  assert.deepEqual(navigations, ['cod.html']);
+
+  // صفحة الدفع عند الاستلام: تأكيد الدفع بينشئ الطلب وبيوصل لطلباتي
+  const cod = loadPage('cod.html');
+  carry(checkout.storage, cod.storage);
+  const payNav = [];
+  await initCod({ document: cod.document, storage: cod.storage, load: noLoad, navigate: (url) => payNav.push(url) });
+  click(cod.dom, cod.document.querySelector('[data-action="confirmPay"]'));
   await flush();
 
-  const orders = readOrders(checkout.storage);
+  const orders = readOrders(cod.storage);
   assert.equal(orders.length, 1);
   assert.equal(orders[0].total, 1465);
-  assert.equal(readCart(checkout.storage).length, 0);
-  assert.equal(navigations[0], `order-confirmation.html?order=${orders[0].id}`);
-
-  const confirmation = loadPage('order-confirmation.html');
-  carry(checkout.storage, confirmation.storage);
-  const orderId = await initConfirmation({
-    document: confirmation.document,
-    storage: confirmation.storage,
-    load: noLoad,
-    search: navigations[0].split('?')[1] ? `?${navigations[0].split('?')[1]}` : '',
-  });
-  assert.equal(orderId, orders[0].id);
-  assert.match(confirmation.document.querySelector('#confirmation').textContent, /تم تسجيل طلبك/);
+  assert.equal(orders[0].payment, 'cod');
+  assert.equal(readCart(cod.storage).length, 0);
+  assert.deepEqual(payNav, ['orders.html']);
 });
 
 test('تدفق الدخول: تسجيل الدخول ثم ظهور الحساب والطلبات', async () => {

@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadPage, noLoad, click } from '../helpers/dom.mjs';
+import { addToCart, readOrders, signIn, writeDelivery } from '../../assets/js/store.js';
+import { applySheetData } from '../../assets/js/data/live.js';
+import { init } from '../../assets/js/pages/cod.js';
+
+const CATS = [{ id: 'c-1', name: 'شرقي', icon: 'cake', a: '#fff', b: '#eee' }];
+
+function seed() {
+  applySheetData({
+    categories: CATS,
+    items: [{ id: 'p-1', name: 'تورتة', category: 'c-1', price: 100, photo: '', unit: 'قطعة', rating: 0, desc: '' }],
+    offers: [], ads: [], settings: { delivery: 25 }, orders: [],
+  });
+}
+
+function ready(storage) {
+  signIn(storage, { phone: '01027478579', role: 'customer', name: 'وائل' });
+  writeDelivery(storage, { name: 'وائل', phone: '01027478579', city: 'ميت الديبة', address: 'بجوار المستشفى' });
+  addToCart(storage, 'p-1', 1);
+}
+
+test('الدفع عند الاستلام: بيعرض الفاتورة وزرار تأكيد الدفع بدون إيصال', async () => {
+  seed();
+  const doneUrls = [];
+  const { dom, document, storage } = loadPage('cod.html');
+  ready(storage);
+  const state = await init({ document, storage, load: noLoad, navigate: (u) => doneUrls.push(u) });
+  assert.equal(state.method, 'cod');
+  const box = document.querySelector('#pay').textContent;
+  assert.match(box, /الدفع عند الاستلام/);
+  assert.match(box, /تورتة/);
+  assert.match(box, /125\.00/);
+  assert.equal(document.querySelector('#pay-receipt'), null, 'مفيش رفع إيصال في الدفع عند الاستلام');
+  click(dom, document.querySelector('[data-action="confirmPay"]'));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(readOrders(storage).length, 1, 'الطلب اتسجل');
+  assert.equal(readOrders(storage)[0].payment, 'cod');
+  assert.deepEqual(doneUrls, ['orders.html'], 'بينتهي في طلباتي');
+});

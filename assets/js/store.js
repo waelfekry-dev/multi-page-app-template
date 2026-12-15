@@ -11,6 +11,7 @@ const KEYS = {
   session: 'demo-app:session',
   orders: 'demo-app:orders',
   notifications: 'demo-app:notifications-read',
+  delivery: 'demo-app:delivery',
 };
 
 function readJson(storage, key, fallback) {
@@ -324,6 +325,37 @@ export function writeAvailability(storage, ids) {
 export function writeOrders(storage, orders) {
   writeJson(storage, KEYS.orders, orders);
   return orders;
+}
+
+/* ===== عنوان التوصيل المحفوظ ===== */
+// العنوان اللي بيتحفظ من الحساب وبيتستخدم تلقائي في السلة والطلب.
+export function readDelivery(storage) {
+  const stored = readJson(storage, KEYS.delivery, {});
+  const session = readSession(storage);
+  const text = (value) => (typeof value === 'string' ? value.trim() : '');
+  return {
+    name: text(stored.name) || (session ? session.name : ''),
+    phone: text(stored.phone) || (session ? session.phone : ''),
+    city: text(stored.city),
+    address: text(stored.address),
+  };
+}
+
+export function writeDelivery(storage, patch = {}) {
+  const current = readDelivery(storage);
+  const next = {
+    name: typeof patch.name === 'string' ? patch.name.trim() : current.name,
+    phone: typeof patch.phone === 'string' ? patch.phone.trim() : current.phone,
+    city: typeof patch.city === 'string' ? patch.city.trim() : current.city,
+    address: typeof patch.address === 'string' ? patch.address.trim() : current.address,
+  };
+  writeJson(storage, KEYS.delivery, next);
+  return next;
+}
+
+export function hasDeliveryAddress(storage) {
+  const delivery = readDelivery(storage);
+  return Boolean(delivery.name && delivery.phone && delivery.city && delivery.address);
 }
 
 /* ===== الإشعارات ===== */

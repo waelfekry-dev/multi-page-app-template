@@ -1,6 +1,6 @@
 import { CATEGORIES, findCategory } from '../data/categories.js';
 import { findItem } from '../data/items.js';
-import { clearCart, readCart, removeFromCart, setLineQty } from '../store.js';
+import { clearCart, readCart, removeFromCart, readSession, setLineQty } from '../store.js';
 import { boot, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, thumbStyle, toast, emptyState } from '../ui.js';
 import { prepareData, storeInfo } from '../data/live.js';
 
@@ -49,6 +49,20 @@ export function renderCart(env = {}) {
   const body = doc.querySelector('#cart-body');
   const cta = doc.querySelector('#checkout-cta');
   const dropped = unavailableInCart(storage);
+  // مش مسجل دخول: مفيش إتمام طلب — بنطلب منه يسجل الدخول الأول.
+  const gate = doc.querySelector('#cart-gate');
+  const session = readSession(storage);
+  if (gate) {
+    gate.hidden = Boolean(session);
+    gate.innerHTML = session ? '' : [
+      '<div class="summary" style="margin-bottom:12px">',
+      '<div class="strong">برجاء تسجيل الدخول لإتمام عملية التوصيل</div>',
+      '<p class="muted small" style="margin:6px 0 10px">لازم حساب عشان نعرف نوصل الطلب لمين.</p>',
+      '<a class="btn btn-primary btn-block" href="login.html?next=cart.html" data-nav data-page="login">تسجيل الدخول</a>',
+      '<a class="btn btn-ghost btn-block" style="margin-top:8px" href="signup.html" data-nav data-page="signup">إنشاء حساب جديد</a>',
+      '</div>',
+    ].join('');
+  }
   list.innerHTML = '';
   // تنبيه لو أصناف في السلة بقت غير متوفر: بنقولها صريح بدل ما تختفي من غير سبب.
   const notice = doc.querySelector('#cart-unavailable');
@@ -76,7 +90,7 @@ export function renderCart(env = {}) {
 
   if (body) body.hidden = false;
   if (empty) empty.hidden = true;
-  if (cta) cta.hidden = false;
+  if (cta) cta.hidden = !session;
 
   const template = doc.querySelector('#cart-line-template');
   lines.forEach((line) => {

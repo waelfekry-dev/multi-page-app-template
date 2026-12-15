@@ -1,4 +1,4 @@
-import { EGYPT_PHONE, readSession, setUserName, setUserPhone, signIn } from '../store.js';
+import { EGYPT_PHONE, readDelivery, readSession, setUserName, setUserPhone, signIn, writeDelivery } from '../store.js';
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
@@ -43,6 +43,13 @@ export function saveProfile(env = {}) {
   const named = setUserName(storage, phone, name);
   if (!named.ok) return fail(doc, 'name', named.error);
   signIn(storage, { phone: named.user.phone, role: named.user.role, name: named.user.name });
+  // عنوان التوصيل بيتحفظ مع الحساب عشان السلة والطلب يستخدموه تلقائي.
+  writeDelivery(storage, {
+    name,
+    phone,
+    city: value(doc, '#f-city'),
+    address: value(doc, '#f-address'),
+  });
   toast(doc, 'تم حفظ بياناتك');
   navigate('account.html');
   return { ok: true, user: named.user };
@@ -63,6 +70,11 @@ export async function init(env = {}) {
   const phoneInput = doc.querySelector('#f-phone');
   if (session && nameInput) nameInput.value = session.name || '';
   if (session && phoneInput) phoneInput.value = session.phone || '';
+  const delivery = readDelivery(storage);
+  const cityInput = doc.querySelector('#f-city');
+  const addressInput = doc.querySelector('#f-address');
+  if (cityInput) cityInput.value = delivery.city || '';
+  if (addressInput) addressInput.value = delivery.address || '';
   doc.addEventListener('click', (event) => {
     const button = event.target.closest('[data-action="saveProfile"]');
     if (!button) return;
