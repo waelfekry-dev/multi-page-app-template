@@ -1,0 +1,130 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadPage } from './helpers/dom.mjs';
+import { prepareData, isDemoPayload, clearCache, applySheetData } from '../assets/js/data/live.js';
+import { ITEMS } from '../assets/js/data/items.js';
+import { CATEGORIES } from '../assets/js/data/categories.js';
+import { renderItemGrid } from '../assets/js/ui.js';
+import { renderStrip } from '../assets/js/pages/home.js';
+
+const CATALOG_URL = 'https://example.test/api/exec';
+
+const CATALOG = {
+  ok: true,
+  data: {
+    items: [{ code: '31', name: 'كنافة مكسرات', category: '3', price: '', unit: 'كيلو', imageUrl: 'https://img/31.jpg' }],
+    categories: [{ code: '3', name: 'قسم الكنافة', icon: 'box', color1: '#fff', color2: '#eee' }],
+    offers: [],
+    ads: [{ code: '1', text: 'إعلان أول', order: '2' }, { code: '2', text: 'إعلان تاني', order: '1' }],
+    settings: { welcomeText: '', shopPhone: '' },
+  },
+};
+
+const DEMO_PAYLOAD = {
+  items: [{ id: 'p-01', name: 'قميص قطن كلاسيكي', category: 'clothes', price: 320 }],
+  categories: [{ id: 'clothes', name: 'ملابس' }],
+};
+
+function memStore(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+    keys: () => [...map.keys()],
+  };
+}
+
+function withSession(store, run) {
+  const previous = globalThis.sessionStorage;
+  globalThis.sessionStorage = store;
+  return Promise.resolve().then(run).finally(() => { globalThis.sessionStorage = previous; });
+}
+
+const empty = () => applySheetData({ items: [], categories: [], orders: [], settings: {} });
+
+test('كاش قديم فيه بيانات القالب بيتشال وما بيتعرضش', async () => {
+  empty();
+  const store = memStore({ 'demo-app:sheet-cache': JSON.stringify({ at: Date.now(), data: DEMO_PAYLOAD }) });
+  await withSession(store, async () => {
+    const fetcher = async () => { throw new Error('offline'); };
+    const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 10, attempts: 1 }, wait: async () => {} });
+    assert.equal(state.status, 'error');
+    assert.equal(ITEMS.length, 0, 'ممنوع تظهر منتجات القالب');
+    assert.equal(store.getItem('demo-app:sheet-cache'), null, 'الكاش القديم لازم يتمسح');
+  });
+});
+
+test('كاش جديد فيه بيانات القالب مرفوض', async () => {
+  empty();
+  const store = memStore({ 'demo-app:catalog-cache:v2': JSON.stringify({ v: 2, source: 'catalog', at: Date.now(), data: DEMO_PAYLOAD }) });
+  await withSession(store, async () => {
+    const fetcher = async () => { throw new Error('offline'); };
+    const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 10, attempts: 1 }, wait: async () => {} });
+    assert.equal(state.status, 'error');
+    assert.equal(ITEMS.length, 0);
+    assert.equal(store.getItem('demo-app:catalog-cache:v2'), null);
+  });
+});
+
+test('كاش كتالوج صحيح بيتستخدم لما الشبكة تفشل', async () => {
+  empty();
+  const good = { items: [{ id: '31', name: 'كنافة مكسرات', category: '3', price: null }], categories: [{ id: '3', name: 'قسم الكنافة' }], offers: [], ads: [], settings: {}, orders: [] };
+  const store = memStore({ 'demo-app:catalog-cache:v2': JSON.stringify({ v: 2, source: 'catalog', at: Date.now(), data: good }) });
+  await withSession(store, async () => {
+    const fetcher = async () => { throw new Error('offline'); };
+    const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 10, attempts: 1 }, wait: async () => {} });
+    assert.equal(state.status, 'cached');
+    assert.equal(ITEMS.length, 1);
+    assert.equal(ITEMS[0].id, '31');
+  });
+  clearCache();
+});
+
+test('لو النداء فشل مرة وبعدين نجح، المتجر بيشتغل عادي (إعادة محاولة)', async () => {
+  empty();
+  const calls = [];
+  const fetcher = async (url) => {
+    calls.push(url);
+    if (calls.length < 3) throw new Error('timeout');
+    return { json: async () => CATALOG };
+  };
+  const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 0, attempts: 3 }, wait: async () => {} });
+  assert.equal(calls.length, 3);
+  assert.equal(state.status, 'live');
+  assert.equal(ITEMS.length, 1);
+  clearCache();
+});
+
+test('بيانات القالب بتتمسك من أي مصدر', () => {
+  assert.equal(isDemoPayload(DEMO_PAYLOAD), true);
+  assert.equal(isDemoPayload({ items: [{ id: '31' }], categories: [{ id: '3' }] }), false);
+});
+
+test('الشبكة ما بترسمش أي منتج بكود من بيانات القالب في وضع الكتالوج', async () => {
+  empty();
+  const fetcher = async () => ({ json: async () => CATALOG });
+  await prepareData({ fetch: fetcher, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 0, attempts: 1 }, wait: async () => {} });
+  const { document, storage } = loadPage('items.html');
+  const grid = document.querySelector('#items');
+  const cards = renderItemGrid(document, grid, [...ITEMS, { id: 'p-01', name: 'قميص قطن كلاسيكي', category: 'clothes', price: 320 }], CATEGORIES, storage);
+  assert.equal(cards, 1, 'المنتج الوهمي لازم يتفلتر');
+  assert.doesNotMatch(grid.textContent, /قميص/);
+  clearCache();
+});
+
+test('الشريط الأصفر: نصوص الإعلانات بترتيب order، وبيختفي لو مفيش إعلانات', () => {
+  const { document } = loadPage('index.html');
+  const strip = document.querySelector('#ad-strip') || document.querySelector('.strip');
+  const ads = [
+    { id: '1', text: 'إعلان أول', order: 2 },
+    { id: '2', text: 'إعلان تاني', order: 1 },
+  ].sort((a, b) => a.order - b.order);
+  const result = renderStrip(document, strip, ads, { shop_phone: '01013983753' });
+  assert.equal(result.count, 2);
+  assert.match(result.text, /إعلان تاني[\s\S]*إعلان أول/, 'الترتيب حسب order');
+  assert.equal(strip.hidden, false);
+  const none = renderStrip(document, strip, [], {});
+  assert.equal(none.count, 0);
+  assert.equal(strip.hidden, true, 'شريط فاضي لازم يختفي');
+});

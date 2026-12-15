@@ -138,25 +138,38 @@ export function wireMarquee(doc, strip, text) {
   const first = track && track.querySelector('[data-field="strip-text"]');
   if (!box || !track || !first) return 0;
   first.textContent = text;
-  [...track.querySelectorAll('.strip-item')].slice(1).forEach((item) => item.remove());
-  const copyWidth = first.offsetWidth || 0;
-  const boxWidth = box.clientWidth || 0;
-  const copies = copyWidth > 0 && boxWidth > 0
-    ? Math.max(2, Math.ceil(boxWidth / copyWidth) + 1)
-    : 2;
-  for (let index = 1; index < copies; index += 1) {
-    const clone = doc.createElement('span');
-    clone.className = 'strip-item';
-    clone.setAttribute('aria-hidden', 'true');
-    clone.textContent = text;
-    track.appendChild(clone);
-  }
-  if (copyWidth > 0) {
-    track.style.setProperty('--strip-shift', `-${copyWidth}px`);
-    track.style.animationDuration = `${Math.max(10, Math.round(copyWidth / 26))}s`;
+  const apply = () => {
+    const copyWidth = first.offsetWidth || 0;
+    const boxWidth = box.clientWidth || 0;
+    const copies = copyWidth > 0 && boxWidth > 0
+      ? Math.max(2, Math.ceil(boxWidth / copyWidth) + 1)
+      : 2;
+    [...track.querySelectorAll('.strip-item')].slice(1).forEach((item) => item.remove());
+    for (let index = 1; index < copies; index += 1) {
+      const clone = doc.createElement('span');
+      clone.className = 'strip-item';
+      clone.setAttribute('aria-hidden', 'true');
+      clone.textContent = text;
+      track.appendChild(clone);
+    }
+    if (copyWidth > 0) {
+      track.style.setProperty('--strip-shift', `-${copyWidth}px`);
+      track.style.animationDuration = `${Math.max(10, Math.round(copyWidth / 26))}s`;
+      track.dataset.ready = '1';
+    }
+    return copies;
+  };
+  const copies = apply();
+  // لو القياس رجع صفر (الشريط لسه مخفي أو الخط لسه بيتحمّل) بنعيد القياس في الإطار اللي بعده.
+  if (!track.dataset.ready) {
+    const view = doc.defaultView;
+    const retry = () => apply();
+    if (view && typeof view.requestAnimationFrame === 'function') view.requestAnimationFrame(retry);
+    else if (typeof setTimeout === 'function') setTimeout(retry, 60);
   }
   return copies;
 }
+
 
 // البانرات: كاروسيل بيتحرك بـtransform، بانر بعد بانر، ويرجع للأول، وبيقف لما المستخدم يلمسه.
 export function wireCarousel(doc, slider, track, dots, options = {}) {

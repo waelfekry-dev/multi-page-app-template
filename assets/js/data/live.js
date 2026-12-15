@@ -5,7 +5,44 @@ import { ITEMS } from './items.js';
 import { CATEGORIES } from './categories.js';
 import { loadSheetData, mapCatalog, SheetError } from './sheet.js';
 
-const CACHE_KEY = 'demo-app:sheet-cache';
+// مفتاح كاش جديد بإصدار: أي كاش قديم من نسخة بيانات القالب ما بيتقريش خالص.
+const CACHE_KEY = 'demo-app:catalog-cache:v2';
+const CACHE_VERSION = 2;
+const CACHE_SOURCE = 'catalog';
+const LEGACY_CACHE_KEYS = ['demo-app:sheet-cache', 'demo-app:catalog-cache', 'demo-app:catalog-cache:v1'];
+
+// أكواد بيانات القالب الوهمية محفوظة عند التحميل قبل أي استبدال: أي حاجة فيها كود منهم مرفوضة.
+const DEMO_ITEM_IDS = new Set(ITEMS.map((item) => String(item.id)));
+const DEMO_CATEGORY_IDS = new Set(CATEGORIES.map((category) => String(category.id)));
+
+export function isDemoItem(id) {
+  return DEMO_ITEM_IDS.has(String(id == null ? '' : id));
+}
+
+export function isDemoCategory(id) {
+  return DEMO_CATEGORY_IDS.has(String(id == null ? '' : id));
+}
+
+// أي بيانات فيها منتج أو تصنيف من القالب الوهمي بترفض بالكامل.
+export function isDemoPayload(data) {
+  const items = (data && Array.isArray(data.items)) ? data.items : [];
+  const categories = (data && Array.isArray(data.categories)) ? data.categories : [];
+  if (items.some((item) => isDemoItem(item && item.id))) return true;
+  if (categories.some((category) => isDemoCategory(category && category.id))) return true;
+  return false;
+}
+
+export function purgeLegacyCaches() {
+  const store = sessionStore();
+  if (!store) return 0;
+  let removed = 0;
+  LEGACY_CACHE_KEYS.forEach((key) => {
+    try {
+      if (store.getItem(key) != null) { store.removeItem(key); removed += 1; }
+    } catch (error) { /* تجاهل */ }
+  });
+  return removed;
+}
 
 const state = {
   offers: [],
@@ -124,7 +161,13 @@ function readCache(minutes) {
     const raw = store.getItem(CACHE_KEY);
     if (!raw) return null;
     const cached = JSON.parse(raw);
-    if (!cached || !cached.at || !Array.isArray(cached.data?.items)) return null;
+    if (!cached || !cached.at) return null;
+    if (cached.v !== CACHE_VERSION || cached.source !== CACHE_SOURCE) return null;
+    if (!Array.isArray(cached.data?.items) || cached.data.items.length === 0) return null;
+    if (isDemoPayload(cached.data)) {
+      store.removeItem(CACHE_KEY);
+      return null;
+    }
     if (Date.now() - cached.at > minutes * 60 * 1000) return null;
     return cached.data;
   } catch (error) {
@@ -136,7 +179,7 @@ function writeCache(data) {
   const store = sessionStore();
   if (!store) return false;
   try {
-    store.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data }));
+    store.setItem(CACHE_KEY, JSON.stringify({ v: CACHE_VERSION, source: CACHE_SOURCE, at: Date.now(), data }));
     return true;
   } catch (error) {
     return false;
@@ -153,6 +196,7 @@ export function clearCache() {
 export function readDataConfig(overrides = {}) {
   return {
     catalog: '',
+    attempts: 3,
     products: '',
     categories: '',
     orders: '',
@@ -165,6 +209,7 @@ export function readDataConfig(overrides = {}) {
 // تُستدعى في أول init لكل صفحة. بلا روابط مضبوطة تبقى البيانات التجريبية كما هي.
 export async function prepareData(env = {}) {
   const config = readDataConfig(env.dataConfig || {});
+  purgeLegacyCaches();
   // المسار الأساسي: كتالوج الـAPI. مفيش قراءة لتبويب «الطلبات» من المتجر خالص.
   if (config.catalog) {
     return prepareFromCatalog(config, env);
@@ -226,12 +271,27 @@ async function prepareFromCatalog(config, env) {
     return dataSourceState();
   }
   const url = `${config.catalog}${config.catalog.indexOf('?') >= 0 ? '&' : '?'}action=public.catalog`;
+  const attempts = Number(config.attempts || 3);
+  const wait = env.wait || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   try {
-    const response = await fetcher(url, { method: 'GET' });
-    const payload = await response.json();
-    if (!payload || payload.ok !== true) {
-      throw new SheetError('products', [(payload && payload.error) || 'رد غير مفهوم من كتالوج المتجر']);
+    let payload = null;
+    let lastError = null;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        const response = await fetcher(url, { method: 'GET' });
+        payload = await response.json();
+        if (!payload || payload.ok !== true) {
+          throw new SheetError('products', [(payload && payload.error) || 'رد غير مفهوم من كتالوج المتجر']);
+        }
+        lastError = null;
+        break;
+      } catch (error) {
+        lastError = error;
+        payload = null;
+        if (attempt < attempts) await wait(attempt === 1 ? 400 : 900);
+      }
     }
+    if (!payload) throw lastError || new Error('تعذر قراءة كتالوج المتجر.');
     const data = mapCatalog(payload);
     applySheetData(data);
     writeCache(data);

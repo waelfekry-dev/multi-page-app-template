@@ -2,7 +2,7 @@ import { addToCart, cartCount, favoriteCount, readSettings, readSession, isFavor
 import { t } from './i18n.js';
 import { CATEGORIES } from './data/categories.js';
 import { findItem, itemsByCategory } from './data/items.js';
-import { renderDataSourceBanner, storeInfo, whatsappLink } from './data/live.js';
+import { dataSourceState, isDemoItem, renderDataSourceBanner, storeInfo, whatsappLink } from './data/live.js';
 import { refreshNow, wirePullToRefresh } from './refresh.js';
 
 const PATHS = {
@@ -224,7 +224,10 @@ export function itemCard(doc, item, category, storage) {
 
 export function renderItemGrid(doc, container, items, categories, storage) {
   container.innerHTML = '';
-  items.forEach((item) => {
+  // حماية: في وضع الكتالوج الحقيقي أي منتج بكود من بيانات القالب الوهمية ما بيتعرضش أبدًا.
+  const live = dataSourceState().status !== 'demo';
+  const safeItems = (items || []).filter((item) => item && !(live && isDemoItem(item.id)));
+  safeItems.forEach((item) => {
     const category = categories.find((entry) => entry.id === item.category) || categories[0];
     container.appendChild(itemCard(doc, item, category, storage));
   });
@@ -273,9 +276,14 @@ export function registerServiceWorker(view) {
   try {
     const nav = view && view.navigator;
     if (!nav || !('serviceWorker' in nav)) return false;
-    nav.serviceWorker.register('sw.js').then((registration) => {
+    nav.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((registration) => {
       if (registration && typeof registration.update === 'function') registration.update().catch(() => {});
     }).catch(() => {});
+    // امسح كاش المتصفح القديم (CacheStorage) عشان أي نسخة قديمة من الملفات تختفي.
+    const storage = view && view.caches;
+    if (storage && typeof storage.keys === 'function') {
+      storage.keys().then((keys) => Promise.all(keys.map((key) => storage.delete(key)))).catch(() => {});
+    }
     return true;
   } catch (error) {
     return false;
