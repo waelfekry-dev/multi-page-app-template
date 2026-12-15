@@ -2,7 +2,7 @@
 
 هذا الملف مُولَّد آلياً بأمر `npm run build` من ملفات الصفحات نفسها. لا تعدّله بيدك: أي تعديل يدوي سيمسحه البناء التالي، والاختبار `tests/docs.test.mjs` سيفشل إذا كان الملف غير مطابق.
 
-عدد الصفحات: 23 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 53
+عدد الصفحات: 24 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 55
 
 ## الصفحات
 
@@ -19,6 +19,7 @@
 | `delete-data` | /delete-data.html | حذف البيانات | `delete-data.html` | `assets/js/pages/delete-data.js` | `tests/pages/delete-data.test.mjs` |
 | `edit-profile` | /edit-profile.html | تعديل البيانات الشخصية | `edit-profile.html` | `assets/js/pages/edit-profile.js` | `tests/pages/edit-profile.test.mjs` |
 | `favorites` | /favorites.html | المفضلة | `favorites.html` | `assets/js/pages/favorites.js` | `tests/pages/favorites.test.mjs` |
+| `feedback` | /feedback.html | الشكاوى والاقتراحات | `feedback.html` | `assets/js/pages/feedback.js` | `tests/pages/feedback.test.mjs` |
 | `help` | /help.html | المساعدة | `help.html` | `assets/js/pages/help.js` | `tests/pages/help.test.mjs` |
 | `item` | /item.html | تفاصيل العنصر | `item.html` | `assets/js/pages/item.js` | `tests/pages/item.test.mjs` |
 | `items` | /items.html | العناصر | `items.html` | `assets/js/pages/items.js` | `tests/pages/items.test.mjs` |
@@ -80,6 +81,7 @@
 | `favorites.html` |  | رابط صفحة | `item.html` | `favorites.html` |
 | `favorites.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
 | `favorites.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
+| `feedback.html` | رجوع للرئيسية | رابط صفحة | `index.html` | `feedback.html` |
 | `help.html` | تصفح العناصر | رابط صفحة | `items.html` | `help.html` |
 | `help.html` | حول القالب | رابط صفحة | `about.html` | `help.html` |
 | `item.html` | مشاركة | إجراء داخل الصفحة | `shareStore()` | `assets/js/ui.js` |
@@ -96,6 +98,7 @@
 | `search.html` | مسح | إجراء داخل الصفحة | `clearSearch()` | `assets/js/pages/search.js` |
 | `search.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
 | `search.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
+| `settings.html` | الشكاوى والاقتراحات‹ | رابط صفحة | `feedback.html` | `settings.html` |
 | `settings.html` | تغيير كلمة السر‹ | رابط صفحة | `account.html` | `settings.html` |
 | `settings.html` | حفظ | إجراء داخل الصفحة | `saveSettings()` | `assets/js/pages/settings.js` |
 | `settings.html` | إعادة الضبط | إجراء داخل الصفحة | `resetSettings()` | `assets/js/pages/settings.js` |

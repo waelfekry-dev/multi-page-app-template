@@ -32,6 +32,7 @@ function handle(e, params) {
     else if (action === 'myOrders') result = myOrders(params);
     else if (action === 'myNotifications') result = myNotifications(params);
     else if (action === 'createOrder') result = createOrder(params);
+    else if (action === 'createFeedback') result = createFeedback(params);
     else result = { ok: false, error: 'action غير معروف' };
   } catch (err) {
     result = { ok: false, error: 'خطأ في الخدمة: ' + err };
@@ -93,6 +94,47 @@ function createOrder(params) {
     return { ok: true, id: id, rows: rows.length };
   } catch (err) {
     return { ok: false, error: 'تعذر تسجيل الطلب: ' + err };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// شكاوى واقتراحات العملاء في تبويب «الشكاوى والاقتراحات».
+var FEEDBACK_SHEET = 'الشكاوى والاقتراحات';
+var FEEDBACK_HEADERS = ['التاريخ', 'النوع', 'الاسم', 'الموبايل', 'النص'];
+
+function feedbackSheet() {
+  var book = null;
+  try { book = SpreadsheetApp.getActiveSpreadsheet(); } catch (err) { book = null; }
+  if (!book) book = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var tab = book.getSheetByName(FEEDBACK_SHEET);
+  if (!tab) {
+    tab = book.insertSheet(FEEDBACK_SHEET);
+    tab.appendRow(FEEDBACK_HEADERS);
+  }
+  return tab;
+}
+
+function createFeedback(params) {
+  var text = String(params.text || '').trim();
+  if (text.length < 5) return { ok: false, error: 'نص الرسالة مطلوب.' };
+  var type = String(params.type || '').trim();
+  if (type !== 'شكوى' && type !== 'اقتراح') type = 'اقتراح';
+  var phone = String(params.phone || '').replace(/[^0-9+]/g, '');
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var tab = feedbackSheet();
+    tab.appendRow([
+      String(params.created_at || new Date().toISOString()),
+      type,
+      String(params.name || ''),
+      phone,
+      text
+    ]);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: 'تعذر تسجيل الرسالة: ' + err };
   } finally {
     lock.releaseLock();
   }
