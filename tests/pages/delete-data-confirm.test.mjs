@@ -49,7 +49,9 @@ test('حذف البيانات: لو فيه طلب جاري بيظهر تحذير
   await init({ document: doc, storage });
   const box = doc.querySelector('#dd-active');
   assert.equal(box.hidden, false, 'التحذير ظهر');
-  assert.match(doc.querySelector('#dd-active-text').textContent, /R-ACTIVE1/, 'رقم الطلب مذكور');
+  assert.match(doc.querySelector('#dd-active').textContent, /R-ACTIVE1/, 'رقم الطلب مذكور');
+  assert.match(doc.querySelector('#dd-active-text').textContent, /عندك طلب واحد لسه شغّال/, 'عربي سليم');
+  assert.equal(doc.querySelector('#dd-active-codes').getAttribute('dir'), 'ltr', 'أكواد الطلبات باتجاه لاتيني');
   assert.match(doc.querySelector('#dd-active-text').textContent, /مش بيلغي الطلب/);
   const button = doc.querySelector('[data-action="confirmDelete"]');
   button.click();
@@ -92,4 +94,27 @@ test('شاشة حذف البيانات: بتقول بالظبط اللي بيت�
   assert.match(text, /السيرفر/, 'بيوضّح إن الحساب على السيرفر بيفضل');
   assert.match(text, /طلباتك القديمة/, 'بيوضّح إن الطلبات القديمة بتفضل');
   assert.ok(dom.window.document.querySelector('a[href="feedback.html"]'), 'فيه طريق لطلب حذف الحساب من السيرفر');
+});
+
+test('شاشة حذف البيانات: طلبتين بصيغة عربية صح', async () => {
+  const { JSDOM } = await import('jsdom');
+  const { readFile } = await import('node:fs/promises');
+  const { writeOrders } = await import('../../assets/js/store.js');
+  const html = await readFile(new URL('../../delete-data-confirm.html', import.meta.url), 'utf8');
+  const dom = new JSDOM(html, { url: 'https://example.test/delete-data-confirm.html' });
+  const store = new Map();
+  const storage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  writeOrders(storage, [
+    { id: 'R-A', status: 'new', total: 10, lines: [] },
+    { id: 'R-B', status: 'confirmed', total: 20, lines: [] },
+  ]);
+  const { init } = await import('../../assets/js/pages/delete-data-confirm.js');
+  await init({ document: dom.window.document, storage });
+  const text = dom.window.document.querySelector('#dd-active-text').textContent;
+  assert.match(text, /عندك طلبتين لسه شغّالين/);
+  assert.match(dom.window.document.querySelector('#dd-active-codes').textContent, /R-A · R-B/);
 });

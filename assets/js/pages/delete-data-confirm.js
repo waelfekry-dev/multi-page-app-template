@@ -14,16 +14,39 @@ export function warnActiveOrders(doc, orders) {
   const box = doc.querySelector('#dd-active');
   const text = doc.querySelector('#dd-active-text');
   if (!box) return 0;
-  if (!orders.length) { box.hidden = true; return 0; }
+  if (!orders.length) {
+    box.hidden = true;
+    const old = doc.querySelector('#dd-active-codes');
+    if (old) old.remove();
+    return 0;
+  }
+  const count = orders.length;
+  // عربي سليم: طلب واحد / طلبتين / ٣ طلبات.
+  const label = count === 1
+    ? 'طلب واحد لسه شغّال'
+    : count === 2 ? 'طلبتين لسه شغّالين' : `${count} طلبات لسه شغّالة`;
   if (text) {
-    const codes = orders.map((order) => order.id).filter(Boolean).join('، ');
-    text.textContent = `حذف البيانات بيشيل حسابك من الجهاز بس، ومش بيلغي الطلب. `
-      + `عندك ${orders.length === 1 ? 'طلب' : orders.length + ' طلبات'} لسه شغّالة`
-      + (codes ? ` (${codes})` : '')
-      + '، وهتفضل عند المحل وتتسلّم عادي.';
+    text.textContent = 'حذف البيانات بيشيل حسابك من الجهاز بس، ومش بيلغي الطلب. '
+      + `عندك ${label}، وهيفضل عند المحل ويتسلّم عادي.`;
+  }
+  // أكواد الطلبات في سطر لوحدها باتجاه لاتيني عشان ما تتقطعش في نص الكود.
+  const codes = orders.map((order) => order && order.id).filter(Boolean);
+  let line = doc.querySelector('#dd-active-codes');
+  if (codes.length) {
+    if (!line) {
+      line = doc.createElement('p');
+      line.id = 'dd-active-codes';
+      line.className = 'muted small';
+      line.setAttribute('dir', 'ltr');
+      line.style.cssText = 'margin:4px 0 0;font-weight:700;letter-spacing:.4px';
+      box.appendChild(line);
+    }
+    line.textContent = codes.join(' · ');
+  } else if (line) {
+    line.remove();
   }
   box.hidden = false;
-  return orders.length;
+  return count;
 }
 
 export function confirmDelete(env = {}) {
