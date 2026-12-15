@@ -51,7 +51,10 @@
         }
         function watch() {
           if (document.documentElement.getAttribute('data-ready') === '1') { clear(); return; }
-          if (document.querySelector('main .list-row, main .item-card, main .slide, #item[data-state="found"], .skeleton-wrap .skeleton')) { clear(); }
+          var main = document.querySelector('main');
+          var shown = document.querySelector('main .list-row, main .item-card, main .slide, main .cart-line, #item[data-state="found"], .skeleton-wrap .skeleton');
+          var hasText = main && (main.innerText || '').trim().length > 60;
+          if (shown || hasText) { clear(); }
         }
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint);
         else paint();
