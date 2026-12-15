@@ -3,6 +3,7 @@ import { findItem } from '../data/items.js';
 import { addToCart, isFavorite, toggleFavorite } from '../store.js';
 import { discountBadge, boot, emptyState, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, stars, thumbStyle, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
+import { openViewer } from '../viewer.js';
 
 export function readId(search) {
   return new URLSearchParams(search || '').get('id');
@@ -20,10 +21,10 @@ export function galleryMarkup(item, category) {
   if (photos.length === 0) {
     return `<div class="thumb lg" style="${thumbStyle(category)}">${icon(category.icon)}</div>`;
   }
-  const main = `<div class="thumb lg" style="${thumbStyle(category)}"><img class="thumb-img" id="item-photo" src="${escapeHtml(photos[0])}" alt="${escapeHtml(item.name)}" referrerpolicy="no-referrer" loading="eager"></div>`;
+  const main = `<button class="thumb lg thumb-zoom" type="button" style="${thumbStyle(category)}" data-action="openViewer" data-index="0" aria-label="تكبير صورة ${escapeHtml(item.name)}"><img class="thumb-img" id="item-photo" src="${escapeHtml(photos[0])}" alt="${escapeHtml(item.name)}" referrerpolicy="no-referrer" loading="eager"></button>`;
   if (photos.length === 1) return main;
   const thumbs = photos.map((url, index) => (
-    `<button class="photo-thumb${index === 0 ? ' is-active' : ''}" type="button" data-action="showPhoto" data-src="${escapeHtml(url)}" aria-label="صورة ${index + 1}" aria-pressed="${index === 0 ? 'true' : 'false'}">`
+    `<button class="photo-thumb${index === 0 ? ' is-active' : ''}" type="button" data-action="openViewer" data-index="${index}" data-src="${escapeHtml(url)}" aria-label="تكبير صورة ${index + 1}" aria-pressed="${index === 0 ? 'true' : 'false'}">`
     + `<img src="${escapeHtml(url)}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async"></button>`
   )).join('');
   return `${main}<div class="photo-row" role="group" aria-label="صور الصنف">${thumbs}</div>`;
@@ -177,6 +178,7 @@ export async function init(env = {}) {
     if (action === 'addToCartFromDetail') addToCartFromDetail({ document: doc, storage }, button.dataset.id);
     if (action === 'toggleFavoriteFromDetail') toggleFavoriteFromDetail({ document: doc, storage }, button.dataset.id);
     if (action === 'showPhoto') showPhoto({ document: doc, button });
+    if (action === 'openViewer') openViewer({ document: doc, window: env.window ?? globalThis.window, photos: itemPhotos(item), index: Number(button.dataset.index || 0), title: item.name });
   });
   return { item: item.id };
 }

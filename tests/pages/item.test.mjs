@@ -45,7 +45,7 @@ test('تفاصيل العنصر: رقم غير موجود يعطي رسالة', 
   assert.match(document.querySelector('#item').textContent, /العنصر غير موجود/);
 });
 
-test('تفاصيل العنصر: ٣ صور تظهر كلها والصورة الكبيرة تتغير بالضغط', async () => {
+test('تفاصيل العنصر: ٣ صور تظهر كلها ودوسة على أي صورة بتفتح العارض الكبير', async () => {
   const { dom, document, storage } = loadPage('item.html');
   const photos = ['https://img/a.jpg', 'https://img/b.jpg', 'https://img/c.jpg'];
   applySheetData({
@@ -61,9 +61,13 @@ test('تفاصيل العنصر: ٣ صور تظهر كلها والصورة ال
   assert.deepEqual(thumbs.map((t) => t.querySelector('img').getAttribute('src')), photos);
   assert.equal(thumbs[0].getAttribute('aria-pressed'), 'true');
   click(dom, thumbs[2]);
-  assert.equal(document.querySelector('#item-photo').getAttribute('src'), photos[2], 'الصورة الكبيرة اتغيرت');
-  assert.equal(thumbs[2].getAttribute('aria-pressed'), 'true');
-  assert.equal(thumbs[0].getAttribute('aria-pressed'), 'false');
+  const viewer = document.querySelector('.viewer');
+  assert.ok(viewer, 'العارض الكبير اتفتح');
+  assert.equal(viewer.dataset.index, '2', 'بيبدأ من الصورة اللي اتضغطت');
+  assert.equal(document.querySelector('[data-field="viewer-count"]').textContent, '٣/٣');
+  assert.equal(document.querySelectorAll('.viewer-slide').length, 3, 'كل صور الصنف جوه العارض');
+  document.querySelector('[data-action="closeViewer"]').click();
+  assert.equal(document.querySelector('.viewer'), null, 'العارض اتقفل');
 });
 
 test('تفاصيل العنصر: صنف بصورة واحدة مايعملش صف صور', async () => {
