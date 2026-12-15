@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mapCatalog, catalogSettings } from '../assets/js/data/sheet.js';
+import { prepareData, dataSourceState, sheetOrders, clearCache, applySheetData } from '../assets/js/data/live.js';
+import { ITEMS } from '../assets/js/data/items.js';
+import { CATEGORIES } from '../assets/js/data/categories.js';
+import { DATA } from '../assets/js/config.js';
+
+const PAYLOAD = {
+  ok: true,
+  data: {
+    items: [
+      { code: '31', name: 'كنافة مكسرات', category: '3', price: '', oldPrice: '', rating: '', description: '', unit: 'كيلو', imageUrl: 'https://img/31.jpg' },
+      { code: '72', name: 'كورنيه', category: '8', price: '25', oldPrice: '30', rating: '4.5', description: 'شيكولاتة', unit: 'قطعة', imageUrl: 'https://img/72.jpg' },
+    ],
+    categories: [
+      { code: '3', name: 'قسم الكنافة', icon: 'box', color1: '#fde68a', color2: '#fff' },
+      { code: '8', name: 'شيكولاتة', icon: 'heart', color1: '#eee', color2: '#fff' },
+    ],
+    offers: [
+      { code: '1', name: 'خصم الكنافه', type: 'نسبة', value: '10', scope: 'كل المتجر', target: 'الكل', start: '2026-12-14', end: '2099-12-18', status: 'مفعّل', description: '', imageUrl: '' },
+      { code: '2', name: 'عرض الجمعه', type: 'سعر', value: '20', scope: 'صنف', target: '72', start: '', end: '', status: 'مفعّل', description: '', imageUrl: '' },
+    ],
+    ads: [{ code: '1', text: 'أهلاً بيكم', imageUrl: '', link: '', order: '1', start: '', end: '', status: 'مفعّل' }],
+    settings: { welcomeText: 'أهلاً', shopPhone: '01013983753' },
+  },
+};
+
+const CATALOG_URL = 'https://example.test/api/exec';
+
+function fakeCatalog(payload, calls = []) {
+  const fetcher = async (url) => { calls.push(url); return { json: async () => payload }; };
+  fetcher.calls = calls;
+  return fetcher;
+}
+
+const restore = () => applySheetData({ items: [], categories: [], orders: [], settings: {} });
+
+test('الكتالوج: بيتحوّل لنفس شكل بيانات الورقة (كود نص، سعر رقم أو null)', () => {
+  const data = mapCatalog(PAYLOAD);
+  assert.equal(data.categories.length, 2);
+  assert.equal(data.categories[0].id, '3');
+  assert.equal(data.categories[0].name, 'قسم الكنافة');
+  assert.equal(data.items.length, 2);
+  assert.equal(data.items[0].id, '31');
+  assert.equal(data.items[0].price, null, 'صنف من غير سعر يبقى null مش صفر');
+  assert.equal(data.items[0].photo, 'https://img/31.jpg');
+  assert.equal(data.items[1].price, 25);
+  assert.equal(data.items[1].oldPrice, 30);
+  assert.equal(data.offers.length, 2);
+  assert.equal(data.offers[0].kind, 'percent');
+  assert.equal(data.offers[0].value, 10);
+  assert.equal(data.offers[1].kind, 'price');
+  assert.equal(data.ads.length, 1);
+  assert.equal(data.ads[0].text, 'أهلاً بيكم');
+  assert.equal(data.settings.shop_phone, '01013983753');
+  assert.deepEqual(data.orders, [], 'مفيش طلبات من الشيت خالص');
+});
+
+test('الكتالوج: إعدادات المتجر بتتقري من الـAPI', () => {
+  const settings = catalogSettings({ welcomeText: 'أهلاً', shopPhone: '0101', storeName: 'روز', delivery: '40', instagram: 'https://instagram.com/x' });
+  assert.equal(settings.welcome_text, 'أهلاً');
+  assert.equal(settings.shop_phone, '0101');
+  assert.equal(settings.shop_name, 'روز');
+  assert.equal(settings.delivery_fee, '40');
+  assert.equal(settings.instagram, 'https://instagram.com/x');
+});
+
+test('الكتالوج: المتجر بيحمّل من الـAPI ومن غير أي طلبات من الشيت', async () => {
+  restore();
+  clearCache();
+  const fetcher = fakeCatalog(PAYLOAD);
+  const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 0 } });
+  assert.equal(state.status, 'live');
+  assert.equal(fetcher.calls.length, 1);
+  assert.match(fetcher.calls[0], /\?action=public\.catalog$/, 'لازم يطلب public.catalog');
+  assert.equal(ITEMS.length, 2);
+  assert.equal(CATEGORIES.length, 2);
+  assert.equal(sheetOrders().length, 0, 'مفيش قراءة لتبويب الطلبات');
+  assert.equal(ITEMS[0].name, 'كنافة مكسرات');
+  restore();
+});
+
+test('الكتالوج: لو الـAPI وقع مفيش منتجات وهمية وحالة خطأ ظاهرة', async () => {
+  restore();
+  clearCache();
+  const fetcher = async () => { throw new Error('offline'); };
+  const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 0 } });
+  assert.equal(state.status, 'error');
+  assert.equal(ITEMS.length, 0);
+  assert.equal(CATEGORIES.length, 0);
+  assert.equal(dataSourceState().status, 'error');
+});
+
+test('الكتالوج: رد فيه ok=false بيتعامل كخطأ', async () => {
+  restore();
+  clearCache();
+  const fetcher = fakeCatalog({ ok: false, error: 'ممنوع' });
+  const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 0 } });
+  assert.equal(state.status, 'error');
+  assert.match(state.message, /ممنوع/);
+  restore();
+});
+
+test('الإعدادات: المتجر مربوط بكتالوج الـAPI ومش بيقرا تبويب الطلبات', () => {
+  assert.match(DATA.catalog, /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/);
+  assert.equal(DATA.orders, undefined, 'ممنوع يفضل رابط تبويب الطلبات');
+  assert.equal(DATA.products, undefined, 'المنتجات بقت من الـAPI');
+});

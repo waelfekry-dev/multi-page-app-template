@@ -3,7 +3,7 @@
 import { DATA, SOCIAL } from '../config.js';
 import { ITEMS } from './items.js';
 import { CATEGORIES } from './categories.js';
-import { loadSheetData, SheetError } from './sheet.js';
+import { loadSheetData, mapCatalog, SheetError } from './sheet.js';
 
 const CACHE_KEY = 'demo-app:sheet-cache';
 
@@ -152,6 +152,7 @@ export function clearCache() {
 
 export function readDataConfig(overrides = {}) {
   return {
+    catalog: '',
     products: '',
     categories: '',
     orders: '',
@@ -164,6 +165,10 @@ export function readDataConfig(overrides = {}) {
 // تُستدعى في أول init لكل صفحة. بلا روابط مضبوطة تبقى البيانات التجريبية كما هي.
 export async function prepareData(env = {}) {
   const config = readDataConfig(env.dataConfig || {});
+  // المسار الأساسي: كتالوج الـAPI. مفيش قراءة لتبويب «الطلبات» من المتجر خالص.
+  if (config.catalog) {
+    return prepareFromCatalog(config, env);
+  }
   const urls = {
     products: config.products,
     categories: config.categories,
@@ -206,6 +211,46 @@ export async function prepareData(env = {}) {
     state.message = error instanceof SheetError ? error.message : 'تعذر الوصول إلى بيانات المتجر.';
     state.loadedAt = Date.now();
     // مفيش أي منتج وهمي يظهر للزبون: لو الورقة وقعت ومن غير نسخة محفوظة، بنفضّى الكتالوج.
+    replaceContents(ITEMS, []);
+    replaceContents(CATEGORIES, []);
+    return dataSourceState();
+  }
+}
+
+async function prepareFromCatalog(config, env) {
+  const inBrowser = typeof globalThis.window !== 'undefined' && typeof globalThis.window.fetch === 'function';
+  const fetcher = env.fetch || (inBrowser ? globalThis.window.fetch.bind(globalThis.window) : null);
+  if (typeof fetcher !== 'function') {
+    state.status = 'demo';
+    state.message = '';
+    return dataSourceState();
+  }
+  const url = `${config.catalog}${config.catalog.indexOf('?') >= 0 ? '&' : '?'}action=public.catalog`;
+  try {
+    const response = await fetcher(url, { method: 'GET' });
+    const payload = await response.json();
+    if (!payload || payload.ok !== true) {
+      throw new SheetError('products', [(payload && payload.error) || 'رد غير مفهوم من كتالوج المتجر']);
+    }
+    const data = mapCatalog(payload);
+    applySheetData(data);
+    writeCache(data);
+    state.status = 'live';
+    state.message = '';
+    state.loadedAt = Date.now();
+    return dataSourceState();
+  } catch (error) {
+    const cached = readCache(config.cacheMinutes);
+    if (cached) {
+      applySheetData(cached);
+      state.status = 'cached';
+      state.message = error instanceof SheetError ? error.message : 'تعذر تحديث بيانات المتجر.';
+      state.loadedAt = Date.now();
+      return dataSourceState();
+    }
+    state.status = 'error';
+    state.message = error instanceof SheetError ? error.message : 'تعذر الوصول إلى بيانات المتجر.';
+    state.loadedAt = Date.now();
     replaceContents(ITEMS, []);
     replaceContents(CATEGORIES, []);
     return dataSourceState();

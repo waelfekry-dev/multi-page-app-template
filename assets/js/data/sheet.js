@@ -474,3 +474,99 @@ export function driverPhoneFrom(settings) {
   const raw = String((settings && settings.driver_phone) || '').replace(/[^0-9+]/g, '');
   return raw.length >= 8 ? raw : '';
 }
+
+// ---------- كتالوج المتجر من الـAPI ----------
+// الرد: {ok:true, data:{items, categories, offers, ads, settings}} بمفاتيح camelCase.
+// بنحوّله لصفوف بنفس أسماء أعمدة الورقة، وبعدها بنستخدم نفس المحوّلات، فالشكل الداخلي ما بيتغيرش.
+export function catalogRows(payload) {
+  const data = (payload && payload.data) || payload || {};
+  const num = (value) => {
+    const text = String(value == null ? '' : value).replace(/[^0-9.]/g, '');
+    const number = Number(text);
+    return text && Number.isFinite(number) ? number : null;
+  };
+  const categories = (data.categories || []).map((row) => ({
+    id: String(row.code == null ? '' : row.code),
+    name: String(row.name || ''),
+    icon: String(row.icon || ''),
+    color_a: String(row.color1 || ''),
+    color_b: String(row.color2 || ''),
+  }));
+  const items = (data.items || []).map((row) => {
+    const item = {
+      id: String(row.code == null ? '' : row.code),
+      name: String(row.name || ''),
+      category: String(row.category == null ? '' : row.category),
+      description: String(row.description || ''),
+      unit: String(row.unit || ''),
+      photo: String(row.imageUrl || ''),
+    };
+    // الحقول الرقمية الفاضية بتتبعت نص فاضي، عشان محوّل الورقة يعتبرها «مفيش قيمة» مش خطأ.
+    const price = num(row.price);
+    const oldPrice = num(row.oldPrice);
+    const rating = num(row.rating);
+    item.price = price === null ? '' : price;
+    item.old_price = oldPrice === null ? '' : oldPrice;
+    item.rating = rating === null ? '' : rating;
+    return item;
+  });
+  const offers = (data.offers || []).map((row) => ({
+    id: String(row.code == null ? '' : row.code),
+    name: String(row.name || ''),
+    kind: String(row.type || ''),
+    value: num(row.value),
+    scope: String(row.scope || ''),
+    target: String(row.target || ''),
+    starts: String(row.start || ''),
+    ends: String(row.end || ''),
+    status: String(row.status || ''),
+    description: String(row.description || ''),
+    photo: String(row.imageUrl || ''),
+  }));
+  const ads = (data.ads || []).map((row) => ({
+    id: String(row.code == null ? '' : row.code),
+    text: String(row.text || ''),
+    photo: String(row.imageUrl || ''),
+    link: String(row.link || ''),
+    order: num(row.order),
+    starts: String(row.start || ''),
+    ends: String(row.end || ''),
+    status: String(row.status || ''),
+  }));
+  return { categories, items, offers, ads, settings: catalogSettings(data.settings) };
+}
+
+// إعدادات الـAPI: بنقبل المفاتيح اللي عليه دلوقتي وأي مفاتيح متجر تانية لو ظهرت بعدين.
+export function catalogSettings(raw) {
+  const settings = {};
+  const source = raw || {};
+  const put = (key, value) => {
+    const text = String(value == null ? '' : value).trim();
+    if (key && text) settings[key] = text;
+  };
+  put('welcome_text', source.welcomeText);
+  put('shop_phone', source.shopPhone);
+  put('shop_name', source.storeName || source.shopName || source.name);
+  put('shop_desc', source.storeDesc || source.description);
+  put('shop_logo', source.logo || source.logoUrl);
+  put('shop_address', source.address);
+  put('order_whatsapp', source.whatsapp || source.orderWhatsapp);
+  put('delivery_fee', source.delivery || source.deliveryFee);
+  put('facebook', source.facebook);
+  put('instagram', source.instagram);
+  put('tiktok', source.tiktok);
+  return settings;
+}
+
+export function mapCatalog(payload) {
+  const rows = catalogRows(payload);
+  const categories = mapCategories(rows.categories);
+  return {
+    categories,
+    items: mapProducts(rows.items, categories),
+    offers: mapOffers(rows.offers),
+    ads: mapAds(rows.ads),
+    settings: rows.settings,
+    orders: [],
+  };
+}

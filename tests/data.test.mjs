@@ -34,6 +34,7 @@ function fakeFetcher(map) {
 }
 
 const URLS = {
+  catalog: '',
   categories: 'https://example.test/categories.csv',
   products: 'https://example.test/products.csv',
   orders: 'https://example.test/orders.csv',
@@ -150,7 +151,7 @@ test('تغيّر شكل الورقة في المصدر الحقيقي يُعام
 test('بلا روابط مضبوطة يعمل التطبيق ببيانات العرض بلا أي طلب شبكة', async () => {
   restoreDemo();
   const fetcher = fakeFetcher({});
-  const state = await prepareData({ fetch: fetcher, dataConfig: { products: '', categories: '', orders: '' } });
+  const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: '', products: '', categories: '', orders: '' } });
   assert.equal(state.status, 'demo');
   assert.equal(fetcher.calls.length, 0);
   assert.equal(ITEMS.length, 24);

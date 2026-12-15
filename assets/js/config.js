@@ -10,12 +10,9 @@ export const APP = {
 // مصدر البيانات: انشر أوراق Google Sheets بصيغة CSV وضع روابطها هنا.
 // اتركها فارغة ليعمل التطبيق ببيانات العرض المرفقة في assets/js/data/.
 export const DATA = {
-  products: 'https://docs.google.com/spreadsheets/d/17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw/gviz/tq?tqx=out:csv&gid=895020995',
-  categories: 'https://docs.google.com/spreadsheets/d/17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw/gviz/tq?tqx=out:csv&gid=1005415248',
-  orders: 'https://docs.google.com/spreadsheets/d/17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw/gviz/tq?tqx=out:csv&gid=579636179',
-  offers: 'https://docs.google.com/spreadsheets/d/17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw/gviz/tq?tqx=out:csv&sheet=%D8%A7%D9%84%D8%B9%D8%B1%D9%88%D8%B6',
-  ads: 'https://docs.google.com/spreadsheets/d/17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw/gviz/tq?tqx=out:csv&sheet=%D8%A7%D9%84%D8%A5%D8%B9%D9%84%D8%A7%D9%86%D8%A7%D8%AA',
-  settings: 'https://docs.google.com/spreadsheets/d/17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw/gviz/tq?tqx=out:csv&sheet=%D8%A7%D9%84%D8%A5%D8%B9%D8%AF%D8%A7%D8%AF%D8%A7%D8%AA',
+  // كتالوج المتجر من خدمة الـAPI (منتجات، أقسام، عروض، إعلانات، نصوص المتجر).
+  // المتجر ما بيقراش تبويب «الطلبات» ولا أي تبويب في الشيت مباشرة.
+  catalog: 'https://script.google.com/macros/s/AKfycbwOyPUIAkYYDoHBXk7xQOrtvqbVWdb7NSmu-QSaflAN_R9t9hWDslJtEmMelJnkOLeU/exec',
   cacheMinutes: 10,
 };
 
