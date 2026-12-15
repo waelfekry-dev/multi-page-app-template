@@ -600,6 +600,8 @@ export function catalogSettings(raw) {
   put('facebook', source.facebook);
   put('instagram', source.instagram);
   put('tiktok', source.tiktok);
+  put('instapay_address', source.instapay || source.instaPay);
+  put('vodafone_cash_number', source.vodafoneCash || source.vodafone_cash_number);
   return settings;
 }
 
