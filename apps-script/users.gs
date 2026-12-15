@@ -899,7 +899,11 @@ function issueToken(phone) {
   var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   var tab = sessionsSheet();
   pruneSessions(tab);
-  tab.appendRow([token, String(phone), new Date().toISOString(), String(Date.now() + TOKEN_TTL_MS)]);
+  // عمود الرقم لازم يبقى نص: appendRow بيفسّر «01000000155» كرقم فالصفر في الأول بيضيع.
+  var row = tab.getLastRow() + 1;
+  var range = tab.getRange(row, 1, 1, 4);
+  range.setNumberFormat('@');
+  range.setValues([[token, String(phone), new Date().toISOString(), String(Date.now() + TOKEN_TTL_MS)]]);
   try { CacheService.getScriptCache().put('tok:' + token, String(phone), 21600); } catch (err) { /* الكاش اختياري */ }
   return token;
 }
@@ -960,7 +964,7 @@ function renameTokensPhone(oldPhone, newPhone) {
   var moved = 0;
   for (var i = 0; i < values.length; i += 1) {
     if (normalizePhone(values[i][1]) !== normalizePhone(oldPhone)) continue;
-    tab.getRange(i + 2, 2).setValue(String(newPhone));
+    tab.getRange(i + 2, 2).setNumberFormat('@').setValue(String(newPhone));
     try { CacheService.getScriptCache().put('tok:' + String(values[i][0] || ''), String(newPhone), 21600); } catch (err) { /* الكاش اختياري */ }
     moved += 1;
   }
