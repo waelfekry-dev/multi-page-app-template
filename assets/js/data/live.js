@@ -346,17 +346,26 @@ function refreshInBackground(config, env) {
       state.loadedAt = Date.now();
       return data;
     } catch (error) {
-      const age = state.loadedAt ? Date.now() - state.loadedAt : Infinity;
-      if (age > 30 * 60 * 1000) {
-        state.status = 'cached';
-        state.message = error instanceof SheetError ? error.message : 'تعذر تحديث بيانات المتجر.';
-      }
+      // التحديث فشل: ساعتها بس بنقول للعميل إن اللي على الشاشة نسخة محفوظة.
+      state.status = 'cached';
+      state.message = error instanceof SheetError ? error.message : 'تعذر تحديث بيانات المتجر.';
+      showCachedBanner();
       return null;
     } finally {
       state.refreshing = false;
     }
   })();
   return state.refreshPromise;
+}
+
+// بعد فشل التحديث في الخلفية: بنحدّث البانر في الصفحة الحالية لو موجودة.
+function showCachedBanner() {
+  if (typeof globalThis.window === 'undefined' || !globalThis.window.document) return false;
+  try {
+    return renderDataSourceBanner(globalThis.window.document, globalThis.window.location.href);
+  } catch (error) {
+    return false;
+  }
 }
 
 export function pendingRefresh() {
@@ -396,8 +405,10 @@ async function prepareFromCatalog(config, env) {
   const entry = fresh || readCacheEntry(Infinity);
   if (entry) {
     applySheetData(entry.data);
-    state.status = fresh ? 'live' : 'cached';
-    state.message = fresh ? '' : 'بينعرض آخر نسخة محفوظة، وبيتحدّث في الخلفية.';
+    // نسخة قديمة شوية مش مشكلة: بنعرضها كأنها حية وبنحدّث في الخلفية.
+    // التحذير بيظهر بس لو التحديث فشل فعلًا (شوف refreshInBackground).
+    state.status = 'live';
+    state.message = '';
     state.loadedAt = entry.at;
     const age = Date.now() - entry.at;
     if (!env.noRefresh && age > 60 * 1000) refreshInBackground(config, env);

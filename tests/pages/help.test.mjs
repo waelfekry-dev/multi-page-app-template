@@ -7,9 +7,13 @@ test('المساعدة: تعرض الأسئلة الشائعة وتعدّها', 
   const { document, storage } = loadPage('help.html');
   const total = await init({ document, storage, load: noLoad });
 
-  assert.equal(total, 6);
-  assert.equal(document.querySelector('#faq-count').textContent, '6');
-  assert.equal(document.querySelectorAll('#faq details').length, 6);
+  const count = document.querySelectorAll('#faq details').length;
+  assert.ok(count >= 8, 'الأسئلة الشائعة لازم تغطي الطلب والتوصيل والدفع والاسترجاع');
+  assert.equal(total, count);
+  assert.equal(document.querySelector('#faq-count').textContent, String(count));
+  // أسئلة المحل الحقيقية مش أسئلة قالب.
+  const text = document.querySelector('#faq').textContent;
+  ['التوصيل', 'الاسترجاع', 'أدفع', 'عند الطلب'].forEach((word) => assert.match(text, new RegExp(word)));
 });
 
 test('المساعدة: مفيش كلام عن «القالب» في صفحة بيشوفها الزبون', () => {

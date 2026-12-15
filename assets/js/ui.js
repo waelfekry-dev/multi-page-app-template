@@ -521,8 +521,23 @@ export function wireKeyboardScroll(doc) {
   return true;
 }
 
+// الكيبورد بيفتح؟ بنخفي الشريط السفلي عشان ما يغطيش الخانة المكتوب فيها.
+export function watchKeyboard(doc) {
+  if (!doc || !doc.body) return false;
+  const view = doc.defaultView;
+  if (!view || !view.visualViewport) return false;
+  const base = view.visualViewport.height;
+  const apply = () => {
+    const shrunk = base - view.visualViewport.height > 140;
+    doc.body.classList.toggle('kb-open', shrunk);
+  };
+  view.visualViewport.addEventListener('resize', apply);
+  return true;
+}
+
 export function boot(doc, storage, pageId, options = {}) {
   if (doc && doc.documentElement) doc.documentElement.dataset.ready = '1';
+  watchKeyboard(doc);
   fitTopbarTitle(doc);
   // الخط العربي بيوصل بعد الرسم، فبنعيد الضبط لما يجهز وكمان بعد تحميل الصفحة.
   if (doc.fonts && doc.fonts.ready && typeof doc.fonts.ready.then === 'function') {

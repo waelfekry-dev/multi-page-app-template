@@ -86,7 +86,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 .app {
   max-width: 560px;
   margin: 0 auto;
+  /* dvh بيتعامل مع شريط العنوان والكيبورد على الموبايل؛ vh احتياطي للمتصفحات القديمة. */
   min-height: 100vh;
+  min-height: 100dvh;
   /* مساحة سفلية تساوي ارتفاع شريط التنقل + بعده عن الحافة + هامش + المنطقة الآمنة، فلا يُغطى أي محتوى */
   padding: 0 14px calc(var(--nav-h) + var(--nav-offset) + 40px + env(safe-area-inset-bottom, 0px));
 }
@@ -935,3 +937,11 @@ body[data-page="instapay"] main { padding-bottom: calc(var(--nav-h) + var(--nav-
 .form .field { scroll-margin-bottom: 160px; }
 .form { padding-bottom: 120px; }
 @media (max-height: 720px) { .form { padding-bottom: 160px; } }
+
+
+/* ===== الكيبورد على الموبايل ===== */
+/* لما الكيبورد يفتح (adjustResize) الشريط السفلي بيغطي الخانة المكتوب فيها، فبنخفيه. */
+body.kb-open .bottomnav { display: none; }
+body.kb-open .app { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+/* نفس الحكاية للشريط اللي في صفحات الدفع (لو موجود بشكل ثابت). */
+body.kb-open .paybar { position: static; }

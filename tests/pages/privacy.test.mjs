@@ -7,7 +7,8 @@ test('الخصوصية: الصفحة بتفتح وفيها شرح البيانا
   const { document, storage } = loadPage('privacy.html');
   await init({ document, storage, load: noLoad });
   const text = document.querySelector('main').textContent;
-  assert.match(text, /البيانات اللي التطبيق بيحتفظ بها/);
-  assert.match(text, /الطلبات/);
+  assert.match(text, /البيانات اللي بنحتفظ بها/);
+  assert.match(text, /الطلبات|الطلب/);
+  assert.match(text, /واتساب/);
   assert.ok(document.querySelector('a[href="delete-data.html"]'), 'رابط صفحة حذف البيانات');
 });

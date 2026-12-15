@@ -171,3 +171,17 @@ test('كاش قديم (أكتر من دقيقة): بيترسم مع تنبيه �
   });
   clearCache();
 });
+
+test('الكتالوج: بانر «بيانات محفوظة» ما يظهرش لمجرد إن النسخة المحفوظة قديمة', async () => {
+  const { prepareData, clearCache, dataSourceState } = await import('../assets/js/data/live.js');
+  clearCache();
+  // نسخة محفوظة قديمة (ساعتين) في التخزين المحلي
+  const { loadPage } = await import('./helpers/dom.mjs');
+  const store = loadPage('index.html').storage;
+  const payload = { ok: true, data: { items: [{ code: '1', name: 'إكلير', category: '1', price: '' }], categories: [{ code: '1', name: 'شرقي' }], offers: [], ads: [], settings: {} } };
+  store.setItem('demo-app:catalog-cache:v2', JSON.stringify({ v: 2, source: 'catalog', at: Date.now() - 2 * 60 * 60 * 1000, data: payload.data }));
+  const fetcher = async () => ({ ok: true, json: async () => payload });
+  const state = await prepareData({ fetch: fetcher, seed: false, dataConfig: { catalog: 'https://example.test/exec', cacheMinutes: 10 } });
+  assert.equal(state.status, 'live', 'النسخة القديمة بتتعرض كأنها حية والتحذير مايظهرش');
+  clearCache();
+});
