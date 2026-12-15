@@ -48,7 +48,6 @@ public class MainActivity extends Activity {
     // منتقي الملفات: من غيره <input type="file"> ما بيفتحش حاجة جوه التطبيق (رفع صورة التحويل).
     private static final int REQUEST_FILE_CHOOSER = 4201;
     private ValueCallback<Uri[]> fileCallback;
-    private Uri cameraOutputUri;
     private int versionCode = 1;
 
     @Override
@@ -311,7 +310,9 @@ public class MainActivity extends Activity {
         String lower = url.toLowerCase();
         boolean external = lower.startsWith("whatsapp:") || lower.startsWith("tel:") || lower.startsWith("mailto:")
                 || lower.startsWith("sms:") || lower.startsWith("intent:") || lower.startsWith("market:")
-                || lower.startsWith("upi:") || lower.contains("wa.me/") || lower.contains("api.whatsapp.com");
+                || lower.startsWith("upi:") || lower.contains("wa.me/") || lower.contains("api.whatsapp.com")
+                || lower.contains("facebook.com") || lower.contains("fb.com") || lower.contains("instagram.com")
+                || lower.contains("tiktok.com") || lower.contains("vm.tiktok.com");
         if (!external) return false;
         try {
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));

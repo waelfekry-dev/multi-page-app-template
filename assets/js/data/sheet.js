@@ -412,6 +412,35 @@ export function offerScope(offer) {
   return { kind: 'target', target: scope };
 }
 
+// مطابقة هدف العرض: بالكود أو بالاسم، مع تطبيع عربي (شيل «ال» والهمزات والتشكيل والمسافات).
+// عشان عرض مكتوب فيه «التورت» يلاقي قسم اسمه «التورته والجاتوهات».
+export function offerTargetMatches(target, candidate) {
+  const norm = (value) => String(value == null ? '' : value)
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+    .replace(/^ال/, '')
+    .trim();
+  const a = norm(target);
+  const b = norm(candidate);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  // الأقصر لازم يبقى ٣ حروف على الأقل عشان ما يحصلش تطابق عشوائي.
+  if (a.length >= 3 && b.startsWith(a)) return true;
+  if (b.length >= 3 && a.startsWith(b)) return true;
+  // كلمة كاملة جوه الاسم: «الكنافه» تلاقي «قسم الكنافة».
+  const bare = (word) => word.replace(/^ال/, '');
+  const wordsA = a.split(' ').map(bare).filter((word) => word.length >= 3);
+  const wordsB = b.split(' ').map(bare).filter((word) => word.length >= 3);
+  return wordsA.some((word) => wordsB.includes(word));
+}
+
 export function offerForItem(item, offers, categories = [], today = new Date()) {
   const active = (offers || []).filter((offer) => isActiveRow(offer, today) && offer.value > 0);
   const category = (categories || []).find((entry) => entry.id === item.category);
@@ -419,9 +448,10 @@ export function offerForItem(item, offers, categories = [], today = new Date()) 
   const matches = (offer) => {
     const { kind, target } = offerScope(offer);
     if (kind === 'all') return true;
-    if (kind === 'item') return isAllTarget(target) || target === item.id || target === item.name;
-    if (kind === 'category') return Boolean(category) && (isAllTarget(target) || target === category.id || target === category.name);
-    return target === item.id || target === item.name || Boolean(category) && (target === category.id || target === category.name);
+    const hit = (...candidates) => candidates.some((value) => offerTargetMatches(target, value));
+    if (kind === 'item') return isAllTarget(target) || hit(item.id, item.name);
+    if (kind === 'category') return Boolean(category) && (isAllTarget(target) || hit(category.id, category.name));
+    return hit(item.id, item.name) || Boolean(category) && hit(category.id, category.name);
   };
   const rank = (offer) => {
     const kind = offerScope(offer).kind;

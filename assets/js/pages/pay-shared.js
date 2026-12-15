@@ -213,6 +213,70 @@ async function submitOrderOnce(env, method) {
   return { ok: true, order };
 }
 
+// سبب الفشل بيتفضل مكتوب تحت الزرار: التوست بيختفي بعد ثانية، والعميل لازم يشوف السبب.
+export function payErrorText(result) {
+  if (!result) return '';
+  switch (result.reason) {
+    case 'auth': return 'انتهت جلستك. سجّل الدخول تاني وابعت الطلب.';
+    case 'network': return 'الطلب ما اتبعتش. راجع النت واضغط تأكيد تاني.';
+    case 'remote': return result.error || 'الخدمة ما استلمتش الطلب. جرّب تاني.';
+    case 'storage': return 'مساحة التخزين على الجهاز مليانة. امسح الكاش وجرّب تاني.';
+    case 'price': return 'فيه أصناف سعرها لسه ما اتحددش. ارجع لصفحة تأكيد الطلب ووافق على تحديد السعر الأول.';
+    case 'address': return 'أكد عنوان التوصيل الأول.';
+    case 'payment': return 'اختار طريقة الدفع الأول.';
+    case 'empty': return 'السلة فاضية.';
+    default: return 'الطلب ما اتبعتش. جرّب تاني.';
+  }
+}
+
+// زرار «تأكيد الدفع»: نفس المنطق لكل صفحات الدفع (الدفع عند الاستلام، فودافون كاش، انستا باي).
+export function wireConfirmPay(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
+  const navigate = env.navigate ?? ((url) => { globalThis.location.assign(url); });
+  const method = env.method;
+  const info = PAY_METHODS[method];
+  const inner = env.env || {};
+  doc.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-action="confirmPay"]');
+    if (!button) return;
+    const numberInput = doc.querySelector('#pay-number');
+    const err = doc.querySelector('#pay-err');
+    const number = numberInput ? numberInput.value.trim() : '';
+    if (err) err.textContent = '';
+    if (info.needsNumber && !/^01[0-9]{9}$/.test(number)) {
+      if (err) err.textContent = 'اكتب رقم المحفظة اللي حوّلت منه (11 رقم).';
+      return;
+    }
+    let receipt = {};
+    if (info.needsReceipt) {
+      // صورة التحويل اختيارية: رفع الصور جوه تطبيق أندرويد مش مضمون، فالطلب بيكمّل برقم التحويل.
+      const state = receiptOf(doc);
+      if (state && state.status === 'preparing') {
+        if (err) err.textContent = 'استنى لحظة، الصورة بتتجهز.';
+        return;
+      }
+      if (state && state.status === 'ready' && state.photo) {
+        receipt = { photo: state.photo, name: state.name };
+      } else {
+        receipt = (await readReceipt(doc.querySelector('#pay-receipt'))) || {};
+      }
+    }
+    const result = await submitOrder({
+      document: doc,
+      storage,
+      navigate,
+      fetchImpl: inner.fetchImpl,
+      timeoutMs: inner.timeoutMs,
+      skipRemote: inner.skipRemote,
+      receipt: { number, photo: receipt.photo, name: receipt.name },
+    }, method);
+    // ممنوع نمسح الخطأ بعد الفشل: بنكتب السبب ونسيبه ظاهر.
+    if (err && result && result.ok === false) err.textContent = payErrorText(result);
+  });
+  return true;
+}
+
 // ===== صورة التحويل =====
 // أقصى مقاس بنبعته: صور الموبايل بتيجي 4000 بكسل وبتخلي الطلب تقيل أو يفشل.
 export const RECEIPT_MAX_PX = 1000;

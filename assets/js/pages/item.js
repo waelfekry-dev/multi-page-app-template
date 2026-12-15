@@ -51,7 +51,8 @@ export function renderItem(doc, item, category, storage) {
   // الوحدة تحدد خطوة الكمية: الأصناف بالكيلو تبدأ من نص كيلو.
   box.dataset.unit = item.unit === 'كيلو' ? 'كيلو' : 'قطعة';
   const start = box.dataset.unit === 'كيلو' ? 0.5 : 1;
-  if (!box.dataset.qty) box.dataset.qty = String(start);
+  // كل صنف بيبدأ بكميته الصح: نص كيلو للكيلو وواحد للقطعة (مايفضلش 0.5 من صنف كيلو سابق).
+  box.dataset.qty = String(start);
   const qty = Number(box.dataset.qty || start);
   const fav = isFavorite(storage, item.id);
   box.dataset.state = 'found';

@@ -362,7 +362,8 @@ function createOrder(params) {
     if (receipt.error) return { ok: false, error: receipt.error };
     var deliveryPhone = normalizePhone(params.customer_phone) || account;
     var addressText = String(params.address || '') + (params.notes ? ' — ملاحظات: ' + String(params.notes) : '');
-    var stamp = String(params.created_at || new Date().toISOString());
+    // وقت الطلب من السيرفر: وقت العميل ممكن يتلعب بيه في نافذة منع التكرار.
+    var stamp = new Date().toISOString();
     var values = lines.map(function (line) {
       var cells = new Array(width);
       for (var k = 0; k < width; k += 1) cells[k] = '';
@@ -654,7 +655,7 @@ function signup(params) {
   var password = String(params.password || '');
   if (!validPhone(phone)) return { ok: false, field: 'phone', error: 'رقم الموبايل لازم 11 رقماً ويبدأ بـ 010 أو 011 أو 012 أو 015.' };
   if (name.length < 2) return { ok: false, field: 'name', error: 'اكتب اسمك (حرفين على الأقل).' };
-  if (password.length < 4) return { ok: false, field: 'password', error: 'كلمة السر قصيرة (4 أحرف على الأقل).' };
+  if (password.length < 8) return { ok: false, field: 'password', error: 'كلمة السر قصيرة (8 أحرف على الأقل).' };
   // حد للتسجيل: 3 محاولات لكل رقم في الساعة و 20 تسجيل جديد للساعة على مستوى المتجر.
   pruneRateLimits();
   if (!rateLimit('signup-phone', phone, 3, 3600).ok) return { ok: false, field: 'phone', error: 'محاولات كثيرة على الرقم ده. جرّب بعد شوية.' };
@@ -712,7 +713,7 @@ function setPassword(params) {
   var current = String(params.current || '');
   var next = String(params.next || '');
   if (!validPhone(phone)) return { ok: false, field: 'phone', error: 'رقم الهاتف غير صحيح.' };
-  if (next.length < 4) return { ok: false, field: 'password', error: 'كلمة السر قصيرة (4 أحرف على الأقل).' };
+  if (next.length < 8) return { ok: false, field: 'password', error: 'كلمة السر قصيرة (8 أحرف على الأقل).' };
   // الجلسة بتحدد مين اللي بيغيّر: صاحب الحساب، أو المالك وهو بيعمل إعادة تعيين لحساب عميل.
   // رمز المالك لوحده مبقاش يقدر يغيّر كلمة سر أي رقم.
   var caller = phoneFromToken(params.token);
@@ -1203,9 +1204,10 @@ function myNotifications(params) {
   var labels = { new: 'تم استلام الطلب', preparing: 'طلبك قيد التجهيز', delivering: 'طلبك في الطريق', delivered: 'تم تسليم الطلب' };
   var list = result.orders.map(function (order) {
     var out = order.status === 'delivering';
-    var courier = String(order.courierName || '');
-    var courierPhone = String(order.driverPhone || '');
-    var courierRoute = String(order.courierRoute || '');
+    // بيانات المندوب بتظهر بس لما الطلب يبقى فعلاً في الطريق.
+    var courier = out ? String(order.courierName || '') : '';
+    var courierPhone = out ? String(order.driverPhone || '') : '';
+    var courierRoute = out ? String(order.courierRoute || '') : '';
     return {
       id: 'n-' + order.id, type: 'order', orderId: order.id,
       title: out ? 'المندوب خد طلبك وهو في الطريق' : (labels[order.status] || 'تحديث على الطلب'),
@@ -1363,6 +1365,10 @@ function createFeedback(params) {
   var type = String(params.type || '').trim();
   if (type !== 'شكوى' && type !== 'اقتراح') type = 'اقتراح';
   var phone = String(params.phone || '').replace(/[^0-9+]/g, '');
+  // حد معدل: 5 رسائل في الساعة للرقم و30 في الساعة للمتجر كله.
+  pruneRateLimits();
+  if (phone && !rateLimit('feedback-phone', phone, 5, 3600).ok) return { ok: false, error: 'بعثت رسائل كتير. جرّب بعد شوية.' };
+  if (!rateLimit('feedback-all', '-', 30, 3600).ok) return { ok: false, error: 'الخدمة مشغولة دلوقتي. جرّب بعد شوية.' };
   var lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
   try {

@@ -6,6 +6,7 @@ import { addUser, setUserPassword, verifyLogin, nextOrderId, randomDigits, readU
 import { hashPassword, passwordSalt } from '../assets/js/password.js';
 import { renderCategoryStrip, renderOffers } from '../assets/js/pages/home.js';
 import { applySheetData } from '../assets/js/data/live.js';
+import * as sheet from '../assets/js/data/sheet.js';
 
 const memStore = () => {
   const map = new Map();
@@ -88,4 +89,16 @@ test('الأمان: ألوان التصنيف من الشيت ما بتتزرع�
   renderCategoryStrip(document, box, [{ id: 'c-1', name: 'شرقي', icon: 'cake', a: 'red" onmouseover="alert(1)', b: '#fff' }]);
   const span = box.querySelector('.rail-ico');
   assert.equal(span.hasAttribute('onmouseover'), false);
+});
+
+test('العروض: هدف مكتوب بالاسم بيلاقي القسم مع تطبيع النص', () => {
+  const { offerForItem, offerTargetMatches } = sheet;
+  const cats = [{ id: '1', name: 'التورته والجاتوهات' }, { id: '3', name: 'قسم الكنافة' }];
+  const offers = [{ kind: 'percent', value: 1, scope: 'قسم', target: 'التورت', status: 'مفعّل' }];
+  const item = { id: '5', name: 'تورتة شوكولاتة', category: '1', price: 100 };
+  const found = offerForItem(item, offers, cats);
+  assert.ok(found, 'العرض لازم يلاقي القسم «التورته والجاتوهات» من هدف «التورت»');
+  assert.equal(offerTargetMatches('التورت', 'التورته والجاتوهات'), true);
+  assert.equal(offerTargetMatches('الكنافه', 'قسم الكنافة'), true);
+  assert.equal(offerTargetMatches('كورنيه', 'التورته والجاتوهات'), false);
 });

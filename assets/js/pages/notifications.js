@@ -48,7 +48,9 @@ export function renderNotifications(env = {}) {
 export function markAllRead(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
-  markNotificationsRead(storage, NOTIFICATIONS.map((item) => item.id));
+  // اللي على الشاشة فعلاً: إشعارات السيرفر لو موجودة، وإلا الثابتة.
+  const source = Array.isArray(doc.__notifications) && doc.__notifications.length ? doc.__notifications : NOTIFICATIONS;
+  markNotificationsRead(storage, source.map((item) => item.id));
   toast(doc, 'تم تعليم الكل كمقروء');
   return renderNotifications({ document: doc, storage });
 }
