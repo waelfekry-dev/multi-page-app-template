@@ -4,7 +4,7 @@ export const APP = {
   versionCode: 1,
   // ملف الإصدار المنشور: بيتقرأ عشان صفحة الحساب تقول «فيه تحديث جديد» لما ينزل إصدار.
   versionUrl: 'https://waelfekry-dev.github.io/multi-page-app-template/android/version.json',
-  description: 'قالب تطبيق متجر بصفحات مستقلة: تصفح، بحث، مفضلة، سلة، طلب، حساب وإعدادات.',
+  description: 'متجر إلكتروني: تصفح التصنيفات، بحث، مفضلة، سلة، إتمام طلب، حساب وإعدادات.',
 };
 
 // مصدر البيانات: انشر أوراق Google Sheets بصيغة CSV وضع روابطها هنا.

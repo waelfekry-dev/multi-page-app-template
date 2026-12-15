@@ -83,7 +83,7 @@
 | `favorites.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
 | `feedback.html` | رجوع للرئيسية | رابط صفحة | `index.html` | `feedback.html` |
 | `help.html` | تصفح العناصر | رابط صفحة | `items.html` | `help.html` |
-| `help.html` | حول القالب | رابط صفحة | `about.html` | `help.html` |
+| `help.html` | الشكاوى والاقتراحات | رابط صفحة | `feedback.html` | `help.html` |
 | `item.html` | مشاركة | إجراء داخل الصفحة | `shareStore()` | `assets/js/ui.js` |
 | `items.html` |  | رابط صفحة | `item.html` | `items.html` |
 | `items.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
