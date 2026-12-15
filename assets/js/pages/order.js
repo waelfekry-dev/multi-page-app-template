@@ -66,7 +66,7 @@ export function renderOrder(env = {}) {
     `<div class="line"><span>الاسم</span><span>${escapeHtml(order.address.name)}</span></div>`,
     `<div class="line"><span>الهاتف</span><span>${escapeHtml(order.address.phone)}</span></div>`,
     `<div class="line"><span>العنوان</span><span>${escapeHtml(order.address.address)}</span></div>`,
-    `<div class="line"><span>الدفع</span><span>${PAYMENT_LABELS[order.payment] || order.payment}</span></div>`,
+    `<div class="line"><span>الدفع</span><span>${escapeHtml(PAYMENT_LABELS[order.payment] || order.payment || '')}</span></div>`,
     '</div>',
     '<div class="timeline" style="margin-top:18px">',
     ...STEPS.map((step, index) => {

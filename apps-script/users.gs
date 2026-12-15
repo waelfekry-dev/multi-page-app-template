@@ -141,12 +141,8 @@ function handle(e, params) {
   } catch (err) {
     result = serviceError(err);
   }
-  var json = JSON.stringify(result);
-  var callback = params.callback;
-  if (callback && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(callback)) {
-    return ContentService.createTextOutput(callback + '(' + json + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);
-  }
-  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+  // مفيش JSONP: الرد JSON بس. الواجهة بتقرا بـfetch وCORS مش محتاج callback.
+  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
 }
 
 // تسجيل طلب جديد في تبويب «الطلبات»: صف لكل صنف في الطلب.
@@ -327,7 +323,19 @@ function createOrder(params) {
     var nowMs = Date.now();
     // منع التكرار بطريقتين: نفس كود الطلب، أو نفس الحساب ونفس الأصناف والكميات وطريقة الدفع
     // خلال 10 دقايق (لو العميل جرّب تاني بعد فشل الإرسال والكود اتغيّر).
-    var fingerprint = orderFingerprint(account, params.payment || 'cod', lines);
+    // مفتاح إتمام الطلب: العميل بيبعته ثابت مع كل إعادة إرسال لنفس المحاولة.
+  // لو لقيناه متسجل، بنرجّع نفس رقم الطلب بدل ما نعمل طلب جديد.
+  var idemKey = String(params.idempotency_key || '').trim();
+  if (idemKey && idemKey.length >= 8 && idemKey.length <= 128) {
+    try {
+      var idemCache = CacheService.getScriptCache();
+      var remembered = idemCache.get('idem:' + account + ':' + idemKey);
+      if (remembered) {
+        return { ok: true, id: String(remembered), rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
+      }
+    } catch (err) { /* الكاش اختياري */ }
+  }
+  var fingerprint = orderFingerprint(account, params.payment || 'cod', lines);
     var byOrder = {};
     var sameId = false;
     for (var i = 0; i < existing.length; i += 1) {
@@ -387,6 +395,9 @@ function createOrder(params) {
     var range = tab.getRange(tab.getLastRow() + 1, 1, values.length, width);
     range.setNumberFormat('@');
     range.setValues(values);
+    if (idemKey && idemKey.length >= 8 && idemKey.length <= 128) {
+      try { CacheService.getScriptCache().put('idem:' + account + ':' + idemKey, String(id), 21600); } catch (err) { /* الكاش اختياري */ }
+    }
     return { ok: true, id: id, rows: values.length, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
   } catch (err) {
     return serviceError(err, 'تعذر تسجيل الطلب. حاول تاني.');
@@ -1300,6 +1311,9 @@ function feedbackSheet() {
 
 // إجراء إعداد صريح: يتشغّل من صفحة الإعداد في التطبيق عشان التبويب يبقى موجود بالعناوين قبل أول رسالة.
 function setupFeedback(params) {
+  // إعداد التبويب إجراء مالك بس.
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, code: 'forbidden', error: gate.error };
   var lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
   try {

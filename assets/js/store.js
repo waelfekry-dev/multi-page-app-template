@@ -42,20 +42,36 @@ export function writeCart(storage, lines) {
   return lines;
 }
 
+// نفس حدود السيرفر: الكمية من 0.5 لـ20 وبخطوة نص، ومفيش سالب ولا NaN.
+export const MAX_LINE_QTY = 20;
+
+export function cleanQty(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return null;
+  const steps = Math.round(number * 2);
+  if (Math.abs(steps - number * 2) > 1e-9) return null;
+  if (steps / 2 > MAX_LINE_QTY) return MAX_LINE_QTY;
+  return steps / 2;
+}
+
 export function addToCart(storage, id, qty = 1) {
   // الصنف اللي «غير متوفر حاليًا» مش بيتضاف للسلة أصلًا.
   const item = findItem(id);
   if (item && item.unavailable) return { ok: false, error: 'الصنف ده غير متوفر حاليًا.' };
+  const amount = cleanQty(qty);
+  if (amount === null) return { ok: false, error: 'الكمية غير صحيحة.' };
   const lines = readCart(storage);
   const line = lines.find((entry) => entry.id === id);
-  if (line) line.qty += qty;
-  else lines.push({ id, qty });
+  if (line) line.qty = Math.min(MAX_LINE_QTY, cleanQty(line.qty + amount) ?? amount);
+  else lines.push({ id, qty: amount });
   writeCart(storage, lines);
   return { ok: true, lines };
 }
 
 export function setLineQty(storage, id, qty) {
-  const lines = readCart(storage).map((line) => (line.id === id ? { ...line, qty } : line));
+  const amount = cleanQty(qty);
+  if (amount === null) return readCart(storage);
+  const lines = readCart(storage).map((line) => (line.id === id ? { ...line, qty: amount } : line));
   return writeCart(storage, lines.filter((line) => line.qty > 0));
 }
 
@@ -430,6 +446,27 @@ export function readDelivery(storage) {
   };
 }
 
+// مفتاح إتمام الطلب (idempotency): واحد ثابت لكل محاولة دفع، فإعادة الإرسال ما تعملش طلب تاني.
+const IDEM_KEY = 'demo-app:idem';
+export function readIdempotencyKey(storage) {
+  try {
+    const current = storage.getItem(IDEM_KEY);
+    if (current) return current;
+    const bytes = new Uint8Array(12);
+    if (globalThis.crypto && globalThis.crypto.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+    const key = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    storage.setItem(IDEM_KEY, key);
+    return key;
+  } catch {
+    return '';
+  }
+}
+
+export function clearIdempotencyKey(storage) {
+  try { storage.removeItem(IDEM_KEY); return true; } catch { return false; }
+}
+
 export function writeDelivery(storage, patch = {}) {
   const current = readDelivery(storage);
   const next = {
@@ -439,6 +476,8 @@ export function writeDelivery(storage, patch = {}) {
     address: typeof patch.address === 'string' ? patch.address.trim() : current.address,
   };
   writeJson(storage, KEYS.delivery, next);
+  // أي تعديل في بيانات التوصيل يلغي تأكيد العنوان القديم.
+  try { storage.removeItem('demo-app:address-confirmed'); } catch { /* تجاهل */ }
   return next;
 }
 

@@ -1,4 +1,4 @@
-import { readSession, readDelivery, writeDelivery } from '../store.js';
+import { EGYPT_PHONE, readSession, readDelivery, writeDelivery } from '../store.js';
 import { boot, emptyState, escapeHtml, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 import { cartLines, totals, deliveryFee } from './cart.js';
@@ -29,6 +29,9 @@ export function confirmAddress(storage) {
   const delivery = readDelivery(storage);
   if (!delivery.name || !delivery.phone || !delivery.city || !delivery.address) {
     return { ok: false, error: 'كمّل عنوانك الأول من «تعديل البيانات».' };
+  }
+  if (!EGYPT_PHONE.test(String(delivery.phone).replace(/[^0-9]/g, ''))) {
+    return { ok: false, error: 'رقم التوصيل لازم 11 رقماً ويبدأ بـ 010 أو 011 أو 012 أو 015.' };
   }
   storage.setItem(ADDRESS_OK_KEY, '1');
   return { ok: true, delivery };

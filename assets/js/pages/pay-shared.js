@@ -1,4 +1,4 @@
-import { readSession, readDelivery, readSessionToken, addOrder, nextOrderId, signOut, writeDelivery, writeSessionToken, readPriceAck } from '../store.js';
+import { readSession, readDelivery, readSessionToken, addOrder, nextOrderId, signOut, writeDelivery, writeSessionToken, readPriceAck, readIdempotencyKey, clearIdempotencyKey } from '../store.js';
 import { createOrderRequest, usersApiEnabled } from '../data/users-api.js';
 import { cartLines, totals, deliveryFee } from './cart.js';
 import { escapeHtml, price, qtyLabel, toast } from '../ui.js';
@@ -172,6 +172,8 @@ async function submitOrderOnce(env, method) {
       receipt_name: order.receiptName || '',
       receipt_data: order.receiptPhoto || '',
       items: JSON.stringify(order.items),
+      // مفتاح واحد ثابت لكل محاولة دفع: إعادة الإرسال بعد timeout ما تعملش طلب تاني.
+      idempotency_key: readIdempotencyKey(storage),
     };
     let sent = null;
     try {
@@ -207,6 +209,7 @@ async function submitOrderOnce(env, method) {
   if (env.clearCart !== false) {
     try { storage.setItem('demo-app:cart', JSON.stringify([])); } catch (error) { /* السلة تتفضى بعدين */ }
   }
+  clearIdempotencyKey(storage);
   toast(doc, 'تم إرسال طلبك');
   if (env.onDone) env.onDone(order);
   else navigate(`order-confirmation.html?order=${encodeURIComponent(order.id)}`);
@@ -262,15 +265,26 @@ export function wireConfirmPay(env = {}) {
         receipt = (await readReceipt(doc.querySelector('#pay-receipt'))) || {};
       }
     }
-    const result = await submitOrder({
-      document: doc,
-      storage,
-      navigate,
-      fetchImpl: inner.fetchImpl,
-      timeoutMs: inner.timeoutMs,
-      skipRemote: inner.skipRemote,
-      receipt: { number, photo: receipt.photo, name: receipt.name },
-    }, method);
+    const label = button.textContent;
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    button.textContent = 'جارٍ إرسال الطلب…';
+    let result = null;
+    try {
+      result = await submitOrder({
+        document: doc,
+        storage,
+        navigate,
+        fetchImpl: inner.fetchImpl,
+        timeoutMs: inner.timeoutMs,
+        skipRemote: inner.skipRemote,
+        receipt: { number, photo: receipt.photo, name: receipt.name },
+      }, method);
+    } finally {
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      button.textContent = label;
+    }
     // ممنوع نمسح الخطأ بعد الفشل: بنكتب السبب ونسيبه ظاهر.
     if (err && result && result.ok === false) err.textContent = payErrorText(result);
   });
