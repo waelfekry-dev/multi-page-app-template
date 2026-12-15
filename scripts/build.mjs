@@ -221,7 +221,6 @@ export async function writeVersionFile() {
     versionCode: APP.versionCode,
     releasedAt: APP.releasedAt || '',
     notes: Array.isArray(APP.releaseNotes) ? APP.releaseNotes : [],
-    builtAt: new Date().toISOString(),
   };
   await writeFile(VERSION_FILE, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
   return payload;
