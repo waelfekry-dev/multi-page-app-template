@@ -1,7 +1,6 @@
 // صفحة «إعادة ضبط الإعدادات»: بترجّع الإعدادات زي الأول بعد تأكيد.
 import { clearSettingsDraft, writeSettings } from '../store.js';
 import { applyLang, applyTheme, boot } from '../ui.js';
-import { applyFont } from './settings.js';
 
 export const DEFAULTS = { theme: 'light', lang: 'ar', notifyOffers: true, notifyOrders: true, fontSize: 'normal', shopName: '', shopPhone: '' };
 
@@ -12,7 +11,6 @@ export function confirmReset(env = {}) {
   clearSettingsDraft(storage);
   applyTheme(doc, storage);
   applyLang(doc, storage);
-  applyFont(doc, storage);
   const wrap = doc.querySelector('#rs-wrap');
   const done = doc.querySelector('#rs-done');
   if (wrap) wrap.hidden = true;

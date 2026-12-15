@@ -114,3 +114,45 @@ test('صور الصنف في صفحة العنصر بتفتح العارض', asy
   assert.match(html, /data-index="3"/, 'كل صورة بترقمها');
   assert.equal(itemPhotos(item).length, 4);
 });
+
+test('بعد التكبير: سحب الإصبع بيحرّك الصورة (pan)', () => {
+  const { doc, win } = setup();
+  const viewer = openViewer({ document: doc, window: win, photos: PHOTOS, index: 0, title: 'كنافة' });
+  const img = viewer.querySelector('.viewer-slide img');
+  // شاشة ٣٩٠ والصورة ٨٠٠ عشان يبقى فيه مجال للتحريك
+  viewer.getBoundingClientRect = () => ({ width: 390, height: 844, top: 0, left: 0, right: 390, bottom: 844 });
+  img.getBoundingClientRect = () => ({ width: 780, height: 1200, top: 0, left: 0, right: 780, bottom: 1200 });
+  const pinchStart = new win.Event('touchstart');
+  pinchStart.touches = [{ clientX: 100, clientY: 200 }, { clientX: 200, clientY: 200 }];
+  viewer.dispatchEvent(pinchStart);
+  const pinchMove = new win.Event('touchmove');
+  pinchMove.touches = [{ clientX: 50, clientY: 200 }, { clientX: 250, clientY: 200 }];
+  viewer.dispatchEvent(pinchMove);
+  assert.match(img.style.transform, /scale\(2\)/);
+  // دلوقتي إصبع واحد بيسحب
+  const dragStart = new win.Event('touchstart');
+  dragStart.touches = [{ clientX: 200, clientY: 400 }];
+  viewer.dispatchEvent(dragStart);
+  const dragMove = new win.Event('touchmove');
+  dragMove.touches = [{ clientX: 160, clientY: 430 }];
+  viewer.dispatchEvent(dragMove);
+  assert.match(img.style.transform, /translate\(-40px, 30px\)/, 'الصورة اتحركت مع الإصبع');
+  assert.match(img.style.transform, /scale\(2\)/, 'والتكبير زي ما هو');
+  assert.equal(currentIndex(viewer), 0, 'التحريك مش بيقلب الصورة');
+});
+
+test('صنف بصورة واحدة: مفيش عداد ومفيش سحب', () => {
+  const { doc, win } = setup();
+  const viewer = openViewer({ document: doc, window: win, photos: [PHOTOS[0]], index: 0, title: 'كنافة' });
+  assert.equal(viewer.dataset.single, '1');
+  assert.equal(doc.querySelector('[data-field="viewer-count"]'), null, 'مفيش عداد');
+  const start = new win.Event('touchstart');
+  start.touches = [{ clientX: 300, clientY: 300 }];
+  viewer.dispatchEvent(start);
+  const end = new win.Event('touchend');
+  end.changedTouches = [{ clientX: 100, clientY: 300 }];
+  end.touches = [];
+  viewer.dispatchEvent(end);
+  assert.equal(currentIndex(viewer), 0, 'السحب مالوش تأثير');
+  assert.ok(doc.querySelector('.viewer'), 'العارض لسه مفتوح');
+});

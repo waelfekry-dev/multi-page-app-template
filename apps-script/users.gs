@@ -120,6 +120,9 @@ function handle(e, params) {
     else if (action === 'login' || action === 'ownerLogin' || action === 'owner.login') result = login(params);
     else if (action === 'setPassword') result = setPassword(params);
     else if (action === 'listUsers' || action === 'users.list' || action === 'users' || action === 'listusers' || action === 'getUsers') result = listUsers(params);
+    else if (action === 'users.get' || action === 'user.get') result = ownerGetUser(params);
+    else if (action === 'users.save' || action === 'user.save') result = ownerSaveUser(params);
+    else if (action === 'users.delete' || action === 'user.delete') result = ownerDeleteUser(params);
     else if (action === 'orders.list' || action === 'orders' || action === 'listOrders') result = listOrders(params);
     else if (action === 'catalog' || action === 'catalog.all') result = catalogSlice('all', params);
     else if (action === 'items.list' || action === 'items' || action === 'products.list' || action === 'products' || action === 'listItems') result = catalogSlice('items', params);
@@ -134,6 +137,7 @@ function handle(e, params) {
     else if (action === 'createFeedback') result = createFeedback(params);
     else if (action === 'setupFeedback' || action === 'setup.feedback') result = setupFeedback(params);
     else if (action === 'listFeedback') result = listFeedback(params);
+    else if (action === 'feedback.delete') result = deleteFeedback(params);
     else if (action === 'session.whoami') result = sessionWhoami(params);
     // تحديث بيانات الحساب من صفحة «تعديل البيانات الشخصية».
     else if (action === 'updateProfile' || action === 'profile.update') result = updateProfile(params);
@@ -988,6 +992,75 @@ function ownerGate(params) {
   return { ok: false, error: gate.error || 'رمز المالك غير صحيح.' };
 }
 
+/** المالك بيجيب بيانات عميل واحد. */
+function ownerGetUser(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var phone = normalizePhone(params.phone);
+  if (!validPhone(phone)) return { ok: false, field: 'phone', error: 'رقم الهاتف غير صحيح.' };
+  var user = findUser(phone);
+  if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
+  return { ok: true, user: { phone: user.phone, name: user.name, role: user.role, status: user.status, created_at: user.created_at, city: user.city, address: user.address } };
+}
+
+/** المالك بيعدّل بيانات عميل (الاسم/المدينة/العنوان). الرقم مايتغيّرش من هنا. */
+function ownerSaveUser(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var phone = normalizePhone(params.phone);
+  if (!validPhone(phone)) return { ok: false, field: 'phone', error: 'رقم الهاتف غير صحيح.' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var user = findUser(phone);
+    if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
+    var name = String(params.name == null ? user.name : params.name).trim();
+    if (name.length < 2) return { ok: false, field: 'name', error: 'الاسم قصير جداً.' };
+    user.name = name;
+    user.city = String(params.city == null ? user.city : params.city).trim();
+    user.address = String(params.address == null ? user.address : params.address).trim();
+    writeRow(user);
+    return { ok: true, user: { phone: user.phone, name: user.name, role: user.role, status: user.status, created_at: user.created_at, city: user.city, address: user.address } };
+  } finally { lock.releaseLock(); }
+}
+
+/** بيلغي كل جلسات رقم معيّن. */
+function revokeUserSessions_(phone) {
+  var clean = normalizePhone(phone);
+  var tab = null;
+  try { tab = bookOf().getSheetByName(SESSIONS_SHEET); } catch (err) { tab = null; }
+  if (!tab || tab.getLastRow() < 2) return 0;
+  var values = tab.getRange(2, 1, tab.getLastRow() - 1, 4).getValues();
+  var count = 0;
+  for (var i = 0; i < values.length; i += 1) {
+    if (normalizeStoredPhone(values[i][1]) !== clean) continue;
+    tab.getRange(i + 2, 4).setValue('0');
+    try { CacheService.getScriptCache().remove('tok:' + String(values[i][0] || '')); } catch (err) { /* الكاش اختياري */ }
+    count += 1;
+  }
+  return count;
+}
+
+/** المالك بيحذف حساب عميل ومعاه جلساته. حسابات المالك ما بتتمسحش من هنا. */
+function ownerDeleteUser(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var phone = normalizePhone(params.phone);
+  if (!validPhone(phone)) return { ok: false, field: 'phone', error: 'رقم الهاتف غير صحيح.' };
+  if (isOwnerPhone(phone)) return { ok: false, error: 'حساب المالك مايتمسحش من هنا.' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var user = findUser(phone);
+    if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
+    var tab = sheet();
+    tab.deleteRow(user.rowIndex);
+    var sessions = revokeUserSessions_(phone);
+    SpreadsheetApp.flush();
+    return { ok: true, phone: phone, deleted: 1, sessions: sessions };
+  } finally { lock.releaseLock(); }
+}
+
 function listUsers(params) {
   var gate = ownerGate(params);
   if (!gate.ok) return { ok: false, error: gate.error };
@@ -1369,6 +1442,71 @@ function setupFeedback(params) {
 }
 
 // قراءة الشكاوى لباب المالك بنفس تحقق رمز المالك (pinHash) اللي listUsers بيستخدمه. الأحدث الأول.
+/**
+ * إشعار المالك بشكوى/اقتراح جديد — نداء خارجي مستقل.
+ * لا يرمي استثناءً أبدًا: أي فشل هنا لا يمس الحفظ ولا الرد.
+ */
+function notifyNewFeedback_(type, message, seed) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var url = String(props.getProperty('OWNER_PUSH_URL') || '');
+    var secret = String(props.getProperty('OWNER_PUSH_SECRET') || '');
+    if (!url || !secret) return;
+    var snippet = String(message == null ? '' : message).replace(/\s+/g, ' ').slice(0, 120);
+    // نفس الرسالة بنفس المفتاح = نفس الإشعار، فالخدمة بترجّعه skipped بدل ما تكرره.
+    var digest = Utilities.base64EncodeWebSafe(
+      Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'fb|' + String(seed || snippet), Utilities.Charset.UTF_8)
+    ).replace(/=+$/, '').slice(0, 24);
+    var payload = {
+      action: 'new.feedback',
+      secret: secret,
+      id: digest,
+      type: String(type || ''),
+      text: snippet
+    };
+    var res = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    });
+    try { console.log('owner-push-feedback ' + res.getResponseCode()); } catch (e2) {}
+  } catch (e) {}
+}
+
+/** حذف شكوى/اقتراح من ناحية المالك (بالتاريخ + النص). */
+function deleteFeedback(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var wantedDate = String(params.date || '').trim();
+  var wantedText = String(params.text || '').trim();
+  if (!wantedDate && !wantedText) return { ok: false, error: 'حدد الشكوى اللي عايز تحذفها' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var tab = bookOf().getSheetByName(FEEDBACK_SHEET);
+    if (!tab || tab.getLastRow() < 2) return { ok: false, error: 'مفيش شكاوى مسجلة' };
+    var width = Math.max(tab.getLastColumn(), FEEDBACK_HEADERS.length);
+    var values = tab.getRange(2, 1, tab.getLastRow() - 1, width).getValues();
+    var rowNumber = 0;
+    for (var i = 0; i < values.length; i += 1) {
+      var rowDate = String(values[i][0] || '').trim();
+      var rowText = String(values[i][4] || '').trim();
+      var dateOk = !wantedDate || rowDate === wantedDate;
+      var textOk = !wantedText || rowText === wantedText;
+      if (dateOk && textOk) { rowNumber = i + 2; break; }
+    }
+    if (!rowNumber) return { ok: false, error: 'الشكوى مش موجودة — حدّث القائمة' };
+    tab.deleteRow(rowNumber);
+    SpreadsheetApp.flush();
+    return { ok: true, deleted: 1, row: rowNumber };
+  } catch (err) {
+    return serviceError(err, 'تعذر حذف الشكوى. حاول تاني.');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function listFeedback(params) {
   var gate = ownerGate(params);
   if (!gate.ok) return { ok: false, error: gate.error };
@@ -1436,7 +1574,9 @@ function createFeedback(params) {
       cellText(phone),
       cellText(text)
     ]);
-    return { ok: true };
+    var saved = { ok: true };
+    notifyNewFeedback_(type, text, String(params.created_at || '') + '|' + text);
+    return saved;
   } catch (err) {
     return serviceError(err, 'تعذر تسجيل الرسالة. حاول تاني.');
   } finally {

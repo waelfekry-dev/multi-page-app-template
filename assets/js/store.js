@@ -148,10 +148,9 @@ export function readSettings(storage) {
   const stored = readJson(storage, KEYS.settings, {});
   return {
     theme: stored.theme === 'dark' ? 'dark' : 'light',
-    lang: stored.lang === 'en' ? 'en' : 'ar',
+    lang: 'ar',
     notifyOffers: stored.notifyOffers !== false,
     notifyOrders: stored.notifyOrders !== false,
-    fontSize: ['small', 'normal', 'large'].includes(stored.fontSize) ? stored.fontSize : 'normal',
     shopName: typeof stored.shopName === 'string' ? stored.shopName : '',
     shopPhone: typeof stored.shopPhone === 'string' ? stored.shopPhone : '',
   };
@@ -160,10 +159,9 @@ export function readSettings(storage) {
 export function writeSettings(storage, settings) {
   const clean = {
     theme: settings.theme === 'dark' ? 'dark' : 'light',
-    lang: settings.lang === 'en' ? 'en' : 'ar',
+    lang: 'ar',
     notifyOffers: settings.notifyOffers !== false,
     notifyOrders: settings.notifyOrders !== false,
-    fontSize: ['small', 'normal', 'large'].includes(settings.fontSize) ? settings.fontSize : 'normal',
     shopName: typeof settings.shopName === 'string' ? settings.shopName : '',
     shopPhone: typeof settings.shopPhone === 'string' ? settings.shopPhone : '',
   };
@@ -429,10 +427,9 @@ export function readSettingsDraft(storage) {
   if (!stored || typeof stored !== 'object') return null;
   return {
     theme: stored.theme === 'dark' ? 'dark' : 'light',
-    lang: stored.lang === 'en' ? 'en' : 'ar',
+    lang: 'ar',
     notifyOffers: stored.notifyOffers !== false,
     notifyOrders: stored.notifyOrders !== false,
-    fontSize: ['small', 'normal', 'large'].includes(stored.fontSize) ? stored.fontSize : 'normal',
     shopName: typeof stored.shopName === 'string' ? stored.shopName : '',
     shopPhone: typeof stored.shopPhone === 'string' ? stored.shopPhone : '',
   };

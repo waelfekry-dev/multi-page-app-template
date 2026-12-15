@@ -8,10 +8,6 @@ export function syncForm(doc, storage) {
   const dark = doc.querySelector('#theme-dark');
   if (light) light.checked = settings.theme === 'light';
   if (dark) dark.checked = settings.theme === 'dark';
-  const lang = doc.querySelector('#set-lang');
-  if (lang) lang.value = settings.lang;
-  const font = doc.querySelector('#set-font');
-  if (font) font.value = settings.fontSize;
   const shopName = doc.querySelector('#set-shop-name');
   if (shopName) shopName.value = settings.shopName;
   const shopPhone = doc.querySelector('#set-shop-phone');
@@ -23,23 +19,12 @@ export function syncForm(doc, storage) {
   return settings;
 }
 
-const FONT_PX = { small: '14px', normal: '16px', large: '18px' };
-
-export function applyFont(doc, storage) {
-  const settings = readSettings(storage);
-  const root = doc.documentElement;
-  if (root) root.style.fontSize = FONT_PX[settings.fontSize] || FONT_PX.normal;
-  return settings.fontSize;
-}
-
 // قيم الفورم الحالية. الحفظ نفسه في صفحة «حفظ الإعدادات» و«إعادة الضبط» في صفحتها.
 export function formValues(doc) {
   return {
     theme: doc.querySelector('#theme-dark').checked ? 'dark' : 'light',
-    lang: doc.querySelector('#set-lang').value,
     notifyOffers: doc.querySelector('#set-offers').checked,
     notifyOrders: doc.querySelector('#set-orders').checked,
-    fontSize: doc.querySelector('#set-font') ? doc.querySelector('#set-font').value : 'normal',
     shopName: doc.querySelector('#set-shop-name') ? doc.querySelector('#set-shop-name').value.trim() : '',
     shopPhone: doc.querySelector('#set-shop-phone') ? doc.querySelector('#set-shop-phone').value.trim() : '',
   };
@@ -66,7 +51,6 @@ export async function init(env = {}) {
   hideSkeleton(skeleton);
   wrapper.hidden = false;
   syncForm(doc, storage);
-  applyFont(doc, storage);
   // «حفظ» رابط لصفحة الحفظ و«إعادة الضبط» رابط لصفحتها: بنسجّل المسودة وبنكمّل التنقل عادي.
   doc.addEventListener('click', (event) => {
     const link = event.target.closest('[data-page="save-settings"]');

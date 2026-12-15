@@ -1,11 +1,8 @@
 // صفحة «حفظ الإعدادات»: بتعرض اللي هيتحفظ فعلًا، والحفظ بيحصل هنا بس.
 import { readSettings, readSettingsDraft, writeSettings, clearSettingsDraft } from '../store.js';
 import { applyLang, applyTheme, boot, escapeHtml } from '../ui.js';
-import { applyFont } from './settings.js';
 
 const THEME_LABELS = { light: 'فاتح', dark: 'داكن' };
-const LANG_LABELS = { ar: 'العربية', en: 'English' };
-const FONT_LABELS = { small: 'صغير', normal: 'عادي', large: 'كبير' };
 
 export function draftOf(storage) {
   return readSettingsDraft(storage) || readSettings(storage);
@@ -14,8 +11,6 @@ export function draftOf(storage) {
 export function draftRows(settings) {
   return [
     ['المظهر', THEME_LABELS[settings.theme] || THEME_LABELS.light],
-    ['لغة الواجهة', LANG_LABELS[settings.lang] || LANG_LABELS.ar],
-    ['حجم الخط', FONT_LABELS[settings.fontSize] || FONT_LABELS.normal],
     ['إشعارات العروض', settings.notifyOffers ? 'شغالة' : 'مقفولة'],
     ['إشعارات الطلبات', settings.notifyOrders ? 'شغالة' : 'مقفولة'],
   ];
@@ -41,7 +36,6 @@ export function confirmSave(env = {}) {
   clearSettingsDraft(storage);
   applyTheme(doc, storage);
   applyLang(doc, storage);
-  applyFont(doc, storage);
   const wrap = doc.querySelector('#ss-wrap');
   const done = doc.querySelector('#ss-done');
   if (wrap) wrap.hidden = true;

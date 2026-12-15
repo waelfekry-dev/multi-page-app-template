@@ -24,9 +24,11 @@ export function viewerMarkup(photos, index, title) {
     + `<img src="${escapeHtml(viewerPhoto(url))}" alt="${safeTitle}" referrerpolicy="no-referrer"`
     + ` loading="${i === index ? 'eager' : 'lazy'}" decoding="async" draggable="false"></figure>`
   )).join('');
-  return `<div class="viewer" role="dialog" aria-modal="true" data-index="${index}" aria-label="صور ${safeTitle}">`
+  const single = photos.length < 2;
+  // صورة واحدة: مفيش عداد ومفيش سحب — العارض بيعرض الصورة وخلاص.
+  return `<div class="viewer" role="dialog" aria-modal="true" data-index="${index}" data-single="${single ? '1' : '0'}" aria-label="صور ${safeTitle}">`
     + '<button class="viewer-close" type="button" data-action="closeViewer" aria-label="إغلاق">✕</button>'
-    + `<div class="viewer-count" data-field="viewer-count">${viewerCounter(index, photos.length)}</div>`
+    + (single ? '' : `<div class="viewer-count" data-field="viewer-count">${viewerCounter(index, photos.length)}</div>`)
     + `<div class="viewer-track" data-field="viewer-track" style="--viewer-index:${index}">${slides}</div>`
     + '</div>';
 }
@@ -105,17 +107,44 @@ export function openViewer(env = {}) {
     if (event.target === viewer) closeViewer({ document: doc, window: win });
   });
 
-  // سحب: يمين/شمال بين الصور، لتحت يقفل، وبإصبعين تكبير.
+  // سحب: يمين/شمال بين الصور، لتحت يقفل، وبإصبعين تكبير + تحريك الصورة بعد التكبير.
+  const single = photos.length < 2;
   let startX = 0;
   let startY = 0;
   let pinchStart = 0;
   let zoom = 1;
+  let panX = 0;
+  let panY = 0;
+  let lastX = 0;
+  let lastY = 0;
   const slideImg = () => {
     const slide = viewer.querySelector(`.viewer-slide[data-index="${currentIndex(viewer)}"] img`);
     return slide || null;
   };
+  const applyTransform = () => {
+    const img = slideImg();
+    if (!img) return;
+    img.style.transform = zoom === 1 && !panX && !panY
+      ? ''
+      : `translate(${panX}px, ${panY}px) scale(${zoom})`;
+  };
+  // حدود التحريك: الصورة ما تخرجش بره حدود الشاشة وهي مكبّرة.
+  const clampPan = () => {
+    const img = slideImg();
+    if (!img) return;
+    const box = viewer.getBoundingClientRect();
+    const rect = img.getBoundingClientRect();
+    const baseW = rect.width / zoom;
+    const baseH = rect.height / zoom;
+    const maxX = Math.max(0, (baseW * zoom - box.width) / 2);
+    const maxY = Math.max(0, (baseH * zoom - box.height) / 2);
+    panX = Math.min(maxX, Math.max(-maxX, panX));
+    panY = Math.min(maxY, Math.max(-maxY, panY));
+  };
   const resetZoom = () => {
     zoom = 1;
+    panX = 0;
+    panY = 0;
     const img = slideImg();
     if (img) img.style.transform = '';
   };
@@ -129,6 +158,8 @@ export function openViewer(env = {}) {
     }
     startX = event.touches[0].clientX;
     startY = event.touches[0].clientY;
+    lastX = startX;
+    lastY = startY;
   }, { passive: true });
   viewer.addEventListener('touchmove', (event) => {
     if (event.touches.length === 2 && pinchStart > 0) {
@@ -137,8 +168,19 @@ export function openViewer(env = {}) {
         event.touches[0].clientY - event.touches[1].clientY,
       );
       zoom = Math.min(3, Math.max(1, dist / pinchStart));
-      const img = slideImg();
-      if (img) img.style.transform = `scale(${zoom})`;
+      clampPan();
+      applyTransform();
+      return;
+    }
+    // إصبع واحد والصورة مكبّرة: بنحرّك الصورة بدل ما نقلبها.
+    if (event.touches.length === 1 && zoom > 1) {
+      const touch = event.touches[0];
+      panX += touch.clientX - lastX;
+      panY += touch.clientY - lastY;
+      lastX = touch.clientX;
+      lastY = touch.clientY;
+      clampPan();
+      applyTransform();
     }
   }, { passive: true });
   viewer.addEventListener('touchend', (event) => {
@@ -152,6 +194,7 @@ export function openViewer(env = {}) {
       return;
     }
     if (zoom > 1) { if (remaining === 0) resetZoom(); return; }
+    if (single) return;
     const dx = touch.clientX - startX;
     const dy = touch.clientY - startY;
     if (Math.abs(dy) > 120 && Math.abs(dy) > Math.abs(dx)) {

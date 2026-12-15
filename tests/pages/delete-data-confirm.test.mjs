@@ -29,3 +29,53 @@ test('تأكيد حذف البيانات: فيه طريق رجوع للصفحة 
   const cancel = document.querySelector('#dd-wrap a[href="delete-data.html"]');
   assert.ok(cancel, 'زرار الإلغاء بيرجع لصفحة حذف البيانات');
 });
+
+test('حذف البيانات: لو فيه طلب جاري بيظهر تحذير وبيطلب تأكيد تاني', async () => {
+  const { JSDOM } = await import('jsdom');
+  const { readFile } = await import('node:fs/promises');
+  const { writeOrders, signIn } = await import('../../assets/js/store.js');
+  const html = await readFile(new URL('../../delete-data-confirm.html', import.meta.url), 'utf8');
+  const dom = new JSDOM(html, { url: 'https://example.test/delete-data-confirm.html' });
+  const doc = dom.window.document;
+  const store = new Map();
+  const storage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  signIn(storage, { phone: '01012345678', role: 'customer', name: 'اختبار' });
+  writeOrders(storage, [{ id: 'R-ACTIVE1', status: 'out', total: 100, lines: [] }]);
+  const { init } = await import('../../assets/js/pages/delete-data-confirm.js');
+  await init({ document: doc, storage });
+  const box = doc.querySelector('#dd-active');
+  assert.equal(box.hidden, false, 'التحذير ظهر');
+  assert.match(doc.querySelector('#dd-active-text').textContent, /R-ACTIVE1/, 'رقم الطلب مذكور');
+  assert.match(doc.querySelector('#dd-active-text').textContent, /مش بيلغي الطلب/);
+  const button = doc.querySelector('[data-action="confirmDelete"]');
+  button.click();
+  assert.equal(doc.querySelector('#dd-wrap').hidden, false, 'أول دوسة مش بتحذف');
+  assert.equal(button.dataset.ack, '1', 'بيطلب تأكيد تاني');
+  assert.match(button.textContent, /أنا فاهم/);
+  button.click();
+  assert.equal(doc.querySelector('#dd-wrap').hidden, true, 'تاني دوسة بتحذف');
+  assert.equal(doc.querySelector('#dd-done').hidden, false);
+});
+
+test('حذف البيانات: من غير طلبات جارية مفيش تحذير', async () => {
+  const { JSDOM } = await import('jsdom');
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../../delete-data-confirm.html', import.meta.url), 'utf8');
+  const dom = new JSDOM(html, { url: 'https://example.test/delete-data-confirm.html' });
+  const store = new Map();
+  const storage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  const { init } = await import('../../assets/js/pages/delete-data-confirm.js');
+  await init({ document: dom.window.document, storage });
+  assert.equal(dom.window.document.querySelector('#dd-active').hidden, true);
+  const button = dom.window.document.querySelector('[data-action="confirmDelete"]');
+  button.click();
+  assert.equal(dom.window.document.querySelector('#dd-done').hidden, false, 'دوسة واحدة بتحذف');
+});
