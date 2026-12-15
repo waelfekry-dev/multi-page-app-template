@@ -2,9 +2,11 @@
 import { readFile, writeFile, readdir, access } from 'node:fs/promises';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
+import { APP } from '../assets/js/config.js';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
 const DOCS_FILE = path.join(ROOT, 'docs', 'BUTTONS.md');
+const VERSION_FILE = path.join(ROOT, 'version.json');
 
 const escapeRe = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -208,5 +210,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
     result.errors.forEach((error) => console.error(` - ${error}`));
     process.exit(1);
   }
-  console.log(`تم البناء: ${await pageFiles().then((files) => files.length)} صفحة، والجدول محدّث في docs/BUTTONS.md`);
+  await writeVersionFile();
+  console.log(`تم البناء: ${await pageFiles().then((files) => files.length)} صفحة، والجدول محدّث في docs/BUTTONS.md، وversion.json محدّث`);
+}
+
+// ملف الإصدار المنشور للواجهة: مصدره الوحيد assets/js/config.js
+export async function writeVersionFile() {
+  const payload = {
+    versionName: APP.version,
+    versionCode: APP.versionCode,
+    releasedAt: APP.releasedAt || '',
+    notes: Array.isArray(APP.releaseNotes) ? APP.releaseNotes : [],
+    builtAt: new Date().toISOString(),
+  };
+  await writeFile(VERSION_FILE, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  return payload;
 }

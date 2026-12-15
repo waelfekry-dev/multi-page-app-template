@@ -2,6 +2,7 @@ import { NOTIFICATIONS } from '../data/notifications.js';
 import { loadCustomerNotifications, markNotificationsRead, readReadNotifications } from '../store.js';
 import { boot, emptyState, icon, loadDelay, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
+import { whatsappHref } from './order.js';
 
 export function renderNotifications(env = {}) {
   const source = Array.isArray(env.notifications) ? env.notifications : NOTIFICATIONS;
@@ -28,9 +29,14 @@ export function renderNotifications(env = {}) {
     row.className = 'list-row';
     row.dataset.notifId = item.id;
     if (!read.has(item.id)) row.classList.add('unread');
+    const courierPhone = String(item.courierPhone || item.driverPhone || '').replace(/[^0-9+]/g, '');
+    const courierName = String(item.courierName || '');
+    const courierRoute = String(item.courierRoute || '');
     row.innerHTML = [
       `<span class="cat-ico">${icon(item.type === 'order' ? 'truck' : item.type === 'offer' ? 'heart' : 'info')}</span>`,
-      `<span class="grow"><span class="title">${item.title}</span><span class="muted small" style="display:block">${item.text}</span></span>`,
+      `<span class="grow"><span class="title">${item.title}</span><span class="muted small" style="display:block">${item.text}</span>`,
+      courierPhone ? `<span class="notif-courier"><span class="muted small" style="display:block">${courierName ? `المندوب: ${courierName} — ` : ''}${courierRoute ? `خط السير: ${courierRoute} — ` : ''}<span dir="ltr">${courierPhone}</span></span><span class="row"><a class="btn btn-sm btn-primary" href="tel:${courierPhone}">اتصال</a><a class="btn btn-sm btn-ghost" href="${whatsappHref(courierPhone)}" target="_blank" rel="noopener">واتساب</a></span></span>` : '',
+      '</span>',
       `<span class="muted small">${item.time}</span>`,
     ].join('');
     list.appendChild(row);

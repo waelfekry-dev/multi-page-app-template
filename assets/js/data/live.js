@@ -45,6 +45,8 @@ export function purgeLegacyCaches() {
 }
 
 const state = {
+  refreshing: false,
+  refreshPromise: null,
   offers: [],
   ads: [],
   settings: {},
@@ -147,6 +149,10 @@ export function applySheetData(data) {
 }
 
 function sessionStore() {
+  // localStorage أولاً: الكتالوج بيفضل محفوظ بين فتحات التطبيق، فأول رسم بيبقى فوري.
+  try {
+    if (globalThis.localStorage) return globalThis.localStorage;
+  } catch (error) { /* ممنوع؟ نكمل */ }
   try {
     return globalThis.sessionStorage || null;
   } catch (error) {
@@ -262,6 +268,63 @@ export async function prepareData(env = {}) {
   }
 }
 
+async function fetchCatalogPayload(config, env) {
+  const inBrowser = typeof globalThis.window !== 'undefined' && typeof globalThis.window.fetch === 'function';
+  const fetcher = env.fetch || (inBrowser ? globalThis.window.fetch.bind(globalThis.window) : null);
+  if (typeof fetcher !== 'function') return null;
+  const url = `${config.catalog}${config.catalog.indexOf('?') >= 0 ? '&' : '?'}action=public.catalog`;
+  const attempts = Number(config.attempts || 3);
+  const wait = env.wait || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  let lastError = null;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const response = await fetcher(url, { method: 'GET' });
+      const payload = await response.json();
+      if (!payload || payload.ok !== true) {
+        throw new SheetError('products', [(payload && payload.error) || 'رد غير مفهوم من كتالوج المتجر']);
+      }
+      return payload;
+    } catch (error) {
+      lastError = error;
+      if (attempt < attempts) await wait(attempt === 1 ? 400 : 900);
+    }
+  }
+  throw lastError || new Error('تعذر قراءة كتالوج المتجر.');
+}
+
+// تحديث في الخلفية: بيمشي بعد الرسم، وبيحدّث الكاش للصفحة اللي بعدها.
+function refreshInBackground(config, env) {
+  if (state.refreshing) return state.refreshPromise;
+  state.refreshing = true;
+  state.refreshPromise = (async () => {
+    try {
+      const payload = await fetchCatalogPayload(config, env);
+      if (!payload) return null;
+      const data = mapCatalog(payload);
+      applySheetData(data);
+      writeCache(data);
+      state.status = 'live';
+      state.message = '';
+      state.loadedAt = Date.now();
+      return data;
+    } catch (error) {
+      const age = state.loadedAt ? Date.now() - state.loadedAt : Infinity;
+      if (age > 30 * 60 * 1000) {
+        state.status = 'cached';
+        state.message = error instanceof SheetError ? error.message : 'تعذر تحديث بيانات المتجر.';
+      }
+      return null;
+    } finally {
+      state.refreshing = false;
+    }
+  })();
+  return state.refreshPromise;
+}
+
+export function pendingRefresh() {
+  return state.refreshPromise || Promise.resolve(null);
+}
+
 async function prepareFromCatalog(config, env) {
   const inBrowser = typeof globalThis.window !== 'undefined' && typeof globalThis.window.fetch === 'function';
   const fetcher = env.fetch || (inBrowser ? globalThis.window.fetch.bind(globalThis.window) : null);
@@ -270,28 +333,21 @@ async function prepareFromCatalog(config, env) {
     state.message = '';
     return dataSourceState();
   }
-  const url = `${config.catalog}${config.catalog.indexOf('?') >= 0 ? '&' : '?'}action=public.catalog`;
-  const attempts = Number(config.attempts || 3);
-  const wait = env.wait || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+
+  // 1) كاش موجود (طازة أو قديم): بنرسم فورًا وبنجدد في الخلفية.
+  const cached = readCache(config.cacheMinutes) || readCache(Infinity);
+  if (cached) {
+    applySheetData(cached);
+    state.status = 'live';
+    state.message = '';
+    state.loadedAt = Date.now();
+    if (!env.noRefresh) refreshInBackground(config, env);
+    return dataSourceState();
+  }
+
+  // 2) أول فتح من غير كاش: بننتظر الشبكة (بمحاولات) وبعدين نعرض.
   try {
-    let payload = null;
-    let lastError = null;
-    for (let attempt = 1; attempt <= attempts; attempt += 1) {
-      try {
-        const response = await fetcher(url, { method: 'GET' });
-        payload = await response.json();
-        if (!payload || payload.ok !== true) {
-          throw new SheetError('products', [(payload && payload.error) || 'رد غير مفهوم من كتالوج المتجر']);
-        }
-        lastError = null;
-        break;
-      } catch (error) {
-        lastError = error;
-        payload = null;
-        if (attempt < attempts) await wait(attempt === 1 ? 400 : 900);
-      }
-    }
-    if (!payload) throw lastError || new Error('تعذر قراءة كتالوج المتجر.');
+    const payload = await fetchCatalogPayload(config, env);
     const data = mapCatalog(payload);
     applySheetData(data);
     writeCache(data);
@@ -300,14 +356,6 @@ async function prepareFromCatalog(config, env) {
     state.loadedAt = Date.now();
     return dataSourceState();
   } catch (error) {
-    const cached = readCache(config.cacheMinutes);
-    if (cached) {
-      applySheetData(cached);
-      state.status = 'cached';
-      state.message = error instanceof SheetError ? error.message : 'تعذر تحديث بيانات المتجر.';
-      state.loadedAt = Date.now();
-      return dataSourceState();
-    }
     state.status = 'error';
     state.message = error instanceof SheetError ? error.message : 'تعذر الوصول إلى بيانات المتجر.';
     state.loadedAt = Date.now();

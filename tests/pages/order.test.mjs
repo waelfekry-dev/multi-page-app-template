@@ -40,3 +40,37 @@ test('تفاصيل الطلب: رقم غير موجود يعطي رسالة', as
   assert.equal(id, null);
   assert.match(document.querySelector('#order').textContent, /الطلب غير موجود/);
 });
+
+test('تتبع الطلب: بلوك المندوب بالاسم والرقم + اتصال وواتساب', async () => {
+  const { document, storage } = loadPage('order.html');
+  signIn(storage, { phone: '01000000000' });
+  addOrder(storage, { ...ORDER, id: 'DEMO-1003', status: 'delivering', courierName: 'محمد المندوب', courierPhone: '01098765432' });
+  await init({ document, storage, load: noLoad, search: '?id=DEMO-1003' });
+
+  const block = document.querySelector('#order-courier');
+  assert.ok(block, 'بلوك المندوب لازم يظهر');
+  assert.match(block.textContent, /محمد المندوب/);
+  assert.match(block.textContent, /01098765432/);
+  assert.equal(document.querySelector('#order-call').getAttribute('href'), 'tel:01098765432');
+  assert.equal(document.querySelector('#order-whatsapp').getAttribute('href'), 'https://wa.me/201098765432');
+});
+
+test('تتبع الطلب: مفيش بلوك مندوب لو الطلب لسه ما خرجش', async () => {
+  const { document, storage } = loadPage('order.html');
+  signIn(storage, { phone: '01000000000' });
+  addOrder(storage, { ...ORDER, id: 'DEMO-1004', status: 'preparing', courierName: '', courierPhone: '' });
+  await init({ document, storage, load: noLoad, search: '?id=DEMO-1004' });
+  assert.equal(document.querySelector('#order-courier'), null);
+});
+
+test('تتبع الطلب: بلوك المندوب فيه الاسم والرقم وخط السير', async () => {
+  const { document, storage } = loadPage('order.html');
+  signIn(storage, { phone: '01000000000' });
+  addOrder(storage, { ...ORDER, id: 'DEMO-1005', status: 'delivering', courierName: 'محمد', courierPhone: '01098765432', courierRoute: 'ميت الديبة — شارع المستشفى' });
+  await init({ document, storage, load: noLoad, search: '?id=DEMO-1005' });
+  const block = document.querySelector('#order-courier');
+  assert.match(block.textContent, /محمد/);
+  assert.match(block.textContent, /01098765432/);
+  assert.match(block.textContent, /خط السير/);
+  assert.match(block.textContent, /ميت الديبة — شارع المستشفى/);
+});

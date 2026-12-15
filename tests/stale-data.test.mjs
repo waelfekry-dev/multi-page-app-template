@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage } from './helpers/dom.mjs';
-import { prepareData, isDemoPayload, clearCache, applySheetData } from '../assets/js/data/live.js';
+import { prepareData, pendingRefresh, isDemoPayload, clearCache, applySheetData } from '../assets/js/data/live.js';
 import { ITEMS } from '../assets/js/data/items.js';
 import { CATEGORIES } from '../assets/js/data/categories.js';
 import { renderItemGrid } from '../assets/js/ui.js';
@@ -67,16 +67,20 @@ test('كاش جديد فيه بيانات القالب مرفوض', async () => 
   });
 });
 
-test('كاش كتالوج صحيح بيتستخدم لما الشبكة تفشل', async () => {
+test('كاش كتالوج صحيح بيرسم فورًا والتحديث بيحصل في الخلفية', async () => {
   empty();
   const good = { items: [{ id: '31', name: 'كنافة مكسرات', category: '3', price: null }], categories: [{ id: '3', name: 'قسم الكنافة' }], offers: [], ads: [], settings: {}, orders: [] };
   const store = memStore({ 'demo-app:catalog-cache:v2': JSON.stringify({ v: 2, source: 'catalog', at: Date.now(), data: good }) });
   await withSession(store, async () => {
-    const fetcher = async () => { throw new Error('offline'); };
+    let calls = 0;
+    const fetcher = async () => { calls += 1; throw new Error('offline'); };
     const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 10, attempts: 1 }, wait: async () => {} });
-    assert.equal(state.status, 'cached');
+    assert.equal(state.status, 'live', 'الكاش بيرسم على طول');
     assert.equal(ITEMS.length, 1);
     assert.equal(ITEMS[0].id, '31');
+    await pendingRefresh();
+    assert.ok(calls >= 1, 'لازم يحاول يجدد في الخلفية');
+    assert.equal(ITEMS.length, 1, 'ولو التجديد فشل، الكاش بيفضل معروض');
   });
   clearCache();
 });
@@ -127,4 +131,26 @@ test('الشريط الأصفر: نصوص الإعلانات بترتيب order�
   const none = renderStrip(document, strip, [], {});
   assert.equal(none.count, 0);
   assert.equal(strip.hidden, true, 'شريط فاضي لازم يختفي');
+});
+
+test('التنقل بين الأقسام فوري: الكاش بيرسم من غير ما ينتظر الشبكة', async () => {
+  empty();
+  const good = { items: [{ id: '31', name: 'كنافة مكسرات', category: '3', price: null }], categories: [{ id: '3', name: 'قسم الكنافة' }], offers: [], ads: [], settings: {}, orders: [] };
+  const store = memStore({ 'demo-app:catalog-cache:v2': JSON.stringify({ v: 2, source: 'catalog', at: Date.now(), data: good }) });
+  await withSession(store, async () => {
+    // طلب شبكة معلّق للأبد: لو الصفحة بتستناه، الاختبار هيعلّق ويفشل بالمهلة.
+    const fetcher = () => new Promise(() => {});
+    const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 10 }, wait: async () => {} });
+    assert.equal(state.status, 'live');
+    assert.equal(ITEMS.length, 1, 'البيانات المحفوظة اترسمت فورًا من غير شبكة');
+    assert.equal(ITEMS[0].id, '31');
+  });
+  clearCache();
+});
+
+test('مفيش تأخير صناعي في رسم الصفحات', async () => {
+  const { loadDelay } = await import('../assets/js/ui.js');
+  const started = Date.now();
+  await loadDelay();
+  assert.ok(Date.now() - started < 60, 'التأخير الافتراضي لازم يكون صفر');
 });

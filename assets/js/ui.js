@@ -51,7 +51,8 @@ export function price(value) {
   return `${Number(value).toFixed(2)} ج.م`;
 }
 
-export function loadDelay(ms = 220) {
+// تأخير الرسم الصناعي: صفر في المتصفح عشان التنقل يبقى فوري (الاختبارات بتحدد قيمتها بنفسها).
+export function loadDelay(ms = 0) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 

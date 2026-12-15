@@ -86,6 +86,28 @@ test('الحساب: ترتيب الإعدادات وسياسة الخصوصية 
   assert.equal([...document.querySelectorAll('#profile .list-row')].some((row) => /سياسة الخصوصية/.test(row.textContent)), false);
 });
 
+test('الحساب: «الشكاوى والاقتراحات» تحت «الإشعارات» مباشرة', async () => {
+  const { document, storage } = loadPage('account.html');
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'وائل' });
+  await init({ document, storage, load: noLoad, fetchImpl: null });
+  const rows = [...document.querySelectorAll('#profile .list-row')];
+  const idxNotif = rows.findIndex((row) => /الإشعارات/.test(row.textContent));
+  const idxFeedback = rows.findIndex((row) => /الشكاوى والاقتراحات/.test(row.textContent));
+  assert.ok(idxNotif > -1, 'سطر الإشعارات موجود');
+  assert.equal(idxFeedback, idxNotif + 1, 'الشكاوى والاقتراحات بعد الإشعارات على طول');
+  const link = rows[idxFeedback];
+  assert.equal(link.tagName, 'A');
+  assert.equal(link.getAttribute('href'), 'feedback.html');
+  assert.equal(link.dataset.page, 'feedback');
+});
+
+test('الإعدادات: سطر الشكاوى اتشال منها', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../../settings.html', import.meta.url), 'utf8');
+  assert.equal(/feedback\.html/.test(html), false, 'مفيش رابط شكاوى في الإعدادات');
+  assert.equal(/الشكاوى والاقتراحات/.test(html), false);
+});
+
 test('الحساب: سطر الإصدار بيقول «فيه تحديث جديد» لما ينزل إصدار أحدث', async () => {
   const { document, storage } = loadPage('account.html');
   signIn(storage, { phone: '01000000001', role: 'customer', name: 'وائل' });
@@ -96,11 +118,13 @@ test('الحساب: سطر الإصدار بيقول «فيه تحديث جدي�
   await init({ document, storage, load: noLoad, fetchImpl });
 
   const row = document.querySelector('#acct-version-row');
+  assert.equal(row.tagName, 'A', 'سطر الإصدار لازم يكون لينك');
+  assert.equal(row.getAttribute('href'), 'release.html');
+  assert.equal(row.dataset.page, 'release');
   assert.match(row.textContent, /فيه تحديث جديد/);
-  const update = document.querySelector('#acct-update');
-  assert.ok(update, 'زرار التحديث جوه سطر الإصدار');
-  assert.equal(update.getAttribute('href'), 'https://example.test/app.apk');
-  assert.equal(update.dataset.action, 'updateApp');
+  const badge = document.querySelector('#acct-upd');
+  assert.ok(badge, 'شارة التحديث جوه سطر الإصدار');
+  assert.equal(badge.hidden, false);
 });
 
 test('الحساب: مفيش تحديث لما الإصدار المنشور هو نفسه', async () => {
@@ -111,7 +135,7 @@ test('الحساب: مفيش تحديث لما الإصدار المنشور ه�
     json: async () => ({ versionCode: 1, versionName: APP_VERSION, apkUrl: 'https://example.test/app.apk' }),
   });
   await init({ document, storage, load: noLoad, fetchImpl });
-  assert.equal(document.querySelector('#acct-update'), null);
+  assert.equal(document.querySelector('#acct-upd').hidden, true);
   assert.equal(/فيه تحديث جديد/.test(document.querySelector('#profile').textContent), false);
 });
 

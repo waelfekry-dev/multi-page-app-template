@@ -33,6 +33,8 @@ function handle(e, params) {
     else if (action === 'myNotifications') result = myNotifications(params);
     else if (action === 'createOrder') result = createOrder(params);
     else if (action === 'createFeedback') result = createFeedback(params);
+    else if (action === 'setupFeedback' || action === 'setup.feedback') result = setupFeedback(params);
+    else if (action === 'listFeedback') result = listFeedback(params);
     else result = { ok: false, error: 'action غير معروف' };
   } catch (err) {
     result = { ok: false, error: 'خطأ في الخدمة: ' + err };
@@ -47,20 +49,29 @@ function handle(e, params) {
 
 // تسجيل طلب جديد في تبويب «الطلبات»: صف لكل صنف في الطلب.
 var ORDERS_SHEET = 'الطلبات';
+var DUPLICATE_WINDOW_MS = 10 * 60 * 1000; // نفس الكود + نفس الموبايل خلال 10 دقايق = تكرار
 var ORDER_HEADERS = ['الكود', 'التاريخ', 'اسم العميل', 'هاتف العميل', 'المدينة', 'العنوان', 'الدفع', 'الحالة',
-  'كود الصنف', 'اسم الصنف', 'سعر الصنف', 'الكمية', 'هاتف المندوب'];
+  'كود الصنف', 'اسم الصنف', 'سعر الصنف', 'الكمية', 'هاتف المندوب', 'اسم المندوب', 'خط سير المندوب'];
 
 function ordersSheet() {
-  var book = null;
-  try { book = SpreadsheetApp.getActiveSpreadsheet(); } catch (err) { book = null; }
-  if (!book) book = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var book = bookOf();
   var tab = book.getSheetByName(ORDERS_SHEET);
   if (!tab) {
     tab = book.insertSheet(ORDERS_SHEET);
     tab.appendRow(ORDER_HEADERS);
   }
   if (tab.getLastRow() === 0) tab.appendRow(ORDER_HEADERS);
+  ensureOrderColumns(tab);
   return tab;
+}
+
+// بيضيف أي عمود جديد في ORDER_HEADERS لصف العناوين من غير ما يلمس بيانات موجودة.
+function ensureOrderColumns(tab) {
+  var width = Math.max(tab.getLastColumn(), 1);
+  var header = tab.getRange(1, 1, 1, width).getValues()[0].map(function (cell) { return String(cell || '').trim(); });
+  var missing = ORDER_HEADERS.filter(function (name) { return header.indexOf(name) < 0; });
+  if (!missing.length) return;
+  tab.getRange(1, width + 1, 1, missing.length).setValues([missing]);
 }
 
 function createOrder(params) {
@@ -73,6 +84,22 @@ function createOrder(params) {
   try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
   try {
     var tab = ordersSheet();
+    // نفس الطلب ميتسجلش مرتين: نفس الكود + نفس رقم الموبايل + خلال 10 دقايق بس.
+    // أي حاجة غير كده تتسجل عادي، عشان أكواد الطلبات ممكن تتكرر بين زباين.
+    var last = tab.getLastRow();
+    if (last > 1) {
+      var existing = tab.getRange(2, 1, last - 1, ORDER_HEADERS.length).getValues();
+      var incomingPhone = normalizePhone(params.customer_phone);
+      var nowMs = new Date().getTime();
+      for (var i = 0; i < existing.length; i += 1) {
+        var row = existing[i];
+        if (String(row[0]).trim() !== id) continue;
+        if (normalizePhone(row[3]) !== incomingPhone) continue;
+        var when = row[1] instanceof Date ? row[1].getTime() : Date.parse(String(row[1]));
+        if (!isFinite(when)) continue;
+        if (Math.abs(nowMs - when) <= DUPLICATE_WINDOW_MS) return { ok: true, id: id, rows: 0, duplicate: true };
+      }
+    }
     var rows = items.map(function (item) {
       return [
         id,
@@ -87,54 +114,18 @@ function createOrder(params) {
         String(item.name || ''),
         String(item.price == null ? '' : item.price),
         String(item.qty == null ? 1 : item.qty),
+        '',
+        '',
         ''
       ];
     });
-    tab.getRange(tab.getLastRow() + 1, 1, rows.length, ORDER_HEADERS.length).setValues(rows);
+    // تنسيق نصي عشان رقم الموبايل يحتفظ بالصفر الأول.
+    var range = tab.getRange(tab.getLastRow() + 1, 1, rows.length, ORDER_HEADERS.length);
+    range.setNumberFormat('@');
+    range.setValues(rows);
     return { ok: true, id: id, rows: rows.length };
   } catch (err) {
     return { ok: false, error: 'تعذر تسجيل الطلب: ' + err };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-// شكاوى واقتراحات العملاء في تبويب «الشكاوى والاقتراحات».
-var FEEDBACK_SHEET = 'الشكاوى والاقتراحات';
-var FEEDBACK_HEADERS = ['التاريخ', 'النوع', 'الاسم', 'الموبايل', 'النص'];
-
-function feedbackSheet() {
-  var book = null;
-  try { book = SpreadsheetApp.getActiveSpreadsheet(); } catch (err) { book = null; }
-  if (!book) book = SpreadsheetApp.openById(SPREADSHEET_ID);
-  var tab = book.getSheetByName(FEEDBACK_SHEET);
-  if (!tab) {
-    tab = book.insertSheet(FEEDBACK_SHEET);
-    tab.appendRow(FEEDBACK_HEADERS);
-  }
-  return tab;
-}
-
-function createFeedback(params) {
-  var text = String(params.text || '').trim();
-  if (text.length < 5) return { ok: false, error: 'نص الرسالة مطلوب.' };
-  var type = String(params.type || '').trim();
-  if (type !== 'شكوى' && type !== 'اقتراح') type = 'اقتراح';
-  var phone = String(params.phone || '').replace(/[^0-9+]/g, '');
-  var lock = LockService.getScriptLock();
-  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
-  try {
-    var tab = feedbackSheet();
-    tab.appendRow([
-      String(params.created_at || new Date().toISOString()),
-      type,
-      String(params.name || ''),
-      phone,
-      text
-    ]);
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: 'تعذر تسجيل الرسالة: ' + err };
   } finally {
     lock.releaseLock();
   }
@@ -362,6 +353,19 @@ function driverPhone() {
   return raw.length >= 8 ? raw : '';
 }
 
+// الحالة في الشيت ممكن تتكتب عربي أو إنجليزي — بنطبعها للمفتاح اللي التطبيق بيفهمه.
+function normalizeStatus(value) {
+  var raw = String(value || '').trim();
+  if (!raw) return 'new';
+  var map = {
+    'new': 'new', 'جديد': 'new', 'تم استلام الطلب': 'new',
+    'preparing': 'preparing', 'قيد التجهيز': 'preparing', 'جاري التجهيز': 'preparing', 'تحت التجهيز': 'preparing',
+    'delivering': 'delivering', 'في الطريق': 'delivering', 'خرج للتوصيل': 'delivering', 'مع المندوب': 'delivering', 'تم التسليم للمندوب': 'delivering',
+    'delivered': 'delivered', 'تم التسليم': 'delivered', 'تم التوصيل': 'delivered', 'تم التسليم للعميل': 'delivered'
+  };
+  return map[raw] || raw;
+}
+
 function myOrders(params) {
   var phone = phoneFromToken(params.token);
   if (!phone) return { ok: false, error: 'الجلسة انتهت. سجّل الدخول تاني.' };
@@ -384,6 +388,8 @@ function myOrders(params) {
     itemId: index(['item_id', 'كود الصنف']), itemName: index(['item_name', 'اسم الصنف']),
     itemPrice: index(['item_price', 'سعر الصنف']), itemQty: index(['item_qty', 'الكمية']),
     driver: index(['driver_phone', 'هاتف المندوب', 'رقم المندوب']),
+    courier: index(['courier_name', 'اسم المندوب']),
+    courierRoute: index(['courier_route', 'خط سير المندوب', 'خط السير', 'منطقة المندوب']),
   };
   if (col.phone < 0) return { ok: false, error: 'عمود رقم العميل ناقص في تبويب الطلبات.' };
   var rows = tab.getRange(2, 1, tab.getLastRow() - 1, width).getValues();
@@ -395,10 +401,12 @@ function myOrders(params) {
     if (!id) return;
     if (!byId[id]) {
       byId[id] = {
-        id: id, createdAt: String(row[col.created] || ''), status: String(row[col.status] || 'new'),
+        id: id, createdAt: String(row[col.created] || ''), status: normalizeStatus(row[col.status]),
         payment: String(row[col.payment] || 'cash'),
         address: { name: String(row[col.name] || ''), phone: rowPhone, city: String(row[col.city] || ''), address: String(row[col.address] || '') },
         driverPhone: col.driver >= 0 ? String(row[col.driver] || '').replace(/[^0-9+]/g, '') : '',
+        courierName: col.courier >= 0 ? String(row[col.courier] || '').trim() : '',
+        courierRoute: col.courierRoute >= 0 ? String(row[col.courierRoute] || '').trim() : '',
         items: [],
       };
     }
@@ -414,12 +422,132 @@ function myNotifications(params) {
   if (!result.ok) return result;
   var labels = { new: 'تم استلام الطلب', preparing: 'طلبك قيد التجهيز', delivering: 'طلبك في الطريق', delivered: 'تم تسليم الطلب' };
   var list = result.orders.map(function (order) {
+    var out = order.status === 'delivering';
+    var courier = String(order.courierName || '');
+    var courierPhone = String(order.driverPhone || '');
+    var courierRoute = String(order.courierRoute || '');
     return {
       id: 'n-' + order.id, type: 'order', orderId: order.id,
-      title: labels[order.status] || 'تحديث على الطلب',
-      text: 'طلب ' + order.id + (order.driverPhone && order.status === 'delivering' ? ' — مندوب التوصيل ' + order.driverPhone : ''),
-      driverPhone: order.driverPhone || '', createdAt: order.createdAt,
+      title: out ? 'المندوب خد طلبك وهو في الطريق' : (labels[order.status] || 'تحديث على الطلب'),
+      text: 'طلب ' + order.id,
+      courierName: courier, courierPhone: courierPhone, courierRoute: courierRoute,
+      driverPhone: courierPhone, createdAt: order.createdAt,
     };
   });
   return { ok: true, notifications: list };
 }
+
+
+// شكاوى واقتراحات العملاء في تبويب «الشكاوى والاقتراحات».
+var FEEDBACK_SHEET = 'الشكاوى والاقتراحات';
+var FEEDBACK_HEADERS = ['التاريخ', 'النوع', 'الاسم', 'الموبايل', 'النص'];
+
+// بيعمل التبويب بالعناوين لو مش موجود، أو لو موجود وفاضي. بيرجّع التبويب وهل كان جديد.
+function ensureFeedbackSheet() {
+  var book = null;
+  try { book = SpreadsheetApp.getActiveSpreadsheet(); } catch (err) { book = null; }
+  if (!book) book = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var tab = book.getSheetByName(FEEDBACK_SHEET);
+  if (!tab) {
+    tab = book.insertSheet(FEEDBACK_SHEET);
+    tab.appendRow(FEEDBACK_HEADERS);
+    return { tab: tab, created: true };
+  }
+  if (tab.getLastRow() === 0) {
+    tab.appendRow(FEEDBACK_HEADERS);
+    return { tab: tab, created: true };
+  }
+  return { tab: tab, created: false };
+}
+
+// المسار الاحتياطي: أول رسالة بتعمل التبويب لوحده لو محدش شغّل الإعداد.
+function feedbackSheet() {
+  return ensureFeedbackSheet().tab;
+}
+
+// إجراء إعداد صريح: يتشغّل من صفحة الإعداد في التطبيق عشان التبويب يبقى موجود بالعناوين قبل أول رسالة.
+function setupFeedback(params) {
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var result = ensureFeedbackSheet();
+    return { ok: true, sheet: FEEDBACK_SHEET, created: result.created, rows: result.tab.getLastRow(), headers: FEEDBACK_HEADERS };
+  } catch (err) {
+    return { ok: false, error: 'تعذر تجهيز التبويب: ' + err };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// قراءة الشكاوى لباب المالك بنفس تحقق رمز المالك (pinHash) اللي listUsers بيستخدمه. الأحدث الأول.
+function listFeedback(params) {
+  var gate = checkOwnerPinHash(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var tab = bookOf().getSheetByName(FEEDBACK_SHEET);
+  if (!tab || tab.getLastRow() < 2) return { ok: true, count: 0, feedback: [] };
+  var width = Math.max(tab.getLastColumn(), FEEDBACK_HEADERS.length);
+  var header = tab.getRange(1, 1, 1, width).getValues()[0].map(function (cell) { return String(cell || '').trim(); });
+  var index = function (names) {
+    for (var i = 0; i < names.length; i += 1) {
+      var at = header.indexOf(names[i]);
+      if (at >= 0) return at;
+    }
+    return -1;
+  };
+  var col = {
+    date: index(['التاريخ', 'date']),
+    type: index(['النوع', 'type']),
+    name: index(['الاسم', 'name']),
+    phone: index(['الموبايل', 'الهاتف', 'phone']),
+    text: index(['النص', 'text'])
+  };
+  var rows = tab.getRange(2, 1, tab.getLastRow() - 1, width).getValues();
+  var list = [];
+  rows.forEach(function (row, at) {
+    var text = col.text >= 0 ? String(row[col.text] || '').trim() : '';
+    var phone = col.phone >= 0 ? String(row[col.phone] || '').trim() : '';
+    if (!text && !phone) return;
+    list.push({
+      date: col.date >= 0 ? String(row[col.date] || '').trim() : '',
+      type: col.type >= 0 ? String(row[col.type] || '').trim() : '',
+      name: col.name >= 0 ? String(row[col.name] || '').trim() : '',
+      phone: phone,
+      text: text,
+      _at: at
+    });
+  });
+  list.sort(function (a, b) {
+    var da = Date.parse(a.date);
+    var db = Date.parse(b.date);
+    if (!isNaN(da) && !isNaN(db) && da !== db) return db - da;
+    return b._at - a._at;
+  });
+  list = list.map(function (item) { delete item._at; return item; });
+  return { ok: true, count: list.length, feedback: list };
+}
+
+function createFeedback(params) {
+  var text = String(params.text || '').trim();
+  if (text.length < 5) return { ok: false, error: 'نص الرسالة مطلوب.' };
+  var type = String(params.type || '').trim();
+  if (type !== 'شكوى' && type !== 'اقتراح') type = 'اقتراح';
+  var phone = String(params.phone || '').replace(/[^0-9+]/g, '');
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var tab = feedbackSheet();
+    tab.appendRow([
+      String(params.created_at || new Date().toISOString()),
+      type,
+      String(params.name || ''),
+      phone ? "'" + phone : '',
+      text
+    ]);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: 'تعذر تسجيل الرسالة: ' + err };
+  } finally {
+    lock.releaseLock();
+  }
+}
+

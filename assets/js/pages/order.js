@@ -10,6 +10,14 @@ const STEPS = [
   { key: 'delivered', label: 'تم التسليم' },
 ];
 
+// لينك واتساب للمندوب: 01xxxxxxxxx يتحول لصيغة دولية من غير أي نص جاهز.
+export function whatsappHref(phone) {
+  const digits = String(phone || '').replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  const international = digits.startsWith('0') ? `20${digits.slice(1)}` : digits;
+  return `https://wa.me/${international}`;
+}
+
 export function readId(search) {
   return new URLSearchParams(search || '').get('id');
 }
@@ -44,6 +52,7 @@ export function renderOrder(env = {}) {
     return null;
   }
 
+  const courierPhone = String(order.courierPhone || order.driverPhone || '').replace(/[^0-9+]/g, '');
   const activeIndex = Math.max(0, STEPS.findIndex((step) => step.key === order.status));
   box.innerHTML = [
     `<div class="row-between"><h2>${escapeHtml(order.id)}</h2><span class="pill ok">${STEPS[activeIndex].label}</span></div>`,
@@ -64,10 +73,16 @@ export function renderOrder(env = {}) {
       return `<div class="step ${state}"><span class="bul"></span><div><div class="strong">${step.label}</div><div class="muted small">${index <= activeIndex ? 'تم' : 'في الانتظار'}</div></div></div>`;
     }),
     '</div>',
-    order.driverPhone ? [
-      '<div class="summary" style="margin-top:14px">',
-      '<div class="line"><span>مندوب التوصيل</span><span dir="ltr">' + escapeHtml(order.driverPhone) + '</span></div>',
-      `<a class="btn btn-primary btn-block" style="margin-top:10px" href="tel:${escapeHtml(order.driverPhone)}">اتصل بالمندوب</a>`,
+    courierPhone ? [
+      '<div class="summary courier-block" id="order-courier" style="margin-top:14px">',
+      '<div class="strong">مندوب التوصيل</div>',
+      order.courierName ? `<div class="line"><span>الاسم</span><span>${escapeHtml(order.courierName)}</span></div>` : '',
+      order.courierRoute ? `<div class="line"><span>خط السير</span><span>${escapeHtml(order.courierRoute)}</span></div>` : '',
+      `<div class="line"><span>الهاتف</span><span dir="ltr">${escapeHtml(courierPhone)}</span></div>`,
+      '<div class="row" style="margin-top:10px">',
+      `<a class="btn btn-primary" id="order-call" href="tel:${escapeHtml(courierPhone)}">اتصل بالمندوب</a>`,
+      `<a class="btn btn-ghost" id="order-whatsapp" href="${escapeHtml(whatsappHref(courierPhone))}" target="_blank" rel="noopener">واتساب</a>`,
+      '</div>',
       '</div>',
     ].join('') : '',
     '<div class="row" style="margin-top:18px">',

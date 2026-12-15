@@ -2,7 +2,7 @@
 
 هذا الملف مُولَّد آلياً بأمر `npm run build` من ملفات الصفحات نفسها. لا تعدّله بيدك: أي تعديل يدوي سيمسحه البناء التالي، والاختبار `tests/docs.test.mjs` سيفشل إذا كان الملف غير مطابق.
 
-عدد الصفحات: 24 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 55
+عدد الصفحات: 25 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 54
 
 ## الصفحات
 
@@ -29,6 +29,7 @@
 | `order` | /order.html | تفاصيل الطلب | `order.html` | `assets/js/pages/order.js` | `tests/pages/order.test.mjs` |
 | `orders` | /orders.html | طلباتي | `orders.html` | `assets/js/pages/orders.js` | `tests/pages/orders.test.mjs` |
 | `privacy` | /privacy.html | سياسة الخصوصية | `privacy.html` | `assets/js/pages/privacy.js` | `tests/pages/privacy.test.mjs` |
+| `release` | /release.html | الإصدار | `release.html` | `assets/js/pages/release.js` | `tests/pages/release.test.mjs` |
 | `search` | /search.html | البحث | `search.html` | `assets/js/pages/search.js` | `tests/pages/search.test.mjs` |
 | `settings` | /settings.html | الإعدادات | `settings.html` | `assets/js/pages/settings.js` | `tests/pages/settings.test.mjs` |
 | `signup` | /signup.html | إنشاء حساب | `signup.html` | `assets/js/pages/signup.js` | `tests/pages/signup.test.mjs` |
@@ -98,7 +99,6 @@
 | `search.html` | مسح | إجراء داخل الصفحة | `clearSearch()` | `assets/js/pages/search.js` |
 | `search.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
 | `search.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
-| `settings.html` | الشكاوى والاقتراحات‹ | رابط صفحة | `feedback.html` | `settings.html` |
 | `settings.html` | تغيير كلمة السر‹ | رابط صفحة | `account.html` | `settings.html` |
 | `settings.html` | حفظ | إجراء داخل الصفحة | `saveSettings()` | `assets/js/pages/settings.js` |
 | `settings.html` | إعادة الضبط | إجراء داخل الصفحة | `resetSettings()` | `assets/js/pages/settings.js` |
