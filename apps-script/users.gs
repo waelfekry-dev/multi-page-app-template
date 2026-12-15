@@ -321,6 +321,7 @@ function createOrder(params) {
     return { ok: false, code: 'rate', error: 'عدد طلباتك النهاردة وصل الحد. كلّم المحل لو محتاج طلب تاني.' };
   }
 
+  var out = null;
   var lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
   try {
@@ -407,12 +408,44 @@ function createOrder(params) {
     if (idemKey && idemKey.length >= 8 && idemKey.length <= 128) {
       try { CacheService.getScriptCache().put('idem:' + account + ':' + idemKey, String(id), 21600); } catch (err) { /* الكاش اختياري */ }
     }
-    return { ok: true, id: id, rows: values.length, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
+    out = { ok: true, id: id, rows: values.length, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
+    return out;
   } catch (err) {
     return serviceError(err, 'تعذر تسجيل الطلب. حاول تاني.');
   } finally {
     lock.releaseLock();
+    // الإشعار بعد فك القفل: أي تعطيل في خدمة الإشعارات مايقفلش الشيت على باقي العملاء.
+    if (out) notifyNewOrder_(out);
   }
+}
+
+/**
+ * إشعار المالك بطلب جديد — نداء خارجي مستقل.
+ * لا يرمي استثناءً أبدًا: أي فشل هنا لا يمس الطلب ولا الرد.
+ */
+function notifyNewOrder_(out) {
+  try {
+    if (!out || out.ok !== true) return;
+    var props = PropertiesService.getScriptProperties();
+    var url = String(props.getProperty('OWNER_PUSH_URL') || '');
+    var secret = String(props.getProperty('OWNER_PUSH_SECRET') || '');
+    if (!url || !secret) return;
+    var payload = {
+      action: 'new.order',
+      secret: secret,
+      orderCode: String(out.id || out.code || ''),
+      total: out.total == null ? '' : out.total,
+      items: out.rows == null ? '' : out.rows
+    };
+    var res = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    });
+    // سطر تشخيصي: كود الرد بس، من غير أي سر أو بيانات عميل.
+    try { console.log('owner-push ' + res.getResponseCode()); } catch (e2) {}
+  } catch (e) {}
 }
 
 // بصمة الطلب: نفس الحساب + نفس الأصناف والكميات + نفس طريقة الدفع = نفس الطلب.
