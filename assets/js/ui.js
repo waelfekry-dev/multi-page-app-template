@@ -3,8 +3,14 @@ import { unavailableItems } from './data/availability.js';
 import { t } from './i18n.js';
 import { CATEGORIES } from './data/categories.js';
 import { ITEMS, findItem, itemsByCategory } from './data/items.js';
-import { dataSourceState, isDemoItem, renderDataSourceBanner, storeInfo, whatsappLink } from './data/live.js';
+import { dataSourceState, isDemoItem, prepareData, renderDataSourceBanner, storeInfo, whatsappLink } from './data/live.js';
 import { refreshNow, wirePullToRefresh } from './refresh.js';
+
+// صفحات مش بتقرا الكتالوج بنفسها: ريلها بيتصلح بعد ما الكتالوج يتحمّل.
+const RAIL_REFRESH_PAGES = new Set([
+  'settings', 'save-settings', 'reset-settings', 'delete-data', 'delete-data-confirm',
+  'clear-cache', 'clear-cache-confirm', 'release',
+]);
 
 const PATHS = {
   home: '<path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/>',
@@ -557,6 +563,20 @@ export function boot(doc, storage, pageId, options = {}) {
   renderStoreHeader(doc);
   wireSocial(doc);
   renderRail(doc, pageId, options.categoryId || '');
+  // الصفحات اللي مش بتقرا الكتالوج بنفسها (الإعدادات، حذف البيانات، مسح الكاش) كانت بترسم
+  // أقسام القالب في الريل. بنحمّل الكتالوج هنا ونعيد رسم الريل لو الأقسام اتغيّرت.
+  // الصفحات اللي بتحمّل الكتالوج بنفسها (الرئيسية والأقسام...) مش محتاجة ده خالص.
+  if (RAIL_REFRESH_PAGES.has(pageId) && options.catalog !== false) {
+    Promise.resolve(prepareData({})).then(() => {
+      const rail = doc.querySelector('.rail');
+      if (!rail) return;
+      const want = CATEGORIES.map((c) => `category.html?id=${c.id}`).join(',');
+      const have = [...rail.querySelectorAll('a[data-page="category"]')].map((a) => a.getAttribute('href')).join(',');
+      if (want === have) return;
+      rail.remove();
+      renderRail(doc, pageId, options.categoryId || '');
+    }).catch(() => {});
+  }
   renderRefreshButton(doc);
   wirePasswordToggles(doc);
   wireKeyboardScroll(doc);

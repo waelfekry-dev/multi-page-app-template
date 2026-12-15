@@ -75,4 +75,4 @@ export async function init(env = {}) {
   return readSettings(storage);
 }
 
-if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();
+if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__ && window.document.body?.dataset?.page === 'settings') init();

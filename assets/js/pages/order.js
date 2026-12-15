@@ -82,7 +82,7 @@ export function renderOrder(env = {}) {
       `<div class="line"><span>الهاتف</span><span dir="ltr">${escapeHtml(courierPhone)}</span></div>`,
       '<div class="row" style="margin-top:10px">',
       `<a class="btn btn-primary" id="order-call" href="tel:${escapeHtml(courierPhone)}">اتصل بالمندوب</a>`,
-      `<a class="btn btn-ghost" id="order-whatsapp" href="${escapeHtml(whatsappHref(courierPhone))}" target="_blank" rel="noopener">واتساب</a>`,
+      `<a class="btn btn-ghost" id="order-whatsapp" href="${escapeHtml(whatsappHref(courierPhone))}" rel="noopener">واتساب</a>`,
       '</div>',
       '</div>',
     ].join('') : '',

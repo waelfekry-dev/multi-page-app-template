@@ -30,7 +30,7 @@ test('التواصل: زرار واتساب بيفتح شات رقم المحل 
     assert.ok(wa, `${page}: زرار واتساب ناقص`);
     assert.ok(wa.getAttribute('href').startsWith(EXPECTED.whatsapp), `${page}: رقم الواتساب أو صيغة اللينك غلط`);
     assert.ok(wa.getAttribute('href').length > EXPECTED.whatsapp.length, `${page}: مفيش رسالة جاهزة`);
-    assert.equal(wa.getAttribute('target'), '_blank');
+    assert.equal(wa.getAttribute('target'), null); // مش target=_blank: الـWebView بيبلع اللينكات دي
     assert.match(wa.getAttribute('rel') || '', /noopener/);
     assert.match(wa.textContent, /واتساب/);
   }
@@ -42,7 +42,7 @@ test('التواصل: أيقونات المتابعة على الحسابات ا
     const links = [...document.querySelectorAll('.social-follow a')].map((a) => a.getAttribute('href'));
     assert.deepEqual(links, [EXPECTED.facebook, EXPECTED.instagram, EXPECTED.tiktok], `${page}: لينكات المتابعة`);
     for (const a of document.querySelectorAll('.social-follow a')) {
-      assert.equal(a.getAttribute('target'), '_blank');
+      assert.equal(a.getAttribute('target'), null);
       assert.match(a.getAttribute('rel') || '', /noopener/);
       assert.ok((a.getAttribute('aria-label') || '').length > 2, `${page}: أيقونة بدون اسم`);
     }

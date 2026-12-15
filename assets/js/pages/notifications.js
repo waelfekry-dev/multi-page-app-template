@@ -36,7 +36,7 @@ export function renderNotifications(env = {}) {
     row.innerHTML = [
       `<span class="cat-ico">${icon(item.type === 'order' ? 'truck' : item.type === 'offer' ? 'heart' : 'info')}</span>`,
       `<span class="grow"><span class="title">${escapeHtml(item.title || '')}</span><span class="muted small" style="display:block">${escapeHtml(item.text || '')}</span>`,
-      courierPhone ? `<span class="notif-courier"><span class="muted small" style="display:block">${courierName ? `المندوب: ${escapeHtml(courierName)} — ` : ''}${courierRoute ? `خط السير: ${escapeHtml(courierRoute)} — ` : ''}<span dir="ltr">${escapeHtml(courierPhone)}</span></span><span class="row"><a class="btn btn-sm btn-primary" href="tel:${escapeHtml(courierPhone)}">اتصال</a><a class="btn btn-sm btn-ghost" href="${escapeHtml(whatsappHref(courierPhone))}" target="_blank" rel="noopener">واتساب</a></span></span>` : '',
+      courierPhone ? `<span class="notif-courier"><span class="muted small" style="display:block">${courierName ? `المندوب: ${escapeHtml(courierName)} — ` : ''}${courierRoute ? `خط السير: ${escapeHtml(courierRoute)} — ` : ''}<span dir="ltr">${escapeHtml(courierPhone)}</span></span><span class="row"><a class="btn btn-sm btn-primary" href="tel:${escapeHtml(courierPhone)}">اتصال</a><a class="btn btn-sm btn-ghost" href="${escapeHtml(whatsappHref(courierPhone))}" rel="noopener">واتساب</a></span></span>` : '',
       '</span>',
       `<span class="muted small">${escapeHtml(item.time || '')}</span>`,
     ].join('');

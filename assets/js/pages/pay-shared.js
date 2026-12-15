@@ -447,7 +447,7 @@ export function transferBlockHtml(method, env = {}) {
       '<div class="summary pay-to">',
       `<div class="strong">${title}</div>`,
       '<p style="margin:8px 0 10px;font-weight:700;color:#8a4b00">الرقم مش متسجل عند المحل دلوقتي — كلّم المحل وهو يبعتلك الرقم، وتقدر تكمّل الطلب عادي.</p>',
-      `<a class="btn btn-primary btn-block" href="${escapeHtml(link)}" target="_blank" rel="noopener">كلّم المحل على واتساب</a>`,
+      `<a class="btn btn-primary btn-block" href="${escapeHtml(link)}" rel="noopener">كلّم المحل على واتساب</a>`,
       '</div>',
     ].join('');
   }
@@ -538,7 +538,7 @@ export function renderPayPage(env = {}) {
       '<span class="muted small" id="pay-receipt-name">مفيش صورة مختارة — تقدر تكمّل من غيرها</span>',
       '<img id="pay-receipt-preview" class="receipt-preview" alt="صورة التحويل" hidden>',
       '<p class="muted small" id="pay-receipt-state" hidden></p>',
-      `<a class="muted small" id="pay-receipt-alt" href="${escapeHtml(whatsappOrderUrl(storage, method))}" target="_blank" rel="noopener" style="display:block;margin-top:6px">الزرار مش بيفتح الصور؟ ابعت صورة التحويل على واتساب المحل</a>`,
+      `<a class="muted small" id="pay-receipt-alt" href="${escapeHtml(whatsappOrderUrl(storage, method))}" rel="noopener" style="display:block;margin-top:6px">الزرار مش بيفتح الصور؟ ابعت صورة التحويل على واتساب المحل</a>`,
       '</div>',
     ].join('') : '',
     '<span class="error-text" id="pay-err"></span>',
