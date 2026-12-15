@@ -932,6 +932,9 @@ body[data-page="instapay"] main { padding-bottom: calc(var(--nav-h) + var(--nav-
 
 /* شاشات ضيقة: الشريط العلوي يبقى أضيق عشان العنوان ما يزحمش الأيقونات */
 @media (max-width: 420px) {
+  /* أسماء الأقسام كانت بتتقص عند ٣٩٠ بكسل: عمودين بدل تلاتة، والاسم يلف لو طويل. */
+  .cat-strip { grid-template-columns: repeat(2, 1fr); }
+  .cat-card .title, .cat-card .name { white-space: normal; overflow: visible; text-overflow: clip; }
   .topbar { gap: 6px; padding: 14px 10px 16px; }
   .topbar-actions { gap: 4px; }
   .topbar .icon-btn { width: 34px; height: 34px; }

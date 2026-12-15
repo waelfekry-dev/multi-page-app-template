@@ -12,6 +12,14 @@ export const PAY_METHODS = {
   cod: { label: 'الدفع عند الاستلام', short: 'الدفع عند الاستلام', page: 'cod.html', needsReceipt: false, needsNumber: false },
 };
 
+// مفتاح طريقة الدفع: صفحات الدفع بتكتبه و«إتمام الطلب» بيقراه.
+export const PAYMENT_STORAGE_KEY = 'demo-app:payment';
+
+export function rememberPayment(storage, method) {
+  if (!PAY_METHODS[method]) return false;
+  try { storage.setItem(PAYMENT_STORAGE_KEY, method); return true; } catch (error) { return false; }
+}
+
 export function payMethodFrom(search) {
   const value = new URLSearchParams(search || '').get('method') || '';
   return PAY_METHODS[value] ? value : '';
@@ -321,7 +329,12 @@ export function wireConfirmPay(env = {}) {
     const number = numberInput ? numberInput.value.trim() : '';
     if (err) err.textContent = '';
     if (info.needsNumber && !/^01[0-9]{9}$/.test(number)) {
-      if (err) err.textContent = 'اكتب رقم المحفظة اللي حوّلت منه (11 رقم).';
+      // الرسالة بتظهر تحت خانة رقم المحفظة نفسها، مش في آخر الصفحة.
+      const inline = doc.querySelector('#pay-number-err');
+      if (inline) inline.textContent = 'اكتب رقم المحفظة اللي حوّلت منه (11 رقم).';
+      else if (err) err.textContent = 'اكتب رقم المحفظة اللي حوّلت منه (11 رقم).';
+      if (inline && err) err.textContent = '';
+      if (numberInput && typeof numberInput.focus === 'function') numberInput.focus();
       return;
     }
     let receipt = {};
@@ -603,6 +616,8 @@ export function renderPayPage(env = {}) {
   const storage = env.storage ?? globalThis.localStorage;
   const method = env.method;
   const info = PAY_METHODS[method];
+  // اختيار العميل لطريقة الدفع بيتحفظ هنا، عشان لما يرجع لصفحة إتمام الطلب يلاقيها.
+  if (info) rememberPayment(storage, method);
   const box = doc.querySelector('#pay');
   const gate = doc.querySelector('#pay-gate');
   const session = readSession(storage);
@@ -630,7 +645,7 @@ export function renderPayPage(env = {}) {
     `<div class="line"><span>العنوان</span><span>${escapeHtml([delivery.city, delivery.address].filter(Boolean).join(' — '))}</span></div>`,
     '<a class="btn btn-ghost btn-block" style="margin-top:10px" href="edit-profile.html" data-nav data-page="edit-profile">تعديل العنوان</a></div>',
     transferBlockHtml(method, { info: storeInfo() }),
-    info.needsNumber ? `<div class="field" style="margin-top:12px"><label for="pay-number">${method === 'vodafone' ? 'رقم فودافون كاش اللي حوّلت منه' : 'رقم انستا باي اللي حوّلت منه'}</label><input id="pay-number" class="input" type="tel" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"></div>` : '',
+    info.needsNumber ? `<div class="field" style="margin-top:12px"><label for="pay-number">${method === 'vodafone' ? 'رقم فودافون كاش اللي حوّلت منه' : 'رقم انستا باي اللي حوّلت منه'}</label><input id="pay-number" class="input" type="tel" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"><span class="error-text" id="pay-number-err"></span></div>` : '',
     info.needsReceipt ? [
       '<div class="field">',
       '<label class="label" for="pay-receipt-number">رقم التحويل (رقم العملية من المحفظة)</label>',

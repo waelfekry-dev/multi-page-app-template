@@ -12,8 +12,8 @@ function hash(password, salt) {
   return createHash('sha256').update(`${salt}:${password}`, 'utf8').digest('hex');
 }
 
-function serviceWith({ orders = [], properties = {}, fcmCodes = [] } = {}) {
-  const service = loadService({ fcmCodes });
+function serviceWith({ orders = [], properties = {}, relayResponses = [] } = {}) {
+  const service = loadService({ relayResponses });
   const users = [CUSTOMER, OTHER].map((phone) => ({
     phone, hash: hash('pass1234', `salt-${phone}`), salt: `salt-${phone}`,
   }));
@@ -21,8 +21,8 @@ function serviceWith({ orders = [], properties = {}, fcmCodes = [] } = {}) {
   seedOrders(service.book, orders);
   seedSettings(service.book, { delivery_fee: '20' });
   Object.entries({
-    FCM_PROJECT_ID: 'rose-test', FCM_CLIENT_EMAIL: 'push@rose-test.iam.gserviceaccount.com',
-    FCM_PRIVATE_KEY: PEM, PUSH_SCAN_SECRET: 'scan-secret', ...properties,
+    PUSH_RELAY_URL: 'https://notify.example/send', PUSH_RELAY_SECRET: 'relay-secret',
+    PUSH_SCAN_SECRET: 'scan-secret', ...properties,
   }).forEach(([key, value]) => service.properties.set(key, value));
   return service;
 }
@@ -93,12 +93,14 @@ test('المسح بيبعت إشعار مرة واحدة لكل (طلب + حال
   assert.equal(second.sent, 0);
   assert.equal(second.skipped, 1, 'نفس الحالة مش بتتبعت تاني');
 
-  const fcmCalls = service.fetchCalls.filter((call) => call.url.includes('fcm.googleapis.com'));
-  assert.equal(fcmCalls.length, 1);
-  const body = JSON.parse(fcmCalls[0].params.payload);
-  assert.equal(body.message.token, 'c'.repeat(40));
-  assert.match(body.message.notification.title, /قيد التجهيز/);
-  assert.equal(body.message.data.orderId, 'R-1');
+  const relayCalls = service.fetchCalls.filter((call) => call.url.includes('notify.example'));
+  assert.equal(relayCalls.length, 1);
+  const body = JSON.parse(relayCalls[0].params.payload);
+  assert.deepEqual(body.tokens, ['c'.repeat(40)]);
+  assert.equal(body.secret, 'relay-secret');
+  assert.equal(body.action, 'push.send');
+  assert.match(body.title, /قيد التجهيز/);
+  assert.equal(body.data.orderId, 'R-1');
 });
 
 test('تغيير الحالة لحالة تانية بيبعت إشعار جديد', () => {
@@ -111,8 +113,8 @@ test('تغيير الحالة لحالة تانية بيبعت إشعار جدي
   sheet.data[1][7] = 'جاهز';
   const second = service.run('pushScan', {});
   assert.equal(second.sent, 1);
-  const calls = service.fetchCalls.filter((call) => call.url.includes('fcm.googleapis.com'));
-  assert.match(JSON.parse(calls[1].params.payload).message.notification.title, /جاهز/);
+  const calls = service.fetchCalls.filter((call) => call.url.includes('notify.example'));
+  assert.match(JSON.parse(calls[1].params.payload).title, /جاهز/);
 });
 
 test('إشعار مش بيتبعت لجهاز رقم تاني', () => {
@@ -122,11 +124,14 @@ test('إشعار مش بيتبعت لجهاز رقم تاني', () => {
   const result = service.run('pushScan', {});
   assert.equal(result.ok, true);
   assert.equal(result.sent, 0);
-  assert.equal(service.fetchCalls.filter((call) => call.url.includes('fcm.googleapis.com')).length, 0);
+  assert.equal(service.fetchCalls.filter((call) => call.url.includes('notify.example')).length, 0);
 });
 
 test('توكن ميت بيتوقف بدل ما يفضل يتكرر', () => {
-  const service = serviceWith({ orders: [orderRow('R-5', CUSTOMER, 'مع المندوب')], fcmCodes: [404] });
+  const service = serviceWith({
+    orders: [orderRow('R-5', CUSTOMER, 'مع المندوب')],
+    relayResponses: [{ status: 200, body: { ok: true, sent: 0, failed: 1, dead: ['f'.repeat(40)] } }],
+  });
   const token = sessionToken(service);
   service.run('deviceRegister', { token, device_token: 'f'.repeat(40) });
   const result = service.run('pushScan', {});
@@ -137,10 +142,25 @@ test('توكن ميت بيتوقف بدل ما يفضل يتكرر', () => {
 });
 
 test('من غير إعدادات FCM المسح بيقول إن الإشعارات مش متظبطة', () => {
-  const service = serviceWith({ properties: { FCM_PROJECT_ID: '', FCM_CLIENT_EMAIL: '', FCM_PRIVATE_KEY: '' } });
+  const service = serviceWith({ properties: { PUSH_RELAY_URL: '', PUSH_RELAY_SECRET: '' } });
   const result = service.run('pushScan', {});
   assert.equal(result.ok, false);
   assert.equal(result.code, 'push_not_configured');
+});
+
+test('لو خدمة الإشعارات رفضت، الحالة ماتتسجلش عشان نحاول تاني', () => {
+  const service = serviceWith({
+    orders: [orderRow('R-7', CUSTOMER, 'تم التسليم')],
+    relayResponses: [{ status: 500, body: { ok: false } }, { status: 500, body: { ok: false } }],
+  });
+  const token = sessionToken(service);
+  service.run('deviceRegister', { token, device_token: 'g'.repeat(40) });
+  const result = service.run('pushScan', {});
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'push_relay_failed');
+  const log = service.book.getSheetByName('إشعارات مرسلة');
+  assert.ok(!log || log.data.length <= 1, 'مفيش صف اتسجل');
+  assert.equal(service.run('pushScan', {}).ok, false, 'بيحاول تاني');
 });
 
 test('مسار push.scan محمي بسر', () => {

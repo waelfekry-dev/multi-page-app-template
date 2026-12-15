@@ -1,4 +1,4 @@
-import { ROLE_HOME, authenticate, signIn, writeSessionToken } from '../store.js';
+import { EGYPT_PHONE, ROLE_HOME, authenticate, signIn, writeSessionToken } from '../store.js';
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData, storeInfo } from '../data/live.js';
 
@@ -30,7 +30,7 @@ export function validate(doc) {
   const errors = {};
   const phone = doc.querySelector('#f-phone').value.trim();
   const password = doc.querySelector('#f-password').value;
-  if (!/^[0-9+\s-]{8,16}$/.test(phone)) errors.phone = 'رقم الهاتف غير صحيح (8 إلى 16 رقماً).';
+  if (!EGYPT_PHONE.test(phone.replace(/[^0-9]/g, ''))) errors.phone = 'رقم الموبايل لازم 11 رقماً ويبدأ بـ 010 أو 011 أو 012 أو 015.';
   // الدخول بيقبل أي كلمة سر موجودة أصلًا مهما كان طولها (حسابات قديمة بكلمة سر قصيرة).
   // الحد الأدنى ٨ بيتطبّق عند إنشاء حساب جديد أو تغيير كلمة السر بس.
   if (!password) errors.password = 'اكتب كلمة السر.';

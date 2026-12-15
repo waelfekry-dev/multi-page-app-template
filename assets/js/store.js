@@ -83,8 +83,9 @@ export function clearCart(storage) {
   return writeCart(storage, []);
 }
 
+// عدد الأصناف في السلة (مش مجموع الكميات): نص كيلو صنف واحد يتحسب صنف واحد.
 export function cartCount(storage) {
-  return readCart(storage).reduce((total, line) => total + line.qty, 0);
+  return readCart(storage).length;
 }
 
 // بصمة السلة: أي تغيير في الأصناف أو الكميات بيلغي الموافقة على «السعر عند الطلب».
@@ -563,40 +564,52 @@ export async function changePasswordOnline(storage, phone, current, next, option
 
 // ---------- توكن جلسة العميل (بيجي من الخدمة عند الدخول) ----------
 const TOKEN_KEY = 'demo-app:token';
+// الجلسة بتفضل محفوظة على الجهاز ٣٠ يوم، وبتتجدد كل مرة التطبيق يستخدمها.
+export const SESSION_DAYS = 30;
+const SESSION_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
 
-// التوكن في sessionStorage: بيتقفل مع الجلسة وما بيفضلش محفوظ على الجهاز.
-function tokenStore(storage) {
+function readTokenRecord(storage) {
   try {
-    if (globalThis.sessionStorage) return globalThis.sessionStorage;
-  } catch (error) { /* بعض المتصفحات بتمنع الوصول */ }
-  return storage;
-}
-
-export function readSessionToken(storage) {
-  try {
-    const store = tokenStore(storage);
-    const fromSession = String(store.getItem(TOKEN_KEY) || '');
-    if (fromSession) return fromSession;
-    // احتياطي للجلسات القديمة اللي كان توكنها في التخزين العادي.
-    return store === storage ? '' : String(storage.getItem(TOKEN_KEY) || '');
+    const raw = String(storage.getItem(TOKEN_KEY) || '');
+    if (!raw) return null;
+    // توكن قديم كان محفوظ كنص لوحده: بنحوّله لسجل بتاريخ انتهاء.
+    if (raw.charAt(0) !== '{') return { token: raw, exp: Date.now() + SESSION_MS };
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.token !== 'string' || !parsed.token) return null;
+    const exp = Number(parsed.exp || 0);
+    return { token: parsed.token, exp: Number.isFinite(exp) ? exp : 0 };
   } catch (error) {
-    return '';
+    return null;
   }
 }
 
-export function writeSessionToken(storage, token) {
+function writeTokenRecord(storage, token) {
   try {
-    const store = tokenStore(storage);
-    if (token) store.setItem(TOKEN_KEY, String(token));
-    else store.removeItem(TOKEN_KEY);
-    // نسخة قديمة كانت في localStorage بتتمسح خلاص.
-    if (store !== storage) {
-      try { storage.removeItem(TOKEN_KEY); } catch (error) { /* تجاهل */ }
-    }
+    if (!token) { storage.removeItem(TOKEN_KEY); return true; }
+    storage.setItem(TOKEN_KEY, JSON.stringify({ token: String(token), exp: Date.now() + SESSION_MS }));
     return true;
   } catch (error) {
     return false;
   }
+}
+
+export function readSessionToken(storage) {
+  const record = readTokenRecord(storage);
+  if (!record) return '';
+  if (record.exp && record.exp <= Date.now()) {
+    // الجلسة خلصت: بنشيلها عشان الواجهة تطلب دخول بدل ما تفشل في أول طلب.
+    try { storage.removeItem(TOKEN_KEY); } catch (error) { /* تجاهل */ }
+    return '';
+  }
+  // تجديد تاريخ الانتهاء مع الاستخدام (من غير ما نكتب في كل قراءة).
+  if (!record.exp || record.exp - Date.now() < SESSION_MS - 60 * 60 * 1000) {
+    writeTokenRecord(storage, record.token);
+  }
+  return record.token;
+}
+
+export function writeSessionToken(storage, token) {
+  return writeTokenRecord(storage, token);
 }
 
 // طلبات العميل من السيرفر: الفلترة برقم صاحب الجلسة على السيرفر مش على الجهاز.

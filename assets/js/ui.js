@@ -377,7 +377,8 @@ export function renderStoreHeader(doc) {
   if (!main) return false;
   const info = storeInfo();
   const existing = doc.querySelector('#store-line');
-  if (!info.name && !info.desc) {
+  // سطر الاسم بيظهر بس لو فيه اسم متسجل فعلًا أو وصف — مش باسم احتياطي على كل صفحة.
+  if ((!info.nameFromSettings && !info.desc) || (!info.name && !info.desc)) {
     if (existing) existing.remove();
     return false;
   }

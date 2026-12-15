@@ -220,13 +220,12 @@ export function loadService(options = {}) {
       if (target.indexOf('oauth2.googleapis.com/token') >= 0) {
         return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ access_token: 'test-access-token' }) };
       }
-      // إرسال FCM: كل نداء بياخد الكود اللي في options.fcmCodes أو 200.
-      if (target.indexOf('fcm.googleapis.com') >= 0) {
-        const code = options.fcmCodes && options.fcmCodes.length ? options.fcmCodes.shift() : 200;
-        return {
-          getResponseCode: () => code,
-          getContentText: () => JSON.stringify(code === 200 ? { name: 'projects/test/messages/1' } : { error: { status: 'NOT_FOUND' } }),
-        };
+      // مسار الإرسال (خدمة إشعارات تطبيق المالك): بيرد بالكود والجسم اللي في options.relayResponses.
+      if (target.indexOf('notify.example') >= 0) {
+        const next = options.relayResponses && options.relayResponses.length
+          ? options.relayResponses.shift()
+          : { status: 200, body: { ok: true } };
+        return { getResponseCode: () => next.status, getContentText: () => JSON.stringify(next.body || {}) };
       }
       return { getResponseCode: () => 200, getContentText() { return JSON.stringify(options.catalog || CATALOG); } };
     },

@@ -39,7 +39,8 @@ test('الإعدادات: القيم الاحتياطية لما المفاتي�
   assert.equal(info.instagram, 'https://www.instagram.com/rosemeteldeba');
   assert.equal(info.tiktok, 'https://www.tiktok.com/@rose.sweets43');
   assert.equal(info.whatsapp, '201013983753');
-  assert.equal(info.name, '');
+  // الاسم ليه احتياطي حقيقي (اسم المحل) عشان الهيدر ورسالة الواتساب مايفضلوش من غير اسم.
+  assert.equal(info.name, 'روز سويتس');
   assert.equal(info.logo, '');
 });
 
@@ -97,7 +98,8 @@ test('الهيدر: بلا إعدادات بيفضل زي ما هو (أيقون�
   const brand = document.querySelector('.topbar .brand');
   assert.ok(brand.querySelector('svg'));
   assert.equal(brand.querySelector('.brand-logo'), null);
-  assert.equal(document.querySelector('#store-line'), null, 'مفيش سطر اسم من غير اسم');
+  // من غير إعدادات مفيش سطر اسم (الاسم الاحتياطي للواتساب بس، مش سطر في كل صفحة).
+  assert.equal(document.querySelector('#store-line'), null, 'مفيش سطر اسم من غير إعدادات');
 });
 
 test('التواصل: الزرار والأيقونات بيتبعوا الإعدادات والمفتاح الفاضي بيختفي', () => {

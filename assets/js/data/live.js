@@ -75,7 +75,8 @@ export function liveSettings() {
 // قيم المتجر الظاهرة للزبون: من تبويب «الإعدادات»، وأي مفتاح غايب بيرجع للقيمة الاحتياطية،
 // وأي مفتاح موجود وفاضي بيخفي الحاجة بتاعته.
 export const STORE_FALLBACK = {
-  name: '',
+  // اسم المحل الحقيقي: بيظهر لو «اسم المتجر» مش متسجل في الإعدادات.
+  name: 'روز سويتس',
   desc: '',
   logo: '',
   address: '',
@@ -100,26 +101,38 @@ export function storeInfo() {
   const pick = (key, fallback) => (Object.prototype.hasOwnProperty.call(settings, key)
     ? String(settings[key] == null ? '' : settings[key]).trim()
     : fallback);
-  const rawFee = pick('delivery_fee', '');
+  // الخدمة بترجّع الإعدادات بأسماء camelCase، والورقة المحلية بأسماء snake_case.
+  // بنقبل الاتنين، وأول قيمة مش فاضية هي اللي تتحسب.
+  const pickAny = (keys, fallback) => {
+    for (const key of keys) {
+      if (!Object.prototype.hasOwnProperty.call(settings, key)) continue;
+      // أول مفتاح موجود هو اللي يحكم حتى لو فاضي (المفتاح الفاضي بيخفي الحاجة).
+      return String(settings[key] == null ? '' : settings[key]).trim();
+    }
+    return fallback;
+  };
+  const rawFee = pickAny(['delivery_fee', 'delivery'], '');
   const fee = Number(String(rawFee).replace(/[^0-9.]/g, ''));
   const feeKnown = rawFee !== '' && Number.isFinite(fee) && fee > 0;
   const demo = state.status === 'demo';
-  const digits = normalizeWhatsapp(pick('order_whatsapp', SOCIAL.whatsappNumber));
+  const digits = normalizeWhatsapp(pickAny(['order_whatsapp', 'whatsapp', 'shopPhone'], SOCIAL.whatsappNumber));
   return {
-    name: pick('shop_name', STORE_FALLBACK.name),
-    desc: pick('shop_desc', STORE_FALLBACK.desc),
-    logo: pick('shop_logo', STORE_FALLBACK.logo),
-    address: pick('shop_address', STORE_FALLBACK.address),
+    // الاسم الحقيقي من الإعدادات؛ ولو مش متسجل بنرجع لاسم المحل عشان الهيدر ورسالة الواتساب.
+    name: pickAny(['shop_name', 'storeName'], '') || STORE_FALLBACK.name,
+    nameFromSettings: Boolean(pickAny(['shop_name', 'storeName'], '')),
+    desc: pickAny(['shop_desc', 'storeDesc'], STORE_FALLBACK.desc),
+    logo: pickAny(['shop_logo', 'logo'], STORE_FALLBACK.logo),
+    address: pickAny(['shop_address', 'address'], STORE_FALLBACK.address),
     whatsapp: digits || normalizeWhatsapp(SOCIAL.whatsappNumber),
     // أرقام التحويل بيكتبها صاحب المحل في إعدادات المتجر (تبويب «الإعدادات»)، وممكن تكون فاضية.
-    vodafoneCash: pick('vodafone_cash_number', ''),
-    instapay: pick('instapay_address', ''),
+    vodafoneCash: pickAny(['vodafone_cash_number', 'vodafoneCash'], ''),
+    instapay: pickAny(['instapay_address', 'instapay'], ''),
     // سعر التوصيل بيتحدد من صاحب المحل؛ لو مش متظبط بنقولها صريحة بدل رقم من عندنا.
     delivery: feeKnown ? fee : (demo ? STORE_FALLBACK.delivery : null),
     deliveryKnown: feeKnown || demo,
-    facebook: pick('facebook', STORE_FALLBACK.facebook),
-    instagram: pick('instagram', STORE_FALLBACK.instagram),
-    tiktok: pick('tiktok', STORE_FALLBACK.tiktok),
+    facebook: pickAny(['facebook'], STORE_FALLBACK.facebook),
+    instagram: pickAny(['instagram'], STORE_FALLBACK.instagram),
+    tiktok: pickAny(['tiktok'], STORE_FALLBACK.tiktok),
   };
 }
 

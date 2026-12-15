@@ -1780,7 +1780,6 @@ var DEVICE_HEADERS = ['token', 'phone', 'platform', 'updated_at', 'enabled'];
 var PUSH_LOG_SHEET = 'إشعارات مرسلة';
 var PUSH_LOG_HEADERS = ['كود الطلب', 'الحالة', 'الوقت', 'عدد الأجهزة'];
 var PUSH_STATUSES = { preparing: true, ready: true, delivering: true, delivered: true };
-var FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 
 function hiddenSheet_(name, headers) {
   var book = bookOf();
@@ -1873,66 +1872,46 @@ function disableDevice_(deviceToken) {
 }
 
 // إعدادات الإرسال من خصائص السكربت (مش في الريبو ولا في الشيت).
+// الإرسال نفسه بيتم من خدمة الإشعارات بتاعة تطبيق المالك: مسار محمي بسر،
+// فمش محتاجين مفتاح حساب خدمة ولا أي سر من Firebase عندنا.
 function pushConfig() {
   var props = PropertiesService.getScriptProperties();
-  var projectId = String(props.getProperty('FCM_PROJECT_ID') || '').trim();
-  var clientEmail = String(props.getProperty('FCM_CLIENT_EMAIL') || '').trim();
-  var privateKey = String(props.getProperty('FCM_PRIVATE_KEY') || '').trim();
-  if (!projectId || !clientEmail || !privateKey) {
+  var url = String(props.getProperty('PUSH_RELAY_URL') || '').trim();
+  var secret = String(props.getProperty('PUSH_RELAY_SECRET') || '').trim();
+  if (!url || !secret) {
     return { ok: false, error: 'إشعارات الموبايل مش متظبطة على السيرفر بعد.' };
   }
-  return { ok: true, projectId: projectId, clientEmail: clientEmail, privateKey: privateKey.replace(/\\n/g, '\n') };
+  return { ok: true, url: url, secret: secret };
 }
 
-function base64Url_(value) {
-  return Utilities.base64EncodeWebSafe(value).replace(/=+$/, '');
-}
-
-// توكن جوجل للإرسال: JWT موقّع بمفتاح حساب الخدمة، ومحفوظ في الكاش ساعة.
-function fcmAccessToken_(conf) {
-  var cache = CacheService.getScriptCache();
-  var cached = cache.get('fcm:token');
-  if (cached) return cached;
-  var now = Math.floor(Date.now() / 1000);
-  var header = base64Url_(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-  var claim = base64Url_(JSON.stringify({
-    iss: conf.clientEmail, scope: FCM_SCOPE,
-    aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600
-  }));
-  var signature = Utilities.computeRsaSha256Signature(header + '.' + claim, conf.privateKey);
-  var assertion = header + '.' + claim + '.' + base64Url_(signature);
-  var res = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', {
-    method: 'post',
-    contentType: 'application/x-www-form-urlencoded',
-    payload: 'grant_type=' + encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')
-      + '&assertion=' + encodeURIComponent(assertion),
-    muteHttpExceptions: true
-  });
-  if (res.getResponseCode() !== 200) return '';
-  var data = {};
-  try { data = JSON.parse(res.getContentText() || '{}'); } catch (err) { data = {}; }
-  var token = String(data.access_token || '');
-  if (token) cache.put('fcm:token', token, 3000);
-  return token;
-}
-
-function fcmSend_(conf, accessToken, deviceToken, title, body, data) {
-  var payload = {
-    message: {
-      token: deviceToken,
-      notification: { title: title, body: body },
-      data: data || {},
-      android: { priority: 'high', notification: { channel_id: 'orders', sound: 'default' } }
-    }
-  };
-  var res = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + conf.projectId + '/messages:send', {
+// نداء واحد لكل طلب: بيبعت التوكنات كلها مرة واحدة، والخدمة هي اللي تتولى FCM.
+// بيرجع { ok, sent, invalid[] } — والتوكنات اللي الخدمة تقول إنها ميتة بنوقفها عندنا.
+function relaySend_(conf, tokens, title, body, data) {
+  var res = UrlFetchApp.fetch(conf.url, {
     method: 'post',
     contentType: 'application/json',
-    headers: { Authorization: 'Bearer ' + accessToken },
-    payload: JSON.stringify(payload),
+    payload: JSON.stringify({
+      action: 'push.send',
+      secret: conf.secret,
+      tokens: tokens,
+      title: title,
+      body: body,
+      data: data || {}
+    }),
     muteHttpExceptions: true
   });
-  return res.getResponseCode();
+  var code = res.getResponseCode();
+  var payload = {};
+  try { payload = JSON.parse(res.getContentText() || '{}'); } catch (err) { payload = {}; }
+  if (code !== 200 || payload.ok === false) {
+    return { ok: false, code: code, sent: 0, invalid: [] };
+  }
+  // الخدمة بترجّع التوكنات الميتة في dead (وساعات invalid في نسخة أقدم) — بنوقفها عندنا.
+  var invalid = [];
+  var dead = payload.dead || payload.invalid || [];
+  for (var i = 0; i < dead.length; i += 1) invalid.push(String(dead[i]));
+  var sent = typeof payload.sent === 'number' ? payload.sent : tokens.length;
+  return { ok: true, code: code, sent: sent, invalid: invalid };
 }
 
 function pushText(status, orderId) {
@@ -1959,7 +1938,6 @@ function pushScan() {
     }
   }
   var values = orders.getRange(2, 1, orders.getLastRow() - 1, orders.getLastColumn()).getValues();
-  var accessToken = '';
   var checked = 0, sent = 0, skipped = 0, failed = 0;
   for (var r = 0; r < values.length; r += 1) {
     var row = values[r];
@@ -1972,20 +1950,18 @@ function pushScan() {
     var tokens = deviceTokensFor(row[map.phone]);
     var delivered = 0;
     if (tokens.length) {
-      if (!accessToken) accessToken = fcmAccessToken_(conf);
-      if (!accessToken) {
-        return { ok: false, code: 'push_auth_failed', error: 'مش قادر أوصل لجوجل عشان أبعت الإشعار.', checked: checked, sent: sent, skipped: skipped, failed: failed };
-      }
       var text = pushText(status, orderId);
-      for (var t = 0; t < tokens.length; t += 1) {
-        var code = fcmSend_(conf, accessToken, tokens[t], text.title, text.body, { orderId: orderId, status: status });
-        if (code === 200) { delivered += 1; sent += 1; }
-        else {
-          failed += 1;
-          // 404/400 = التوكن بقى مش صالح (التطبيق اتشال أو التوكن اتجدد) — بنوقّفه بدل ما نفضل نحاول.
-          if (code === 404 || code === 400) disableDevice_(tokens[t]);
-        }
+      var result = relaySend_(conf, tokens, text.title, text.body, { orderId: orderId, status: status });
+      if (!result.ok) {
+        // فشل الإرسال كله: بنوقف هنا من غير ما نسجّل الحالة، عشان نحاول تاني في المسح اللي بعده.
+        return { ok: false, code: 'push_relay_failed', error: 'خدمة الإشعارات مش راضية تبعت دلوقتي.', checked: checked, sent: sent, skipped: skipped, failed: failed };
       }
+      delivered = result.sent;
+      sent += result.sent;
+      if (result.invalid.length) {
+        for (var t = 0; t < result.invalid.length; t += 1) disableDevice_(result.invalid[t]);
+      }
+      failed += Math.max(0, tokens.length - result.sent);
     }
     log.appendRow([orderId, status, new Date().toISOString(), delivered]);
     sentKeys[key] = true;

@@ -2,10 +2,10 @@ import { EGYPT_PHONE, readSession, readDelivery, writeDelivery } from '../store.
 import { boot, emptyState, escapeHtml, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 import { cartLines, totals, deliveryFee } from './cart.js';
-import { PAY_METHODS, payMethodFrom } from './pay-shared.js';
+import { PAY_METHODS, PAYMENT_STORAGE_KEY, payMethodFrom, rememberPayment } from './pay-shared.js';
 
 export const PAYMENT_LABELS = { cod: 'الدفع عند الاستلام', vodafone: 'فودافون كاش', instapay: 'انستا باي', card: 'بطاقة', wallet: 'محفظة إلكترونية' };
-const PAYMENT_KEY = 'demo-app:payment';
+const PAYMENT_KEY = PAYMENT_STORAGE_KEY;
 const ADDRESS_OK_KEY = 'demo-app:address-confirmed';
 
 export function readChosenPayment(storage) {
@@ -16,9 +16,7 @@ export function readChosenPayment(storage) {
 }
 
 export function choosePayment(storage, method) {
-  if (!PAY_METHODS[method]) return false;
-  storage.setItem(PAYMENT_KEY, method);
-  return true;
+  return rememberPayment(storage, method);
 }
 
 export function isAddressConfirmed(storage) {

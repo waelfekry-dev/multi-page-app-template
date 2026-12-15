@@ -106,7 +106,8 @@ test('الرئيسية: عداد السلة يعكس ما في التخزين', 
   addToCart(storage, 'p-01', 2);
   await init({ document, storage, load: noLoad });
   const badge = document.querySelector('[data-cart-badge]');
-  assert.equal(badge.textContent, '2');
+  // العداد بيعرض عدد الأصناف، مش مجموع الكميات.
+  assert.equal(badge.textContent, '1');
   assert.equal(badge.hidden, false);
 });
 

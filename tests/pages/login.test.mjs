@@ -18,7 +18,7 @@ test('الدخول: يرفض رقماً غير صحيح ويشرح السبب', 
   await flush();
 
   assert.equal(readSession(storage), null);
-  assert.match(document.querySelector('#err-phone').textContent, /رقم الهاتف/);
+  assert.match(document.querySelector('#err-phone').textContent, /رقم الموبايل لازم 11/);
 });
 
 test('الدخول: يقبل بيانات صحيحة وينشئ جلسة ويحوّل للصفحة المطلوبة', async () => {

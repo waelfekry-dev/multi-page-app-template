@@ -44,7 +44,7 @@ test('فودافون كاش: مفيش طلب من غير رقم تحويل صح'
   await init({ document, storage, load: noLoad, navigate: () => {} });
   click(dom, document.querySelector('[data-action="confirmPay"]'));
   await new Promise((r) => setTimeout(r, 20));
-  assert.match(document.querySelector('#pay-err').textContent, /رقم المحفظة/);
+  assert.match(document.querySelector('#pay-number-err').textContent, /رقم المحفظة/);
   assert.equal(readOrders(storage).length, 0);
 });
 
