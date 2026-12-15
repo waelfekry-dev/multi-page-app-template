@@ -13,6 +13,7 @@ const KEYS = {
   orders: 'demo-app:orders',
   notifications: 'demo-app:notifications-read',
   delivery: 'demo-app:delivery',
+  priceAck: 'demo-app:price-ack',
 };
 
 function readJson(storage, key, fallback) {
@@ -68,6 +69,36 @@ export function clearCart(storage) {
 
 export function cartCount(storage) {
   return readCart(storage).reduce((total, line) => total + line.qty, 0);
+}
+
+// بصمة السلة: أي تغيير في الأصناف أو الكميات بيلغي الموافقة على «السعر عند الطلب».
+export function cartFingerprint(storage) {
+  return readCart(storage)
+    .map((line) => `${line.id}x${line.qty}`)
+    .sort()
+    .join('|');
+}
+
+// موافقة صريحة من العميل إن أصناف من غير سعر هيتحدد سعرها مع المحل قبل التنفيذ.
+export function readPriceAck(storage) {
+  const print = cartFingerprint(storage);
+  if (!print) return false;
+  try {
+    return storage.getItem(KEYS.priceAck) === print;
+  } catch {
+    return false;
+  }
+}
+
+export function setPriceAck(storage, on = true) {
+  const print = cartFingerprint(storage);
+  try {
+    if (on && print) storage.setItem(KEYS.priceAck, print);
+    else storage.removeItem(KEYS.priceAck);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /* ===== المفضلة ===== */

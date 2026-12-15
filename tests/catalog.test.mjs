@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mapCatalog, catalogSettings } from '../assets/js/data/sheet.js';
-import { prepareData, dataSourceState, sheetOrders, clearCache, applySheetData } from '../assets/js/data/live.js';
+import { prepareData, dataSourceState, sheetOrders, clearCache, applySheetData, pendingRefresh } from '../assets/js/data/live.js';
 import { ITEMS } from '../assets/js/data/items.js';
 import { CATEGORIES } from '../assets/js/data/categories.js';
 import { DATA } from '../assets/js/config.js';
@@ -70,7 +70,7 @@ test('الكتالوج: المتجر بيحمّل من الـAPI ومن غير �
   restore();
   clearCache();
   const fetcher = fakeCatalog(PAYLOAD);
-  const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 0 } });
+  const state = await prepareData({ fetch: fetcher, seed: false, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 0 } });
   assert.equal(state.status, 'live');
   assert.equal(fetcher.calls.length, 1);
   assert.match(fetcher.calls[0], /\?action=public\.catalog$/, 'لازم يطلب public.catalog');
@@ -85,7 +85,7 @@ test('الكتالوج: لو الـAPI وقع مفيش منتجات وهمية �
   restore();
   clearCache();
   const fetcher = async () => { throw new Error('offline'); };
-  const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 0 } });
+  const state = await prepareData({ fetch: fetcher, seed: false, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 0 } });
   assert.equal(state.status, 'error');
   assert.equal(ITEMS.length, 0);
   assert.equal(CATEGORIES.length, 0);
@@ -131,4 +131,24 @@ test('الكتالوج: صور الصنف بتوصل بالترتيب وبحد �
   const kahk = data.items.find((item) => item.id === '7');
   assert.equal(kahk.photos.length, 4, 'بحد أقصى ٤ صور');
   assert.equal(kahk.photo, 'https://img/1.jpg');
+});
+
+test('الكتالوج: أول فتح بيرسم من نسخة النشر فورًا وبيحدّث في الخلفية', async () => {
+  restore();
+  clearCache();
+  const calls = [];
+  const fetcher = async (url) => {
+    calls.push(String(url));
+    if (String(url).includes('catalog-seed')) {
+      return { ok: true, json: async () => PAYLOAD };
+    }
+    return { ok: true, json: async () => PAYLOAD };
+  };
+  const state = await prepareData({ fetch: fetcher, seed: true, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 10 } });
+  assert.equal(state.status, 'live');
+  assert.equal(calls[0], 'assets/data/catalog-seed.json', 'أول طلب لازم يكون نسخة النشر المحفوظة');
+  assert.equal(ITEMS.length, 2, 'المنتجات ظهرت من النسخة المحفوظة');
+  await pendingRefresh();
+  assert.ok(calls.length >= 2, 'وبعدين بيطلب الكتالوج الحقيقي في الخلفية');
+  restore();
 });

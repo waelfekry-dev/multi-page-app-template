@@ -10,6 +10,9 @@ const CACHE_KEY = 'demo-app:catalog-cache:v2';
 const CACHE_VERSION = 2;
 const CACHE_SOURCE = 'catalog';
 const LEGACY_CACHE_KEYS = ['demo-app:sheet-cache', 'demo-app:catalog-cache', 'demo-app:catalog-cache:v1'];
+// نسخة كتالوج محفوظة مع كل نشر: أول فتح من غير كاش بيرسم منها فورًا (بدل 4 ثواني شاشة فاضية)
+// وبعدين بيحدّث من الخدمة في الخلفية. دي أصناف المحل الحقيقية وقت النشر، مش بيانات تجريبية.
+const SEED_URL = 'assets/data/catalog-seed.json';
 
 // أكواد بيانات القالب الوهمية محفوظة عند التحميل قبل أي استبدال: أي حاجة فيها كود منهم مرفوضة.
 const DEMO_ITEM_IDS = new Set(ITEMS.map((item) => String(item.id)));
@@ -355,6 +358,24 @@ export function pendingRefresh() {
   return state.refreshPromise || Promise.resolve(null);
 }
 
+// قراءة نسخة النشر المحفوظة (نفس أصل الموقع: سريعة جدًا).
+async function loadSeed(env) {
+  if (env.seed === false) return null;
+  const inBrowser = typeof globalThis.window !== 'undefined' && typeof globalThis.window.fetch === 'function';
+  if (!inBrowser && !env.fetch) return null;
+  const fetcher = env.fetch || globalThis.window.fetch.bind(globalThis.window);
+  const url = env.seedUrl || SEED_URL;
+  try {
+    const response = await fetcher(url, { method: 'GET' });
+    if (!response || response.ok === false) return null;
+    const payload = await response.json();
+    if (!payload || payload.ok !== true) return null;
+    return payload;
+  } catch (error) {
+    return null;
+  }
+}
+
 async function prepareFromCatalog(config, env) {
   const inBrowser = typeof globalThis.window !== 'undefined' && typeof globalThis.window.fetch === 'function';
   const fetcher = env.fetch || (inBrowser ? globalThis.window.fetch.bind(globalThis.window) : null);
@@ -378,7 +399,24 @@ async function prepareFromCatalog(config, env) {
     return dataSourceState();
   }
 
-  // 2) أول فتح من غير كاش: بننتظر الشبكة (بمحاولات) وبعدين نعرض.
+  // 2) أول فتح من غير كاش: نسخة النشر بترسم فورًا، والخدمة بتحدّث في الخلفية.
+  const seed = await loadSeed(env);
+  if (seed) {
+    try {
+      const seeded = mapCatalog(seed);
+      if (Array.isArray(seeded.items) && seeded.items.length > 0 && !isDemoPayload(seeded)) {
+        applySheetData(seeded);
+        writeCache(seeded);
+        state.status = 'live';
+        state.message = '';
+        state.loadedAt = Date.now();
+        if (!env.noRefresh) refreshInBackground(config, env);
+        return dataSourceState();
+      }
+    } catch (error) { /* نسخة النشر تالفة؟ نكمّل على الشبكة */ }
+  }
+
+  // 3) مفيش نسخة نشر: بننتظر الشبكة (بمحاولات) وبعدين نعرض.
   try {
     const payload = await fetchCatalogPayload(config, env);
     const data = mapCatalog(payload);

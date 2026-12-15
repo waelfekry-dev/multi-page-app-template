@@ -1,4 +1,4 @@
-import { readSession, readDelivery, readSessionToken, addOrder, nextOrderId, writeDelivery } from '../store.js';
+import { readSession, readDelivery, readSessionToken, addOrder, nextOrderId, writeDelivery, readPriceAck } from '../store.js';
 import { createOrderRequest } from '../data/users-api.js';
 import { cartLines, totals, deliveryFee } from './cart.js';
 import { escapeHtml, price, qtyLabel, toast } from '../ui.js';
@@ -110,6 +110,11 @@ export async function submitOrder(env, method) {
     return { ok: false, reason: 'empty' };
   }
   const money = orderTotals(storage);
+  // مفيش طلب بإجمالي ٠ من غير موافقة صريحة إن السعر يتحدد مع المحل.
+  if (money.unpriced > 0 && !readPriceAck(storage)) {
+    toast(doc, 'فيه أصناف سعرها لسه ما اتحددش. ارجع لصفحة تأكيد الطلب ووافق على تحديد السعر الأول');
+    return { ok: false, reason: 'price' };
+  }
   const receipt = env.receipt || {};
   const order = {
     id: nextOrderId(storage),
@@ -403,7 +408,9 @@ export function renderPayPage(env = {}) {
     `<div class="summary"><div class="strong">${escapeHtml(info.label)}</div>`,
     items.map((line) => `<div class="line"><span>${escapeHtml(line.name)} × ${escapeHtml(line.unit)}</span><span>${escapeHtml(line.total)}</span></div>`).join(''),
     `<div class="line"><span>التوصيل</span><span>${money.deliveryKnown ? price(money.delivery) : 'بيتحدد عند التأكيد'}</span></div>`,
-    `<div class="total"><span>الإجمالي</span><span>${money.known ? price(money.total) : 'عند التأكيد'}</span></div></div>`,
+    `<div class="total"><span>الإجمالي</span><span>${money.known ? price(money.total) : 'عند التأكيد'}</span></div>`,
+    money.unpriced > 0 ? `<p class="muted small" style="margin:6px 0 0">${money.unpriced === 1 ? 'سعر صنف واحد بيتحدد مع المحل' : `أسعار ${money.unpriced} أصناف بتتحدد مع المحل`}، وهنكلمك قبل التنفيذ.</p>` : '',
+    '</div>',
     '<div class="summary" style="margin-top:12px"><div class="strong">عنوان التوصيل</div>',
     `<div class="line"><span>الاسم</span><span>${escapeHtml(delivery.name)}</span></div>`,
     `<div class="line"><span>الهاتف</span><span dir="ltr">${escapeHtml(delivery.phone)}</span></div>`,

@@ -1,5 +1,5 @@
 // صفحة «تأكيد الطلب»: مراجعة الطلب وطريقة الدفع، وبعدها الطلب بيروح لصفحة طريقة الدفع.
-import { readSession, readDelivery } from '../store.js';
+import { readSession, readDelivery, readPriceAck, setPriceAck } from '../store.js';
 import { boot, emptyState, escapeHtml, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 import { cartLines, totals } from './cart.js';
@@ -53,6 +53,8 @@ export function renderPlaceOrder(env = {}) {
   const set = (id, value) => { const el = doc.querySelector(id); if (el) el.textContent = value; };
   set('#po-delivery', money.deliveryKnown ? price(money.delivery) : 'بيتحدد عند التأكيد');
   set('#po-total', money.known ? price(money.subtotal + money.delivery) : 'عند التأكيد');
+  // أصناف من غير سعر: تنبيه واضح + موافقة صريحة قبل الزرار ما يشتغل.
+  renderPriceAck(doc, storage, money);
 
   const method = readChosenPayment(storage);
   set('#po-method', method ? PAYMENT_LABELS[method] : 'لسه ماختارتش طريقة دفع');
@@ -69,7 +71,46 @@ export function renderPlaceOrder(env = {}) {
       : '<div class="muted small">مفيش عنوان محفوظ. ارجع لصفحة إتمام الطلب واكتب عنوانك.</div>';
   }
   renderBadges(doc, storage);
-  return { ok: true, lines: lines.length, method, addressConfirmed: isAddressConfirmed(storage) };
+  return { ok: true, lines: lines.length, method, addressConfirmed: isAddressConfirmed(storage), unpriced: money.unpriced, priceAck: readPriceAck(storage) };
+}
+
+// تنبيه «السعر عند الطلب» + موافقة صريحة: الزرار ما يشتغلش قبل ما العميل يوافق.
+export function renderPriceAck(doc, storage, money) {
+  const btn = doc.querySelector('[data-action="confirmOrder"]');
+  const body = doc.querySelector('#po-body');
+  let box = doc.querySelector('#po-price-ack');
+  const unpriced = money && money.unpriced ? money.unpriced : 0;
+  if (!unpriced) {
+    if (box) box.remove();
+    if (btn) btn.disabled = false;
+    return false;
+  }
+  if (!box) {
+    box = doc.createElement('div');
+    box.id = 'po-price-ack';
+    box.className = 'summary warn';
+    box.setAttribute('role', 'alert');
+    box.innerHTML = [
+      '<div class="strong" id="po-price-ack-text"></div>',
+      '<label class="row" style="align-items:flex-start;gap:8px">',
+      '<input id="po-price-ack-box" type="checkbox" style="margin-top:3px">',
+      '<span class="small">أوافق إن المحل يحدد سعر الأصناف دي معايا قبل التنفيذ.</span>',
+      '</label>',
+    ].join('');
+    if (btn && btn.parentElement) btn.parentElement.insertBefore(box, btn);
+    else if (body) body.appendChild(box);
+  }
+  const text = box.querySelector('#po-price-ack-text');
+  if (text) {
+    text.textContent = unpriced === 1
+      ? 'صنف واحد في طلبك سعره لسه ما اتحددش، فالمجموع مش نهائي.'
+      : `${unpriced} أصناف في طلبك سعرها لسه ما اتحددش، فالمجموع مش نهائي.`;
+  }
+  const acked = readPriceAck(storage);
+  const check = box.querySelector('#po-price-ack-box');
+  if (check) check.checked = acked;
+  if (btn) btn.disabled = !acked;
+  return true;
 }
 
 // تأكيد الطلب: لازم عنوان مؤكد وطريقة دفع، وبعدها صفحة طريقة الدفع هي اللي بتحفظ الطلب.
@@ -77,6 +118,11 @@ export function confirmOrder(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const navigate = env.navigate ?? ((url) => { globalThis.location.assign(url); });
+  const money = totals(storage);
+  if (money.unpriced > 0 && !readPriceAck(storage)) {
+    toast(doc, 'فيه أصناف سعرها لسه ما اتحددش. وافق على إن السعر يتحدد مع المحل الأول');
+    return { ok: false, reason: 'price' };
+  }
   const method = readChosenPayment(storage);
   if (!method) { toast(doc, 'اختار طريقة الدفع الأول'); navigate('payment-method.html'); return { ok: false, reason: 'payment' }; }
   if (!isAddressConfirmed(storage)) { toast(doc, 'أكد عنوان التوصيل الأول'); navigate('checkout.html'); return { ok: false, reason: 'address' }; }
@@ -98,6 +144,11 @@ export async function init(env = {}) {
   const chosen = payMethodFrom(env.search ?? (globalThis.location ? globalThis.location.search : ''));
   if (chosen) choosePayment(storage, chosen);
   const state = renderPlaceOrder({ document: doc, storage });
+  doc.addEventListener('change', (event) => {
+    if (!event.target || event.target.id !== 'po-price-ack-box') return;
+    setPriceAck(storage, Boolean(event.target.checked));
+    renderPlaceOrder({ document: doc, storage });
+  });
   doc.addEventListener('click', (event) => {
     const button = event.target.closest('[data-action]');
     if (!button) return;

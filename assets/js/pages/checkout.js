@@ -83,7 +83,7 @@ export function renderCheckout(env = {}) {
   }
   const money = totals(storage);
   const set = (id, value) => { const el = doc.querySelector(id); if (el) el.textContent = value; };
-  set('#sum-subtotal', price(money.subtotal));
+  set('#sum-subtotal', money.unpriced > 0 ? 'بيتحدد عند التأكيد' : price(money.subtotal));
   set('#sum-delivery', money.deliveryKnown ? price(money.delivery) : 'بيتحدد عند التأكيد');
   set('#sum-total', money.known ? price(money.subtotal + money.delivery) : 'عند التأكيد');
 

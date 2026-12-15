@@ -40,3 +40,20 @@ test('الدفع عند الاستلام: بيعرض الفاتورة وزرار
   // بعد الدفع بيظهر تأكيد الطلب برقمه، ومنه يدخل على الطلب أو طلباتي.
   assert.match(doneUrls[0], /^order-confirmation\.html\?order=/, 'بينتهي في تأكيد الطلب');
 });
+
+test('الدفع عند الاستلام: صنف من غير سعر ما بيتحولش لطلب من غير موافقة', async () => {
+  applySheetData({
+    categories: CATS,
+    items: [{ id: 'p-1', name: 'تورتة', category: 'c-1', price: null, photo: '', unit: 'قطعة', rating: 0, desc: '' }],
+    offers: [], ads: [], settings: { delivery: 25 }, orders: [],
+  });
+  const doneUrls = [];
+  const { dom, document, storage } = loadPage('cod.html');
+  ready(storage);
+  await init({ document, storage, load: noLoad, navigate: (u) => doneUrls.push(u) });
+  click(dom, document.querySelector('[data-action="confirmPay"]'));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(readOrders(storage).length, 0, 'مفيش طلب بإجمالي ٠ من غير موافقة');
+  assert.deepEqual(doneUrls, []);
+  assert.match(document.querySelector('#toast').textContent, /سعرها لسه ما اتحددش/);
+});

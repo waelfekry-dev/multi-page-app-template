@@ -122,7 +122,8 @@ export function renderCart(env = {}) {
   });
 
   const sums = totals(storage);
-  doc.querySelector('#sum-subtotal').textContent = price(sums.subtotal);
+  // أصناف من غير سعر: «المجموع» ما ينفعش يطلع ٠ ج.م كأنه سعر حقيقي.
+  doc.querySelector('#sum-subtotal').textContent = sums.unpriced > 0 ? 'بيتحدد عند التأكيد' : price(sums.subtotal);
   doc.querySelector('#sum-delivery').textContent = sums.deliveryKnown ? price(sums.delivery) : 'بيتحدد عند التأكيد';
   doc.querySelector('#sum-total').textContent = sums.known ? price(sums.total) : 'عند التأكيد';
   noteUnpriced(doc, sums.unpriced, '#cart-body .summary');
