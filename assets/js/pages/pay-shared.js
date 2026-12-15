@@ -253,6 +253,14 @@ export function wireConfirmPay(env = {}) {
     }
     let receipt = {};
     if (info.needsReceipt) {
+      // رقم التحويل إجباري للمحافظ: الصورة اختيارية، لكن من غير رقم عملية مفيش طلب.
+      const typed = (doc.querySelector('#pay-receipt-number') || {}).value;
+      const transfer = String(typed || '').trim();
+      if (transfer.length < 4) {
+        if (err) err.textContent = 'اكتب رقم التحويل من المحفظة (رقم العملية).';
+        return;
+      }
+      receipt = { number: transfer };
       // صورة التحويل اختيارية: رفع الصور جوه تطبيق أندرويد مش مضمون، فالطلب بيكمّل برقم التحويل.
       const state = receiptOf(doc);
       if (state && state.status === 'preparing') {
@@ -260,9 +268,10 @@ export function wireConfirmPay(env = {}) {
         return;
       }
       if (state && state.status === 'ready' && state.photo) {
-        receipt = { photo: state.photo, name: state.name };
+        receipt = { number: transfer, photo: state.photo, name: state.name };
       } else {
-        receipt = (await readReceipt(doc.querySelector('#pay-receipt'))) || {};
+        const fromReceipt = (await readReceipt(doc.querySelector('#pay-receipt'))) || {};
+        receipt = { number: transfer, photo: fromReceipt.photo, name: fromReceipt.name };
       }
     }
     const label = button.textContent;
@@ -532,7 +541,9 @@ export function renderPayPage(env = {}) {
     info.needsNumber ? `<div class="field" style="margin-top:12px"><label for="pay-number">${method === 'vodafone' ? 'رقم فودافون كاش اللي حوّلت منه' : 'رقم انستا باي اللي حوّلت منه'}</label><input id="pay-number" class="input" type="tel" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"></div>` : '',
     info.needsReceipt ? [
       '<div class="field">',
-      '<span class="label">صورة التحويل</span>',
+      '<label class="label" for="pay-receipt-number">رقم التحويل (رقم العملية من المحفظة)</label>',
+      '<input id="pay-receipt-number" class="input" type="tel" inputmode="numeric" dir="ltr" placeholder="مثال 123456789">',
+      '<span class="label" style="margin-top:10px">صورة التحويل</span>',
       '<input id="pay-receipt" class="file-input" type="file" accept="image/*">',
       '<button class="btn btn-ghost btn-block" type="button" data-action="pickReceipt">ارفع صورة التحويل (اختياري)</button>',
       '<span class="muted small" id="pay-receipt-name">مفيش صورة مختارة — تقدر تكمّل من غيرها</span>',

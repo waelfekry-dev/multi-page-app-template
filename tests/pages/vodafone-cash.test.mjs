@@ -59,6 +59,8 @@ test('فودافون كاش: الطلب بيكمّل من غير صورة إيص
     fetchImpl: serviceReply({ ok: true, id: 'R-TEST', subtotal: 100, total: 125 }),
   });
   document.querySelector('#pay-number').value = '01098765432';
+  // رقم التحويل بقى إجباري للمحافظ، والصورة لسه اختيارية.
+  document.querySelector('#pay-receipt-number').value = '123456789';
   click(dom, document.querySelector('[data-action="confirmPay"]'));
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(document.querySelector('#pay-err').textContent.trim(), '', 'مفيش رسالة خطأ عن الصورة');

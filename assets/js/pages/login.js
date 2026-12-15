@@ -7,7 +7,7 @@ export function validate(doc) {
   const phone = doc.querySelector('#f-phone').value.trim();
   const password = doc.querySelector('#f-password').value;
   if (!/^[0-9+\s-]{8,16}$/.test(phone)) errors.phone = 'رقم الهاتف غير صحيح (8 إلى 16 رقماً).';
-  if (password.length < 4) errors.password = 'كلمة السر قصيرة (4 أحرف على الأقل).';
+  if (password.length < 8) errors.password = 'كلمة السر قصيرة (8 أحرف على الأقل).';
   return errors;
 }
 

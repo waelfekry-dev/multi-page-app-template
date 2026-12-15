@@ -203,6 +203,9 @@ export function hasRole(storage, role) {
 
 export function signOut(storage) {
   storage.removeItem(KEYS.session);
+  // التوكن بيتشال صراحة من الاتنين عند الخروج.
+  writeSessionToken(storage, '');
+  try { storage.removeItem(TOKEN_KEY); } catch (error) { /* تجاهل */ }
   return null;
 }
 
@@ -556,9 +559,21 @@ export async function changePasswordOnline(storage, phone, current, next, option
 // ---------- توكن جلسة العميل (بيجي من الخدمة عند الدخول) ----------
 const TOKEN_KEY = 'demo-app:token';
 
+// التوكن في sessionStorage: بيتقفل مع الجلسة وما بيفضلش محفوظ على الجهاز.
+function tokenStore(storage) {
+  try {
+    if (globalThis.sessionStorage) return globalThis.sessionStorage;
+  } catch (error) { /* بعض المتصفحات بتمنع الوصول */ }
+  return storage;
+}
+
 export function readSessionToken(storage) {
   try {
-    return String(storage.getItem(TOKEN_KEY) || '');
+    const store = tokenStore(storage);
+    const fromSession = String(store.getItem(TOKEN_KEY) || '');
+    if (fromSession) return fromSession;
+    // احتياطي للجلسات القديمة اللي كان توكنها في التخزين العادي.
+    return store === storage ? '' : String(storage.getItem(TOKEN_KEY) || '');
   } catch (error) {
     return '';
   }
@@ -566,8 +581,13 @@ export function readSessionToken(storage) {
 
 export function writeSessionToken(storage, token) {
   try {
-    if (token) storage.setItem(TOKEN_KEY, String(token));
-    else storage.removeItem(TOKEN_KEY);
+    const store = tokenStore(storage);
+    if (token) store.setItem(TOKEN_KEY, String(token));
+    else store.removeItem(TOKEN_KEY);
+    // نسخة قديمة كانت في localStorage بتتمسح خلاص.
+    if (store !== storage) {
+      try { storage.removeItem(TOKEN_KEY); } catch (error) { /* تجاهل */ }
+    }
     return true;
   } catch (error) {
     return false;

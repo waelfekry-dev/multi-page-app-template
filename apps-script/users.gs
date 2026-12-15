@@ -303,6 +303,15 @@ function createOrder(params) {
   }
   subtotal = Math.round(subtotal * 100) / 100;
 
+  // المحافظ (فودافون كاش / انستا باي): رقم التحويل إجباري، وصورة الإيصال اختيارية.
+  var payMethod = String(params.payment || 'cod');
+  if (payMethod === 'vodafone' || payMethod === 'instapay') {
+    var transferNo = String(params.transfer_number || '').replace(/[^0-9A-Za-z]/g, '');
+    if (transferNo.length < 4) {
+      return { ok: false, code: 'transfer', field: 'transfer', error: 'اكتب رقم التحويل من المحفظة قبل إرسال الطلب.' };
+    }
+  }
+
   // ٤) حد أقصى للطلبات لكل حساب.
   pruneRateLimits();
   if (!rateLimit('order-h', account, ORDER_PER_HOUR, 3600).ok) {

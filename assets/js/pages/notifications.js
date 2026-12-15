@@ -69,6 +69,8 @@ export async function init(env = {}) {
   const online = await loadCustomerNotifications(storage, { fetchImpl: env.fetchImpl });
   hideSkeleton(skeleton);
   const state = { document: doc, storage, notifications: online.ok ? online.notifications : undefined };
+  // «تعليم الكل كمقروء» بيشتغل على إشعارات السيرفر نفسها مش على القائمة التجريبية.
+  doc.__notifications = Array.isArray(state.notifications) && state.notifications.length ? state.notifications : NOTIFICATIONS;
   // لو الخدمة فشلت ومعندناش أي إشعار محلي نعرضه، بنقول «تعذر تحميل الإشعارات» بدل «مفيش إشعارات».
   const localList = readReadNotifications(storage);
   const localCount = Array.isArray(localList) ? localList.length : 0;
