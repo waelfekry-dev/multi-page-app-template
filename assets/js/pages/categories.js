@@ -1,10 +1,14 @@
 import { CATEGORIES } from '../data/categories.js';
 import { itemsByCategory } from '../data/items.js';
-import { boot, escapeHtml, icon, loadDelay, showSkeleton, hideSkeleton } from '../ui.js';
+import { boot, emptyState, escapeHtml, icon, loadDelay, showSkeleton, hideSkeleton } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
 export function renderCategories(doc, container, categories) {
   container.innerHTML = '';
+  if (categories.length === 0) {
+    container.appendChild(emptyState(doc, { ico: 'grid', title: 'لا توجد تصنيفات', text: 'تظهر التصنيفات هنا بعد ما تتوفر بيانات المتجر.' }));
+    return 0;
+  }
   categories.forEach((category) => {
     const items = itemsByCategory(category.id);
     const count = items.length;

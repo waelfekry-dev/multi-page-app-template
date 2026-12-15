@@ -158,6 +158,9 @@ export async function prepareData(env = {}) {
     state.status = 'error';
     state.message = error instanceof SheetError ? error.message : 'تعذر الوصول إلى بيانات المتجر.';
     state.loadedAt = Date.now();
+    // مفيش أي منتج وهمي يظهر للزبون: لو الورقة وقعت ومن غير نسخة محفوظة، بنفضّى الكتالوج.
+    replaceContents(ITEMS, []);
+    replaceContents(CATEGORIES, []);
     return dataSourceState();
   }
 }
@@ -179,9 +182,12 @@ export function renderDataSourceBanner(doc, retryHref = '') {
   box.setAttribute('role', 'status');
   const title = state.status === 'cached'
     ? 'بيانات محفوظة من آخر تحميل'
-    : 'تعذر تحميل بيانات المتجر — بتظهر بيانات محفوظة';
+    : 'تعذر تحميل بيانات المتجر';
+  const detail = state.status === 'cached'
+    ? String(state.message || '').slice(0, 160)
+    : `مفيش أصناف معروضة دلوقتي. ${String(state.message || '').slice(0, 140)}`;
   box.innerHTML = [
-    `<span class="grow"><strong>${title}</strong><br><span class="small muted">${String(state.message || '').slice(0, 160)}</span></span>`,
+    `<span class="grow"><strong>${title}</strong><br><span class="small muted">${detail}</span></span>`,
     currentHref ? `<a class="btn btn-sm" href="${currentHref}">إعادة المحاولة</a>` : '',
   ].join('');
   if (!existing) main.insertBefore(box, main.firstChild);

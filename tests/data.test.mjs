@@ -119,15 +119,17 @@ test('بيانات المصدر تحل مكان بيانات العرض في ا�
   restoreDemo();
 });
 
-test('فشل المصدر: التطبيق يكمل ببيانات العرض وحالته خطأ ظاهر', async () => {
+test('فشل المصدر: مفيش منتج وهمي يظهر وحالته خطأ ظاهر', async () => {
   restoreDemo();
   clearCache();
   const fetcher = fakeFetcher({});
   const state = await prepareData({ fetch: fetcher, dataConfig: URLS });
   assert.equal(state.status, 'error');
   assert.ok(state.message.length > 0);
-  assert.equal(ITEMS.length, 24, 'بيانات العرض يجب أن تبقى عند فشل المصدر');
+  assert.equal(ITEMS.length, 0, 'ممنوع تظهر منتجات العرض الوهمية للزبون عند فشل المصدر');
+  assert.equal(CATEGORIES.length, 0, 'ولا تصنيفات وهمية');
   assert.equal(dataSourceState().status, 'error');
+  restoreDemo();
 });
 
 test('تغيّر شكل الورقة في المصدر الحقيقي يُعامل كخطأ ولا يدخل بيانات ناقصة', async () => {
@@ -141,7 +143,8 @@ test('تغيّر شكل الورقة في المصدر الحقيقي يُعام
   });
   const state = await prepareData({ fetch: fetcher, dataConfig: URLS });
   assert.equal(state.status, 'error');
-  assert.equal(ITEMS.length, 24);
+  assert.equal(ITEMS.length, 0, 'شكل ورقة غلط = مفيش أصناف معروضة');
+  restoreDemo();
 });
 
 test('بلا روابط مضبوطة يعمل التطبيق ببيانات العرض بلا أي طلب شبكة', async () => {
