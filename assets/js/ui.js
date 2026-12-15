@@ -317,6 +317,12 @@ export function boot(doc, storage, pageId, options = {}) {
   registerServiceWorker(doc.defaultView);
   wirePullToRefresh(doc);
   doc.addEventListener('click', (event) => {
+    const share = event.target.closest('[data-action="shareStore"]');
+    if (share) {
+      event.preventDefault();
+      shareStore(doc);
+      return;
+    }
     const button = event.target.closest('[data-action="refreshPage"]');
     if (!button) return;
     refreshNow(doc);
@@ -326,6 +332,51 @@ export function boot(doc, storage, pageId, options = {}) {
   renderDataSourceBanner(doc, options.retryHref || '');
   renderBadges(doc, storage);
   return readSettings(storage);
+}
+
+// مشاركة الصفحة: مشاركة النظام على الموبايل، ولو مش مدعومة ننسخ اللينك.
+export async function shareStore(doc, env = {}) {
+  const view = doc.defaultView || globalThis;
+  const nav = env.navigator || view.navigator || globalThis.navigator || {};
+  const url = (view.location && view.location.href) || env.url || '';
+  const data = { title: doc.title || '', text: 'شوف المتجر', url };
+  if (typeof nav.share === 'function') {
+    try {
+      await nav.share(data);
+      return 'shared';
+    } catch (error) {
+      if (error && error.name === 'AbortError') return 'cancelled';
+    }
+  }
+  if (nav.clipboard && typeof nav.clipboard.writeText === 'function') {
+    try {
+      await nav.clipboard.writeText(url);
+      toast(doc, 'اتنسخ لينك المتجر');
+      return 'copied';
+    } catch (error) {
+      /* نكمل بالنسخ القديم */
+    }
+  }
+  // نسخ احتياطي بلا صلاحيات: حقل مخفي واختيار + أمر النسخ.
+  try {
+    const field = doc.createElement('textarea');
+    field.value = url;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.top = '-1000px';
+    doc.body.appendChild(field);
+    field.select();
+    const done = typeof doc.execCommand === 'function' && doc.execCommand('copy');
+    field.remove();
+    if (done) {
+      toast(doc, 'اتنسخ لينك المتجر');
+      return 'copied';
+    }
+  } catch (error) {
+    /* آخر حل: نقول له ينسخ بنفسه */
+  }
+  toast(doc, 'انسخ اللينك من شريط العنوان');
+  return 'manual';
 }
 
 export function toggleFavoriteFromCard(env, button) {

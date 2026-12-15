@@ -2,7 +2,7 @@
 
 هذا الملف مُولَّد آلياً بأمر `npm run build` من ملفات الصفحات نفسها. لا تعدّله بيدك: أي تعديل يدوي سيمسحه البناء التالي، والاختبار `tests/docs.test.mjs` سيفشل إذا كان الملف غير مطابق.
 
-عدد الصفحات: 23 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 50
+عدد الصفحات: 23 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 53
 
 ## الصفحات
 
@@ -52,10 +52,12 @@
 | `index.html` | الكل | رابط صفحة | `items.html` | `index.html` |
 | `index.html` | شوف الكل | رابط صفحة | `items.html` | `index.html` |
 | `index.html` |  | رابط صفحة | `item.html` | `index.html` |
+| `index.html` | مشاركة | إجراء داخل الصفحة | `shareStore()` | `assets/js/ui.js` |
 | `index.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
 | `index.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
 | `about.html` | المساعدة والأسئلة الشائعة‹ | رابط صفحة | `help.html` | `about.html` |
 | `account.html` | تسجيل الدخول | رابط صفحة | `login.html?next=account.html` | `account.html` |
+| `account.html` | مشاركة | إجراء داخل الصفحة | `shareStore()` | `assets/js/ui.js` |
 | `cart.html` | إتمام الطلب | رابط صفحة | `checkout.html` | `cart.html` |
 | `cart.html` | تفريغ السلة | إجراء داخل الصفحة | `clearAll()` | `assets/js/pages/cart.js` |
 | `cart.html` | تقليل | إجراء داخل الصفحة | `decLine()` | `assets/js/pages/cart.js` |
@@ -80,6 +82,7 @@
 | `favorites.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
 | `help.html` | تصفح العناصر | رابط صفحة | `items.html` | `help.html` |
 | `help.html` | حول القالب | رابط صفحة | `about.html` | `help.html` |
+| `item.html` | مشاركة | إجراء داخل الصفحة | `shareStore()` | `assets/js/ui.js` |
 | `items.html` |  | رابط صفحة | `item.html` | `items.html` |
 | `items.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
 | `items.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |

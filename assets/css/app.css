@@ -820,3 +820,49 @@ html, body { overscroll-behavior-y: contain; }
 .ptr[data-state="loading"] .ptr-ico { animation: ptr-spin .8s linear infinite; }
 .ptr[data-state="done"] .ptr-ico { border-color: var(--green); border-top-color: var(--green); animation: none; }
 @keyframes ptr-spin { to { transform: rotate(360deg); } }
+
+/* كتلة التواصل والمشاركة أسفل الصفحة */
+.social-block {
+  margin-top: 22px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-soft);
+}
+.social-title { margin: 0 0 12px; font-size: 15px; font-weight: 800; color: var(--ink); }
+.social-row { display: flex; gap: 10px; }
+.social-btn {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.social-btn svg { width: 20px; height: 20px; flex: none; }
+.social-btn.wa { border: 0; color: #fff; background: linear-gradient(135deg, #25d366, #0f8f47); }
+.social-btn.share { color: var(--blue-2); }
+.social-note { margin: 14px 0 8px; font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; }
+.social-follow { display: flex; gap: 12px; justify-content: center; }
+.social-ico {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--blue-2);
+}
+.social-ico svg { width: 21px; height: 21px; }
