@@ -20,7 +20,8 @@ test('المحتوى محجوز له أسفل الشاشة بمقدار ارتف
 });
 
 test('شريط التنقل يستخدم متغيّر البعد عن الحافة', () => {
-  assert.match(block('.bottomnav'), /bottom:\s*var\(--nav-offset\)/);
+  // الشريط بيقعد فوق المنطقة الآمنة (safe-area) في الموبايلات اللي فيها شريط إيماءات.
+  assert.match(block('.bottomnav'), /bottom:\s*calc\(var\(--nav-offset\)\s*\+\s*env\(safe-area-inset-bottom/);
 });
 
 test('التوست يظهر فوق شريط التنقل لا فوقه', () => {

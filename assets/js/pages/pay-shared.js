@@ -300,8 +300,8 @@ export function transferBlockHtml(method, env = {}) {
     return [
       '<div class="summary pay-to">',
       `<div class="strong">${title}</div>`,
-      '<p class="muted small" style="margin:6px 0 10px">الرقم لسه مش متسجل عند المحل.</p>',
-      `<a class="btn btn-ghost btn-block" href="${escapeHtml(link)}" target="_blank" rel="noopener">التواصل مع المحل</a>`,
+      '<p style="margin:8px 0 10px;font-weight:700;color:#8a4b00">الرقم مش متسجل عند المحل دلوقتي — كلّم المحل وهو يبعتلك الرقم، وتقدر تكمّل الطلب عادي.</p>',
+      `<a class="btn btn-primary btn-block" href="${escapeHtml(link)}" target="_blank" rel="noopener">كلّم المحل على واتساب</a>`,
       '</div>',
     ].join('');
   }

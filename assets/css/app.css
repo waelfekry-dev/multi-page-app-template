@@ -88,8 +88,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   max-width: 560px;
   margin: 0 auto;
   min-height: 100vh;
-  /* مساحة سفلية تساوي ارتفاع شريط التنقل + بعده عن الحافة + هامش، فلا يُغطى أي محتوى */
-  padding: 0 14px calc(var(--nav-h) + var(--nav-offset) + 28px);
+  /* مساحة سفلية تساوي ارتفاع شريط التنقل + بعده عن الحافة + هامش + المنطقة الآمنة، فلا يُغطى أي محتوى */
+  padding: 0 14px calc(var(--nav-h) + var(--nav-offset) + 40px + env(safe-area-inset-bottom, 0px));
 }
 
 /* الصفحات التي فيها عمود تصنيفات جانبي تُزيح محتواها بمقداره */
@@ -99,7 +99,7 @@ body.has-rail .topbar .icon-btn[data-page="home"] { display: none; }
 body.has-rail .topbar { margin-left: 0; border-radius: 0 0 26px 26px; }
 body.has-rail .slider { margin-left: 0; padding-left: 0; }
 
-html { scroll-padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 28px); }
+html { scroll-padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 28px + env(safe-area-inset-bottom, 0px)); }
 
 /* ===== شريط الغلاف العلوي ===== */
 .topbar {
@@ -220,7 +220,7 @@ html { scroll-padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 28px); }
 /* ===== الشريط السفلي ===== */
 .bottomnav {
   position: fixed;
-  bottom: var(--nav-offset);
+  bottom: calc(var(--nav-offset) + env(safe-area-inset-bottom, 0px));
   left: 0;
   right: 0;
   z-index: 30;
@@ -783,8 +783,11 @@ details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
 .slide-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
 /* صورة أول منتج في دايرة التصنيف: نفس المقاس بالظبط */
-.rail-ico.has-photo { padding: 0; overflow: hidden; background: var(--surface-2); }
-.rail-ico.has-photo img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 999px; }
+.rail-ico.has-photo { padding: 0; overflow: hidden; background: var(--surface-2); position: relative; }
+/* الأيقونة بتقعد ورا الصورة في نفس الدايرة: لو الصورة لسه ما وصلتش أو فشلت، الدايرة ما تبقاش فاضية. */
+.rail-ico.has-photo > svg { position: absolute; inset: 0; margin: auto; z-index: 0; opacity: .55; }
+.rail-ico.has-photo img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 999px; }
+.rail-ico.has-photo img[data-broken] { display: none; }
 
 /* سياسة الخصوصية: سطر بسيط في آخر صفحة الحساب، من غير كارت */
 .acct-foot { margin-top: 18px; text-align: center; }
@@ -902,6 +905,12 @@ html, body { overscroll-behavior-y: contain; }
 body[data-page="vodafone-cash"] main,
 body[data-page="instapay"] main,
 body[data-page="cod"] main { padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 120px); }
+/* صفحات الدفع والطلب: مساحة سفلية زيادة عشان الشريط ما يغطيش خانة الإيصال ولا زرار التأكيد */
+body[data-page="checkout"] main,
+body[data-page="place-order"] main,
+body[data-page="order-whatsapp"] main,
+body[data-page="vodafone-cash"] main,
+body[data-page="instapay"] main { padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 140px + env(safe-area-inset-bottom, 0px)); }
 
 /* صور الصنف: الصف اللي تحت الصورة الكبيرة */
 .photo-row { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; }

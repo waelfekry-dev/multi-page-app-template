@@ -130,6 +130,7 @@ test('فودافون كاش: من غير رقم مسجل بيقولها بلطف
   ready(storage);
   await init({ document, storage, load: noLoad, navigate: () => {} });
   assert.equal(document.querySelector('#pay-target'), null, 'مفيش رقم');
-  assert.match(document.querySelector('#pay').textContent, /الرقم لسه مش متسجل عند المحل/);
+  assert.match(document.querySelector('#pay').textContent, /الرقم مش متسجل عند المحل دلوقتي/);
+  assert.match(document.querySelector('#pay').textContent, /كلّم المحل/);
   assert.match(document.querySelector('#pay a[target="_blank"]').getAttribute('href'), /wa\.me/);
 });
