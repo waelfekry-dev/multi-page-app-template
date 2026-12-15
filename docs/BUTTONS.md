@@ -2,7 +2,7 @@
 
 هذا الملف مُولَّد آلياً بأمر `npm run build` من ملفات الصفحات نفسها. لا تعدّله بيدك: أي تعديل يدوي سيمسحه البناء التالي، والاختبار `tests/docs.test.mjs` سيفشل إذا كان الملف غير مطابق.
 
-عدد الصفحات: 25 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 54
+عدد الصفحات: 26 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 57
 
 ## الصفحات
 
@@ -33,6 +33,7 @@
 | `search` | /search.html | البحث | `search.html` | `assets/js/pages/search.js` | `tests/pages/search.test.mjs` |
 | `settings` | /settings.html | الإعدادات | `settings.html` | `assets/js/pages/settings.js` | `tests/pages/settings.test.mjs` |
 | `signup` | /signup.html | إنشاء حساب | `signup.html` | `assets/js/pages/signup.js` | `tests/pages/signup.test.mjs` |
+| `unavailable` | /unavailable.html | غير متوفر | `unavailable.html` | `assets/js/pages/unavailable.js` | `tests/pages/unavailable.test.mjs` |
 
 ## التنقل المشترك (يظهر في كل الصفحات)
 
@@ -104,6 +105,9 @@
 | `settings.html` | إعادة الضبط | إجراء داخل الصفحة | `resetSettings()` | `assets/js/pages/settings.js` |
 | `signup.html` | ادخل من هنا | رابط صفحة | `login.html` | `signup.html` |
 | `signup.html` | إنشاء الحساب | إجراء داخل الصفحة | `submitSignup()` | `assets/js/pages/signup.js` |
+| `unavailable.html` |  | رابط صفحة | `item.html` | `unavailable.html` |
+| `unavailable.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
+| `unavailable.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
 
 ملاحظة: الأزرار المعرَّفة داخل `<template>` في صفحتها تُبنى مرة لكل عنصر أو سطر، ومسارها يتغيّر بالمعرّف (مثل `item.html?id=demo-1`).
 

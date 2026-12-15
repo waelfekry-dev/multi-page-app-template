@@ -29,10 +29,18 @@ export function renderItem(doc, item, category, storage) {
     `<div class="qty" role="group" aria-label="الكمية"><button type="button" data-action="decQty" aria-label="تقليل">−</button><span class="val" id="qty-value">${box.dataset.unit === 'كيلو' ? qtyLabel(qty, 'كيلو') : qty}</span><button type="button" data-action="incQty" aria-label="زيادة">+</button></div>`,
     `<button class="btn btn-ghost" type="button" data-action="toggleFavoriteFromDetail" data-id="${item.id}" aria-pressed="${fav}">${fav ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button>`,
     '</div>',
-    '<div class="row" style="margin-top:16px">',
-    `<button class="btn btn-primary btn-block" type="button" data-action="addToCartFromDetail" data-id="${item.id}">أضف للسلة</button>`,
-    '<a class="btn btn-block" href="cart.html" data-nav data-page="cart">الذهاب للسلة</a>',
-    '</div>',
+    item.unavailable ? [
+      '<div class="summary" id="item-unavailable" style="margin-top:16px">',
+      '<div class="strong">غير متوفر حاليًا</div>',
+      '<p class="muted small" style="margin:6px 0 0">الصنف ده هيرجع تاني قريب. تقدر تشوف باقي الأصناف غير المتوفرة.</p>',
+      '<a class="btn btn-block" style="margin-top:10px" href="unavailable.html" data-nav data-page="unavailable">شوف غير المتوفر</a>',
+      '</div>',
+    ].join('') : [
+      '<div class="row" style="margin-top:16px">',
+      `<button class="btn btn-primary btn-block" type="button" data-action="addToCartFromDetail" data-id="${item.id}">أضف للسلة</button>`,
+      '<a class="btn btn-block" href="cart.html" data-nav data-page="cart">الذهاب للسلة</a>',
+      '</div>',
+    ].join(''),
   ].join('');
   return item;
 }
@@ -67,7 +75,8 @@ export function addToCartFromDetail(env, id) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const qty = Number(doc.querySelector('#item').dataset.qty || 1);
-  addToCart(storage, id, qty);
+  const result = addToCart(storage, id, qty);
+  if (result && result.ok === false) { toast(doc, result.error); return result; }
   renderBadges(doc, storage);
   toast(doc, 'تمت الإضافة إلى السلة');
   return { id, qty };

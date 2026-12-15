@@ -1,3 +1,4 @@
+import { isItemUnavailable } from './availability.js';
 // طبقة البيانات: تقرأ أوراق Google Sheets (CSV منشور) وتتحقق من شكلها قبل الاستخدام.
 // أي اختلاف في الأعمدة أو نوع القيم يوقف التحميل ويُرجع رسالة واضحة، فلا تدخل بيانات ناقصة للتطبيق.
 
@@ -251,6 +252,7 @@ export function mapProducts(objects, categories) {
       desc: row.description || '',
       unit: unitOf(row.unit),
       photo: photoUrl(row.photo),
+      ...(isItemUnavailable(row) ? { unavailable: true } : {}),
     };
   });
   if (problems.length > 0) throw new SheetError('products', problems);
@@ -500,6 +502,8 @@ export function catalogRows(payload) {
       description: String(row.description || ''),
       unit: String(row.unit || ''),
       photo: String(row.imageUrl || ''),
+      // حالة التوفر من خدمة المنتجات: "1" متوفر، "0" غير متوفر، وفاضي = متوفر.
+      available: row.available == null ? '' : String(row.available),
     };
     // الحقول الرقمية الفاضية بتتبعت نص فاضي، عشان محوّل الورقة يعتبرها «مفيش قيمة» مش خطأ.
     const price = num(row.price);

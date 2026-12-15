@@ -12,11 +12,20 @@ export function deliveryFee() {
   return Number.isFinite(fee) && fee > 0 ? fee : DELIVERY;
 }
 
+// أصناف بقت «غير متوفر حاليًا» بعد ما كانت في السلة: مش بتتحسب ومش بتتطلب.
+export function unavailableInCart(storage) {
+  return readCart(storage).filter((line) => {
+    const item = findItem(line.id);
+    return Boolean(item && item.unavailable);
+  });
+}
+
 export function cartLines(storage) {
   return readCart(storage)
     .map((line) => {
       const item = findItem(line.id);
       if (!item) return null;
+      if (item.unavailable) return null;
       const priced = Number(item.price) > 0;
       return { ...line, item, priced, total: priced ? item.price * line.qty : 0 };
     })
@@ -39,7 +48,14 @@ export function renderCart(env = {}) {
   const empty = doc.querySelector('#cart-empty');
   const body = doc.querySelector('#cart-body');
   const cta = doc.querySelector('#checkout-cta');
+  const dropped = unavailableInCart(storage);
   list.innerHTML = '';
+  // تنبيه لو أصناف في السلة بقت غير متوفر: بنقولها صريح بدل ما تختفي من غير سبب.
+  const notice = doc.querySelector('#cart-unavailable');
+  if (notice) {
+    notice.hidden = dropped.length === 0;
+    notice.innerHTML = dropped.length === 0 ? '' : `<div class="summary" style="margin-bottom:12px"><div class="strong">أصناف بقت غير متوفرة</div><p class="muted small" style="margin:6px 0 0">${dropped.length} صنف في سلتك وقف دلوقتي واتشال من الطلب. <a href="unavailable.html" data-nav data-page="unavailable">شوف غير المتوفر</a></p></div>`;
+  }
 
   if (lines.length === 0) {
     if (body) body.hidden = true;

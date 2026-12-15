@@ -1,7 +1,8 @@
 import { addToCart, cartCount, favoriteCount, readSettings, readSession, isFavorite, toggleFavorite, unreadNotifications } from './store.js';
+import { unavailableItems } from './data/availability.js';
 import { t } from './i18n.js';
 import { CATEGORIES } from './data/categories.js';
-import { findItem, itemsByCategory } from './data/items.js';
+import { ITEMS, findItem, itemsByCategory } from './data/items.js';
 import { dataSourceState, isDemoItem, renderDataSourceBanner, storeInfo, whatsappLink } from './data/live.js';
 import { refreshNow, wirePullToRefresh } from './refresh.js';
 
@@ -214,6 +215,13 @@ export function itemCard(doc, item, category, storage) {
   card.querySelector('[data-field="rating"]').innerHTML = stars(item.rating);
   const add = card.querySelector('[data-action="addToCartFromCard"]');
   if (add) add.dataset.id = item.id;
+  // الصنف غير المتوفر: مفيش زرار إضافة خالص، وبيبان عليه إنه موقوف.
+  if (item.unavailable) {
+    if (add) add.remove();
+    card.classList.add('is-unavailable');
+    const foot = card.querySelector('.card-foot');
+    if (foot) foot.insertAdjacentHTML('afterbegin', '<span class="pill upd">غير متوفر</span>');
+  }
   const fav = card.querySelector('[data-action="toggleFavoriteFromCard"]');
   fav.dataset.id = item.id;
   const on = isFavorite(storage, item.id);
@@ -238,7 +246,7 @@ export function renderItemGrid(doc, container, items, categories, storage) {
 
 const CUSTOMER_PAGES = new Set([
   'home', 'categories', 'category', 'items', 'item', 'search', 'favorites', 'cart', 'checkout',
-  'order-confirmation', 'orders', 'order', 'account', 'login', 'settings', 'notifications', 'help', 'about',
+  'order-confirmation', 'orders', 'order', 'account', 'login', 'settings', 'notifications', 'unavailable', 'help', 'about',
   'edit-profile', 'change-password', 'delete-data', 'privacy',
 ]);
 
@@ -249,13 +257,14 @@ export function renderRail(doc, pageId, activeCategoryId = '') {
   const rail = doc.createElement('nav');
   rail.className = 'rail';
   rail.setAttribute('aria-label', 'التصنيفات');
-  const tile = (href, page, label, art, active) => `
+  const tile = (href, page, label, art, active, count = 0) => `
     <a href="${href}" data-nav data-page="${page}"${active ? ' class="is-active" aria-current="page"' : ''}>
       ${art.photo !== false && art.id ? railIconHtml(art) : `<span class="rail-ico" style="--a:${art.a};--b:${art.b}">${icon(art.icon)}</span>`}
-      <span>${escapeHtml(label)}</span>
+      <span>${escapeHtml(label)}</span>${count > 0 ? `<i class="rail-count">${count}</i>` : ''}
     </a>`;
   const homeArt = { a: '#ffe9c2', b: '#ffd18a', icon: 'home' };
   const favArt = { a: '#ffd9e6', b: '#ffb7d0', icon: 'heart' };
+  const unavailableArt = { a: '#ffe3e3', b: '#ffc2c2', icon: 'alert', photo: false };
   rail.innerHTML = [
     tile('index.html', 'home', 'الرئيسية', homeArt, pageId === 'home'),
     ...CATEGORIES.map((category) => tile(
@@ -266,6 +275,7 @@ export function renderRail(doc, pageId, activeCategoryId = '') {
       pageId === 'category' && activeCategoryId === category.id,
     )),
     tile('favorites.html', 'favorites', 'المفضلة', favArt, pageId === 'favorites'),
+    tile('unavailable.html', 'unavailable', 'غير متوفر حاليًا', unavailableArt, pageId === 'unavailable', unavailableItems(ITEMS).length),
   ].join('');
   doc.body.classList.add('has-rail');
   doc.body.insertBefore(rail, doc.body.firstChild);
@@ -467,9 +477,9 @@ export function addToCartFromCard(env, button) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const item = findItem(button.dataset.id);
-  addToCart(storage, button.dataset.id, item && item.unit === 'كيلو' ? 0.5 : 1);
+  const result = addToCart(storage, button.dataset.id, item && item.unit === 'كيلو' ? 0.5 : 1);
   renderBadges(doc, storage);
-  toast(doc, 'تمت الإضافة إلى السلة');
+  toast(doc, result && result.ok === false ? result.error : 'تمت الإضافة إلى السلة');
   return button.dataset.id;
 }
 

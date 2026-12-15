@@ -1,5 +1,6 @@
 import { usersApiEnabled, loginRequest, signupRequest, setPasswordRequest, myOrdersRequest, myNotificationsRequest } from './data/users-api.js';
 import { sheetOrders } from './data/live.js';
+import { findItem } from './data/items.js';
 // حالة التطبيق: السلة، المفضلة، الإعدادات، الجلسة، الطلبات، الإشعارات.
 // كلها محفوظة في تخزين المتصفح المحلي، ولا تُرسل إلى أي مكان.
 const KEYS = {
@@ -39,11 +40,15 @@ export function writeCart(storage, lines) {
 }
 
 export function addToCart(storage, id, qty = 1) {
+  // الصنف اللي «غير متوفر حاليًا» مش بيتضاف للسلة أصلًا.
+  const item = findItem(id);
+  if (item && item.unavailable) return { ok: false, error: 'الصنف ده غير متوفر حاليًا.' };
   const lines = readCart(storage);
   const line = lines.find((entry) => entry.id === id);
   if (line) line.qty += qty;
   else lines.push({ id, qty });
-  return writeCart(storage, lines);
+  writeCart(storage, lines);
+  return { ok: true, lines };
 }
 
 export function setLineQty(storage, id, qty) {
