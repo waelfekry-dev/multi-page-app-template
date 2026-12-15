@@ -99,3 +99,32 @@ test('الدخول: بعد تغيير كلمة السر، الجديدة تشت�
   await flush();
   assert.equal(readSession(storage).role, 'customer');
 });
+
+test('نسيت كلمة السر: بيفتح واتساب المحل برسالة فيها رقم العميل بس', async () => {
+  const { forgotPasswordUrl, forgotPasswordMessage, forgotPassword } = await import('../../assets/js/pages/login.js');
+  const message = forgotPasswordMessage('01012345678');
+  assert.equal(message, 'السلام عليكم، نسيت كلمة السر — رقمي: 01012345678');
+  assert.doesNotMatch(message, /كلمة السر:/, 'مفيش أي كلمة سر في الرسالة');
+  const url = forgotPasswordUrl('01012345678', { whatsapp: '201013983753' });
+  assert.match(url, /^https:\/\/wa\.me\/201013983753\?text=/);
+  const decoded = decodeURIComponent(url.split('text=')[1]);
+  assert.equal(decoded, message, 'نفس الرسالة الجاهزة');
+  assert.match(decoded, /01012345678/, 'رقم العميل زي ما كتبه');
+});
+
+test('نسيت كلمة السر: اللينك موجود في صفحة الدخول وبيفتح واتساب', async () => {
+  const { JSDOM } = await import('jsdom');
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../../login.html', import.meta.url), 'utf8');
+  const dom = new JSDOM(html, { url: 'https://example.test/login.html' });
+  const link = dom.window.document.querySelector('[data-action="forgotPassword"]');
+  assert.ok(link, 'لينك «نسيت كلمة السر؟» موجود');
+  assert.equal(link.textContent.trim(), 'نسيت كلمة السر؟');
+  dom.window.document.querySelector('#f-phone').value = '01098765432';
+  const { forgotPassword } = await import('../../assets/js/pages/login.js');
+  const fakeWindow = { location: { href: '' } };
+  const url = forgotPassword({ document: dom.window.document, window: fakeWindow, info: { whatsapp: '201013983753' } });
+  assert.match(url, /wa\.me\/201013983753/);
+  assert.match(decodeURIComponent(url), /01098765432/);
+  assert.equal(fakeWindow.location.href, url, 'الصفحة فتحت واتساب');
+});

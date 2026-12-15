@@ -1,6 +1,30 @@
 import { ROLE_HOME, authenticate, signIn, writeSessionToken } from '../store.js';
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
-import { prepareData } from '../data/live.js';
+import { prepareData, storeInfo } from '../data/live.js';
+
+// «نسيت كلمة السر»: بيفتح واتساب المحل برسالة جاهزة فيها رقم العميل بس — مفيش أي كلمة سر.
+export function forgotPasswordMessage(phone) {
+  const value = String(phone == null ? '' : phone).trim();
+  return value
+    ? `السلام عليكم، نسيت كلمة السر — رقمي: ${value}`
+    : 'السلام عليكم، نسيت كلمة السر';
+}
+
+export function forgotPasswordUrl(phone, info) {
+  const store = info || storeInfo();
+  const number = String(store && store.whatsapp ? store.whatsapp : '').replace(/[^0-9]/g, '');
+  return `https://wa.me/${number}?text=${encodeURIComponent(forgotPasswordMessage(phone))}`;
+}
+
+export function forgotPassword(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const win = env.window ?? globalThis.window;
+  const field = doc.querySelector('#f-phone');
+  const phone = field ? String(field.value || '').trim() : '';
+  const url = forgotPasswordUrl(phone, env.info);
+  if (win && win.location) win.location.href = url;
+  return url;
+}
 
 export function validate(doc) {
   const errors = {};
@@ -66,6 +90,8 @@ export async function init(env = {}) {
   if (form) form.addEventListener('submit', (event) => { event.preventDefault(); submitLogin({ document: doc, storage, navigate: env.navigate, search: env.search, fetchImpl: env.fetchImpl }); });
   doc.addEventListener('click', (event) => {
     if (event.target.closest('[data-action="submitLogin"]')) submitLogin({ document: doc, storage, navigate: env.navigate, search: env.search, fetchImpl: env.fetchImpl });
+    const forgot = event.target.closest('[data-action="forgotPassword"]');
+    if (forgot) { event.preventDefault(); forgotPassword({ document: doc, window: env.window }); }
   });
   return true;
 }

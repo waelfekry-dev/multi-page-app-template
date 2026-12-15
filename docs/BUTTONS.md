@@ -2,7 +2,7 @@
 
 هذا الملف مُولَّد آلياً بأمر `npm run build` من ملفات الصفحات نفسها. لا تعدّله بيدك: أي تعديل يدوي سيمسحه البناء التالي، والاختبار `tests/docs.test.mjs` سيفشل إذا كان الملف غير مطابق.
 
-عدد الصفحات: 38 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 84
+عدد الصفحات: 38 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 85
 
 ## الصفحات
 
@@ -115,6 +115,7 @@
 | `items.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
 | `login.html` | إنشاء حساب جديد | رابط صفحة | `signup.html` | `login.html` |
 | `login.html` | دخول | إجراء داخل الصفحة | `submitLogin()` | `assets/js/pages/login.js` |
+| `login.html` | نسيت كلمة السر؟ | إجراء داخل الصفحة | `forgotPassword()` | `assets/js/pages/login.js` |
 | `notifications.html` | تعليم الكل كمقروء | إجراء داخل الصفحة | `markAllRead()` | `assets/js/pages/notifications.js` |
 | `order-whatsapp.html` | رجوع لمراجعة الطلب | رابط صفحة | `checkout.html` | `order-whatsapp.html` |
 | `order-whatsapp.html` | انسخ الرسالة | إجراء داخل الصفحة | `copyMessage()` | `assets/js/pages/order-whatsapp.js` |
