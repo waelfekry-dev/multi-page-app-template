@@ -41,7 +41,18 @@ test('عنوان الهيدر: مفيش قص بالنقط، وفي دالة بت
   const rule = css.match(/\.topbar-title\s*\{[^}]*\}/)?.[0] || '';
   assert.ok(rule, 'قاعدة .topbar-title موجودة');
   assert.doesNotMatch(rule, /text-overflow:\s*ellipsis/, 'العنوان مش بيتقص بنقط');
-  assert.doesNotMatch(rule, /overflow:\s*hidden/, 'العنوان مش مخفي');
+  assert.match(rule, /overflow:\s*hidden/, 'العنوان مقصوص عند حد الصندوق مش بيرسم فوق الأيقونات');
+  assert.match(rule, /font-size:\s*clamp\(/, 'حجم خط العنوان بيتغيّر مع عرض الشاشة');
   assert.match(ui, /export function fitTopbarTitle/, 'دالة ضبط حجم العنوان موجودة');
   assert.match(ui, /fitTopbarTitle\(doc\)/, 'الضبط بيتنفذ مع boot');
+});
+
+test('الشريط العلوي: أيقونات ما تزحمش العنوان على الشاشات الضيقة', () => {
+  const actions = css.match(/\.topbar-actions\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(actions, /flex:\s*0 0 auto/, 'أيقونات الشريط ما تتقلّصش على حساب العنوان');
+  const title = css.match(/\.topbar-title\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(title, /overflow:\s*hidden/, 'العنوان ما يرسمش فوق الأيقونات');
+  const narrow = css.match(/@media \(max-width: 420px\)\s*\{[\s\S]*?\n\}/)?.[0] || '';
+  assert.match(narrow, /\.topbar \.icon-btn/, 'فيه تصغير للأيقونات على الشاشات الضيقة');
+  assert.match(ui, /addEventListener\('resize', \(\) => fitTopbarTitle\(doc\)\)/, 'العنوان بيتظبط تاني مع تغيير العرض');
 });

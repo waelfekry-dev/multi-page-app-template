@@ -393,9 +393,10 @@ export function fitTopbarTitle(doc) {
   const title = doc && doc.querySelector('.topbar-title');
   if (!title || typeof doc.defaultView?.getComputedStyle !== 'function') return 0;
   const max = 17;
-  const min = 11;
+  const min = 10;
   title.classList.remove('is-tight');
-  let size = max;
+  let size = Number.parseFloat(doc.defaultView.getComputedStyle(title).fontSize) || max;
+  if (size > max) size = max;
   title.style.fontSize = `${size}px`;
   let guard = 0;
   while (size > min && title.scrollWidth > title.clientWidth + 1 && guard < 20) {
@@ -429,6 +430,12 @@ export function boot(doc, storage, pageId, options = {}) {
   }
   if (doc.defaultView && typeof doc.defaultView.addEventListener === 'function') {
     doc.defaultView.addEventListener('load', () => fitTopbarTitle(doc));
+    doc.defaultView.addEventListener('resize', () => fitTopbarTitle(doc));
+  }
+  // الشريط الجانبي والأيقونات بتترسم بعد أول لحظة، فبنعيد الضبط بعد الرسم.
+  if (typeof doc.defaultView?.requestAnimationFrame === 'function') {
+    doc.defaultView.requestAnimationFrame(() => fitTopbarTitle(doc));
+    doc.defaultView.setTimeout(() => fitTopbarTitle(doc), 350);
   }
   setActiveNav(doc, pageId);
   renderBrand(doc);

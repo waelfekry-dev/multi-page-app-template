@@ -117,10 +117,10 @@ html { scroll-padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 28px); }
   border-radius: 0 0 26px 26px;
   box-shadow: 0 10px 24px rgba(18, 32, 74, .22);
 }
-.topbar-title { flex: 1; min-width: 0; font-size: clamp(13px, 4.3vw, 17px); color: #fff; white-space: nowrap; overflow: visible; text-overflow: clip; text-align: center; }
-.topbar-actions { display: flex; gap: 8px; }
+.topbar-title { flex: 1 1 auto; min-width: 0; font-size: clamp(12px, 4.3vw, 17px); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: clip; text-align: center; }
+.topbar-actions { display: flex; gap: 8px; flex: 0 0 auto; }
 /* عنوان طويل على شاشة ضيقة: سطرين بدل قص */
-.topbar-title.is-tight { white-space: normal; line-height: 1.15; }
+.topbar-title.is-tight { white-space: normal; line-height: 1.15; overflow: hidden; }
 
 .brand {
   flex: 0 0 auto;
@@ -905,3 +905,12 @@ body[data-page="cod"] main { padding-bottom: calc(var(--nav-h) + var(--nav-offse
 .photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .photo-thumb.is-active { border-color: #d4a017; }
 .photo-thumb:focus-visible { outline: 2px solid #d4a017; outline-offset: 2px; }
+
+/* شاشات ضيقة: الشريط العلوي يبقى أضيق عشان العنوان ما يزحمش الأيقونات */
+@media (max-width: 420px) {
+  .topbar { gap: 6px; padding: 14px 10px 16px; }
+  .topbar-actions { gap: 4px; }
+  .topbar .icon-btn { width: 34px; height: 34px; }
+  .topbar .brand { width: 38px; height: 38px; }
+  .topbar-title { font-size: clamp(11px, 4.1vw, 16px); letter-spacing: -0.2px; }
+}
