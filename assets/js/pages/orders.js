@@ -87,8 +87,9 @@ export async function init(env = {}) {
   const skeleton = doc.querySelector('#orders-skeleton');
   showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
   await load();
-  hideSkeleton(skeleton);
+  // الهيكل بيفضل ظاهر لحد ما بيانات السيرفر توصل: الخدمة بتاخد ثواني، وما ينفعش الصفحة تبقى فاضية.
   const online = await loadCustomerOrders(storage, { fetchImpl: env.fetchImpl });
+  hideSkeleton(skeleton);
   if (online.ok && online.driverPhone) applySheetData({ settings: { ...liveSettings(), driver_phone: online.driverPhone } });
   const local = readOrders(storage);
   // لو الخدمة فشلت ومعندناش نسخة محلية نعرضها، بنقول للعميل إن فيه مشكلة بدل «لا توجد طلبات».

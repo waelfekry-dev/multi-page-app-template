@@ -62,8 +62,9 @@ export async function init(env = {}) {
   const skeleton = doc.querySelector('#notif-skeleton');
   showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
   await load();
-  hideSkeleton(skeleton);
+  // الهيكل بيفضل ظاهر لحد ما بيانات السيرفر توصل (الخدمة بتاخد ثواني).
   const online = await loadCustomerNotifications(storage, { fetchImpl: env.fetchImpl });
+  hideSkeleton(skeleton);
   const state = { document: doc, storage, notifications: online.ok ? online.notifications : undefined };
   // لو الخدمة فشلت ومعندناش أي إشعار محلي نعرضه، بنقول «تعذر تحميل الإشعارات» بدل «مفيش إشعارات».
   const localList = readReadNotifications(storage);
