@@ -151,7 +151,6 @@ function handle(e, params) {
 
 // تسجيل طلب جديد في تبويب «الطلبات»: صف لكل صنف في الطلب.
 var ORDERS_SHEET = 'الطلبات';
-var DUPLICATE_WINDOW_MS = 10 * 60 * 1000; // نفس الكود + نفس الحساب خلال 10 دقايق = تكرار
 var ORDER_HEADERS = ['الكود', 'التاريخ', 'اسم العميل', 'هاتف العميل', 'المدينة', 'العنوان', 'الدفع', 'الحالة',
   'كود الصنف', 'اسم الصنف', 'سعر الصنف', 'الكمية', 'هاتف المندوب', 'اسم المندوب', 'خط سير المندوب',
   'رقم التحويل', 'رابط الإيصال', 'هاتف الحساب'];
@@ -316,13 +315,16 @@ function createOrder(params) {
     }
   }
 
-  // ٤) حد أقصى للطلبات لكل حساب.
-  pruneRateLimits();
-  if (!rateLimit('order-h', account, ORDER_PER_HOUR, 3600).ok) {
-    return { ok: false, code: 'rate', error: 'عدد طلباتك في الساعة الأخيرة وصل الحد. حاول بعد شوية أو كلّم المحل.' };
-  }
-  if (!rateLimit('order-d', account, ORDER_PER_DAY, 86400).ok) {
-    return { ok: false, code: 'rate', error: 'عدد طلباتك النهاردة وصل الحد. كلّم المحل لو محتاج طلب تاني.' };
+  // ٤) منع التكرار: مفتاح العميل (idempotency_key) هو الدليل الوحيد على إن دي نفس المحاولة.
+  // إعادة إرسال نفس المحاولة بترجع نفس رقم الطلب من غير ما تتحسب طلب جديد
+  // ومن غير ما تاخد من حد الطلبات. تشابه الأصناف مش دليل تكرار: طلبين شبه بعض بيتسجلوا عادي.
+  var idemKey = String(params.idempotency_key || '').trim();
+  var idemValid = idemKey.length >= 8 && idemKey.length <= 128;
+  if (idemValid) {
+    var knownBefore = idemLookup(account, idemKey);
+    if (knownBefore) {
+      return { ok: true, id: knownBefore, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
+    }
   }
 
   var out = null;
@@ -334,50 +336,34 @@ function createOrder(params) {
     var width = cols.width;
     var last = tab.getLastRow();
     var existing = last > 1 ? tab.getRange(2, 1, last - 1, width).getValues() : [];
-    var nowMs = Date.now();
-    // منع التكرار بطريقتين: نفس كود الطلب، أو نفس الحساب ونفس الأصناف والكميات وطريقة الدفع
-    // خلال 10 دقايق (لو العميل جرّب تاني بعد فشل الإرسال والكود اتغيّر).
-    // مفتاح إتمام الطلب: العميل بيبعته ثابت مع كل إعادة إرسال لنفس المحاولة.
-  // لو لقيناه متسجل، بنرجّع نفس رقم الطلب بدل ما نعمل طلب جديد.
-  var idemKey = String(params.idempotency_key || '').trim();
-  if (idemKey && idemKey.length >= 8 && idemKey.length <= 128) {
-    try {
-      var idemCache = CacheService.getScriptCache();
-      var remembered = idemCache.get('idem:' + account + ':' + idemKey);
-      if (remembered) {
-        return { ok: true, id: String(remembered), rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
-      }
-    } catch (err) { /* الكاش اختياري */ }
-  }
-  var fingerprint = orderFingerprint(account, params.payment || 'cod', lines);
-    var byOrder = {};
+    // نفس كود الطلب من نفس الحساب = نفس الطلب (مش تشابه محتوى).
     var sameId = false;
     for (var i = 0; i < existing.length; i += 1) {
-      var existingRow = existing[i];
-      var rowId = String(existingRow[cols.map.id] == null ? '' : existingRow[cols.map.id]).trim();
-      if (!rowId) continue;
-      var rowAccount = cols.map.account >= 0 ? normalizePhone(existingRow[cols.map.account]) : '';
-      var rowPhone = cols.map.phone >= 0 ? normalizePhone(existingRow[cols.map.phone]) : '';
+      var rowId = String(existing[i][cols.map.id] == null ? '' : existing[i][cols.map.id]).trim();
+      if (!rowId || rowId !== id) continue;
+      var rowAccount = cols.map.account >= 0 ? normalizePhone(existing[i][cols.map.account]) : '';
+      var rowPhone = cols.map.phone >= 0 ? normalizePhone(existing[i][cols.map.phone]) : '';
       var mine = rowAccount ? rowAccount === account : rowPhone === account;
-      if (!mine) continue;
-      if (rowId === id) { sameId = true; break; }
-      var when = parseWhen(existingRow[cols.map.created]);
-      if (when === null || Math.abs(nowMs - when) > DUPLICATE_WINDOW_MS) continue;
-      if (!byOrder[rowId]) {
-        byOrder[rowId] = { payment: String(existingRow[cols.map.payment] == null ? '' : existingRow[cols.map.payment]), items: {} };
-      }
-      var rowCode = String(existingRow[cols.map.itemId] == null ? '' : existingRow[cols.map.itemId]).trim();
-      var rowQty = Number(existingRow[cols.map.itemQty] || 0);
-      byOrder[rowId].items[rowCode] = (byOrder[rowId].items[rowCode] || 0) + rowQty;
+      if (mine) { sameId = true; break; }
     }
     if (sameId) {
       return { ok: true, id: id, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
     }
-    for (var dupKey in byOrder) {
-      if (!byOrder.hasOwnProperty(dupKey)) continue;
-      if (orderFingerprintFrom(account, byOrder[dupKey].payment, byOrder[dupKey].items) === fingerprint) {
-        return { ok: true, id: dupKey, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
+    // فحص المفتاح تاني جوه القفل: ممكن طلبين بنفس المفتاح يوصلوا في نفس اللحظة.
+    if (idemValid) {
+      var knownInside = idemLookup(account, idemKey);
+      if (knownInside) {
+        return { ok: true, id: knownInside, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
       }
+    }
+
+    // ٥) حد الطلبات: بيتحسب للطلب الجديد بس، بعد ما نتأكد إنه مش إعادة إرسال.
+    pruneRateLimits();
+    if (!rateLimit('order-h', account, ORDER_PER_HOUR, 3600).ok) {
+      return { ok: false, code: 'rate', error: 'عدد طلباتك في الساعة الأخيرة وصل الحد. حاول بعد شوية أو كلّم المحل.' };
+    }
+    if (!rateLimit('order-d', account, ORDER_PER_DAY, 86400).ok) {
+      return { ok: false, code: 'rate', error: 'عدد طلباتك النهاردة وصل الحد. كلّم المحل لو محتاج طلب تاني.' };
     }
 
     var receipt = saveReceipt(params.receipt_data, params.receipt_name, id);
@@ -409,9 +395,7 @@ function createOrder(params) {
     var range = tab.getRange(tab.getLastRow() + 1, 1, values.length, width);
     range.setNumberFormat('@');
     range.setValues(values);
-    if (idemKey && idemKey.length >= 8 && idemKey.length <= 128) {
-      try { CacheService.getScriptCache().put('idem:' + account + ':' + idemKey, String(id), 21600); } catch (err) { /* الكاش اختياري */ }
-    }
+    if (idemValid) idemRemember(account, idemKey, id);
     out = { ok: true, id: id, rows: values.length, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
     return out;
   } catch (err) {
@@ -452,17 +436,77 @@ function notifyNewOrder_(out) {
   } catch (e) {}
 }
 
-// بصمة الطلب: نفس الحساب + نفس الأصناف والكميات + نفس طريقة الدفع = نفس الطلب.
-function orderFingerprint(account, payment, lines) {
-  var items = {};
-  (lines || []).forEach(function (line) { items[line.id] = (items[line.id] || 0) + Number(line.qty || 0); });
-  return orderFingerprintFrom(account, payment, items);
+// ===== مخزن مفاتيح التكرار (تبويب مخفي في نفس الشيت) =====
+// الكاش لوحده مش كفاية: ممكن يتشال، وساعتها إعادة إرسال نفس الطلب بتتحسب طلب جديد.
+// التبويب ده هو المصدر الدائم، والكاش مجرد تسريع.
+var IDEM_SHEET = 'مفاتيح التكرار';
+var IDEM_HEADERS = ['المفتاح', 'الحساب', 'كود الطلب', 'الوقت'];
+var IDEM_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function idemSheet() {
+  var book = bookOf();
+  var tab = book.getSheetByName(IDEM_SHEET);
+  if (!tab) {
+    tab = book.insertSheet(IDEM_SHEET);
+    tab.appendRow(IDEM_HEADERS);
+    try { tab.hideSheet(); } catch (err) { /* الإخفاء مش أساسي */ }
+    return tab;
+  }
+  if (tab.getLastRow() === 0) tab.appendRow(IDEM_HEADERS);
+  return tab;
 }
 
-function orderFingerprintFrom(account, payment, items) {
-  var codes = Object.keys(items || {}).sort();
-  var parts = codes.map(function (code) { return code + 'x' + Number(items[code]); });
-  return normalizePhone(account) + '|' + String(payment == null ? '' : payment) + '|' + parts.join(',');
+// بيرجّع كود الطلب المسجل لنفس المفتاح، أو '' لو المفتاح جديد.
+function idemLookup(account, key) {
+  var wanted = String(key || '').trim();
+  var owner = normalizePhone(account);
+  if (!wanted || !owner) return '';
+  try {
+    var hit = CacheService.getScriptCache().get('idem:' + owner + ':' + wanted);
+    if (hit) return String(hit);
+  } catch (err) { /* الكاش اختياري */ }
+  try {
+    var tab = idemSheet();
+    var last = tab.getLastRow();
+    if (last < 2) return '';
+    var rows = tab.getRange(2, 1, last - 1, IDEM_HEADERS.length).getValues();
+    var now = Date.now();
+    var stale = [];
+    var found = '';
+    for (var i = 0; i < rows.length; i += 1) {
+      var rowKey = String(rows[i][0] || '').trim();
+      var rowOwner = normalizePhone(rows[i][1]);
+      var rowOrder = String(rows[i][2] || '').trim();
+      var when = Date.parse(String(rows[i][3] || ''));
+      if (!isNaN(when) && now - when > IDEM_TTL_MS) { stale.push(i + 2); continue; }
+      if (!found && rowKey === wanted && rowOwner === owner) found = rowOrder;
+    }
+    // تنظيم: بنمسح المفاتيح القديمة من تحت لفوق عشان أرقام الصفوف ما تتغيّرش.
+    for (var j = stale.length - 1; j >= 0; j -= 1) {
+      try { tab.deleteRow(stale[j]); } catch (err) { /* التنظيم اختياري */ }
+    }
+    return found;
+  } catch (err) {
+    return '';
+  }
+}
+
+function idemRemember(account, key, orderId) {
+  var wanted = String(key || '').trim();
+  var owner = normalizePhone(account);
+  var code = String(orderId || '').trim();
+  if (!wanted || !owner || !code) return false;
+  try {
+    var tab = idemSheet();
+    var row = [cellText(wanted), cellText(owner), cellText(code), cellText(new Date().toISOString())];
+    var range = tab.getRange(tab.getLastRow() + 1, 1, 1, row.length);
+    range.setNumberFormat('@');
+    range.setValues([row]);
+  } catch (err) {
+    return false;
+  }
+  try { CacheService.getScriptCache().put('idem:' + owner + ':' + wanted, code, 21600); } catch (err) { /* الكاش اختياري */ }
+  return true;
 }
 
 function parseWhen(value) {
@@ -613,6 +657,65 @@ function hash(password, salt) {
 
 function makeSalt() { return Utilities.getUuid().replace(/-/g, ''); }
 
+// ===== تشفير كلمات السر: PBKDF2-HMAC-SHA256 =====
+// Apps Script ماعندهاش Web Crypto، فبنلف HMAC بنفسنا. الرقم ده اتظبط على سرعة الخدمة:
+// دخول العميل لازم يفضل أقل من ثانية تقريباً.
+var PBKDF2_ITERATIONS = 4000;
+var PBKDF2_PREFIX = 'pbkdf2';
+
+function hexToBytes(hex) {
+  var clean = String(hex == null ? '' : hex).replace(/[^0-9a-fA-F]/g, '');
+  var bytes = [];
+  for (var i = 0; i + 1 < clean.length; i += 2) {
+    var value = parseInt(clean.substr(i, 2), 16);
+    bytes.push(value > 127 ? value - 256 : value);
+  }
+  return bytes;
+}
+
+function bytesToHex(bytes) {
+  var out = '';
+  for (var i = 0; i < (bytes || []).length; i += 1) {
+    out += ('0' + ((bytes[i] & 0xff)).toString(16)).slice(-2);
+  }
+  return out;
+}
+
+// PBKDF2-HMAC-SHA256 لبلوك واحد (٣٢ بايت = مفتاح SHA-256 كامل).
+function pbkdf2Hex(password, saltHex, iterations) {
+  var rounds = Math.max(1, Number(iterations) || 1);
+  var salt = hexToBytes(saltHex);
+  var block = salt.concat([0, 0, 0, 1]);
+  var u = Utilities.computeHmacSha256Signature(block, String(password));
+  var acc = u.slice(0);
+  for (var i = 1; i < rounds; i += 1) {
+    u = Utilities.computeHmacSha256Signature(u, String(password));
+    for (var j = 0; j < acc.length; j += 1) acc[j] = acc[j] ^ u[j];
+  }
+  return bytesToHex(acc);
+}
+
+// هاش جديد لكلمة سر: pbkdf2$<عدد التكرارات>$<الهاش> والملح في عمود الملح.
+function newPasswordHash(password, salt) {
+  var useSalt = salt || makeSalt();
+  return { salt: useSalt, hash: PBKDF2_PREFIX + '$' + PBKDF2_ITERATIONS + '$' + pbkdf2Hex(password, useSalt, PBKDF2_ITERATIONS) };
+}
+
+// التحقق: بيفهم الشكل الجديد (PBKDF2) والقديم (SHA-256 مرة واحدة) عشان محدش يتقفل بره حسابه.
+function verifyPassword(password, user) {
+  var stored = String((user && user.hash) || '');
+  var salt = String((user && user.salt) || '');
+  if (stored.indexOf(PBKDF2_PREFIX + '$') === 0) {
+    var parts = stored.split('$');
+    var rounds = Number(parts[1]) || 0;
+    var wanted = String(parts[2] || '');
+    if (rounds <= 0 || !wanted) return { ok: false, legacy: false };
+    return { ok: safeEqual(pbkdf2Hex(password, salt, rounds), wanted), legacy: false };
+  }
+  // الشكل القديم: SHA-256 مع الملح. لو صح بنرقّيه لـPBKDF2 في نفس اللحظة.
+  return { ok: safeEqual(hash(password, salt), stored), legacy: true };
+}
+
 function writeRow(user) {
   var tab = sheet();
   var cols = userColumns(tab);
@@ -721,10 +824,12 @@ function signup(params) {
   lock.waitLock(15000);
   try {
     if (findUser(phone)) return { ok: false, field: 'phone', error: 'الرقم مسجل بالفعل.' };
-    var salt = makeSalt();
-    appendUser({ phone: phone, name: name, role: 'customer', hash: hash(password, salt), salt: salt,
+    var fresh = newPasswordHash(password);
+    appendUser({ phone: phone, name: name, role: 'customer', hash: fresh.hash, salt: fresh.salt,
       created_at: new Date().toISOString(), status: 'active', attempts: 0 });
-    return { ok: true, user: { phone: phone, name: name, role: 'customer' } };
+    // التوكن بيرجع مع التسجيل نفسه: مفيش حساب بيتفتح من غير جلسة شغالة،
+    // وبكده ما بيحصلش إن التسجيل ينجح والدخول بعده يقول «الرقم غير مسجل».
+    return { ok: true, token: issueToken(phone), user: { phone: phone, name: name, role: 'customer' } };
   } finally { lock.releaseLock(); }
 }
 
@@ -748,7 +853,8 @@ function login(params) {
       var minutes = Math.max(1, Math.ceil((user.lockUntil - now) / 60000));
       return { ok: false, field: 'phone', error: 'محاولات كثيرة. جرّب بعد ' + minutes + ' دقيقة.' };
     }
-    if (user.hash !== hash(password, user.salt)) {
+    var check = verifyPassword(password, user);
+    if (!check.ok) {
       var attempts = (user.lockUntil && user.lockUntil <= now ? 0 : user.attempts) + 1;
       user.attempts = attempts;
       user.lastFailAt = now;
@@ -760,7 +866,17 @@ function login(params) {
       writeRow(user);
       return { ok: false, field: 'password', error: user.lockUntil ? 'محاولات كثيرة. الحساب مقفول ربع ساعة وبعدها بيرجع لوحده.' : 'كلمة السر غير صحيحة.' };
     }
-    if (user.attempts || user.lockUntil) { user.attempts = 0; user.lockUntil = 0; writeRow(user); }
+    // ترقية تدريجية: أول دخول ناجح بكلمة سر قديمة بيخزنها بـPBKDF2.
+    if (check.legacy || user.attempts || user.lockUntil) {
+      if (check.legacy) {
+        var upgraded = newPasswordHash(password);
+        user.hash = upgraded.hash;
+        user.salt = upgraded.salt;
+      }
+      user.attempts = 0;
+      user.lockUntil = 0;
+      writeRow(user);
+    }
     return { ok: true, token: issueToken(user.phone), user: { phone: user.phone, name: user.name, role: user.role } };
   } finally { lock.releaseLock(); }
 }
@@ -791,11 +907,12 @@ function setPassword(params) {
     if (!ownerReset) {
       // إثبات الملكية: توكن صاحب الحساب نفسه، أو كلمة السر الحالية الصحيحة.
       var tokenOwnsAccount = Boolean(caller && caller === phone);
-      var passwordOk = user.hash === hash(current, user.salt);
+      var passwordOk = verifyPassword(current, user).ok;
       if (!tokenOwnsAccount && !passwordOk) return { ok: false, field: 'current', error: 'كلمة السر الحالية غير صحيحة.' };
     }
-    user.salt = makeSalt();
-    user.hash = hash(next, user.salt);
+    var freshHash = newPasswordHash(next);
+    user.salt = freshHash.salt;
+    user.hash = freshHash.hash;
     user.attempts = 0;
     user.lockUntil = 0;
     writeRow(user);
@@ -1399,7 +1516,7 @@ function saveReceipt(dataUrl, name, orderId) {
 
 // شكاوى واقتراحات العملاء في تبويب «الشكاوى والاقتراحات».
 var FEEDBACK_SHEET = 'الشكاوى والاقتراحات';
-var FEEDBACK_HEADERS = ['التاريخ', 'النوع', 'الاسم', 'الموبايل', 'النص'];
+var FEEDBACK_HEADERS = ['التاريخ', 'النوع', 'الاسم', 'الموبايل', 'النص', 'الكود'];
 
 // بيعمل التبويب بالعناوين لو مش موجود، أو لو موجود وفاضي. بيرجّع التبويب وهل كان جديد.
 function ensureFeedbackSheet() {
@@ -1416,7 +1533,28 @@ function ensureFeedbackSheet() {
     tab.appendRow(FEEDBACK_HEADERS);
     return { tab: tab, created: true };
   }
+  // تبويب قديم من غير عمود «الكود»: بنضيف العنوان في آخر الشيت من غير ما نلمس أي بيانات.
+  var width = Math.max(tab.getLastColumn(), 1);
+  var header = tab.getRange(1, 1, 1, width).getValues()[0].map(function (cell) { return String(cell || '').trim(); });
+  var nextColumn = width;
+  FEEDBACK_HEADERS.forEach(function (name) {
+    if (header.indexOf(name) >= 0) return;
+    nextColumn += 1;
+    tab.getRange(1, nextColumn, 1, 1).setValue(name);
+  });
   return { tab: tab, created: false };
+}
+
+// كود ثابت لكل شكوى: العميل والمالك بيشاوروا عليه، والحذف بيمشي عليه.
+function newFeedbackCode() {
+  return 'F' + Utilities.getUuid().replace(/-/g, '').slice(0, 10).toUpperCase();
+}
+
+// كود محسوب للشكاوى القديمة اللي اتسجلت قبل ما العمود يتضاف (ثابت ما دام النص زي ما هو).
+function legacyFeedbackCode(date, type, phone, text) {
+  var raw = [date, type, phone, text].join('|');
+  var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw, Utilities.Charset.UTF_8);
+  return 'F' + bytesToHex(digest).slice(0, 10).toUpperCase();
 }
 
 // المسار الاحتياطي: أول رسالة بتعمل التبويب لوحده لو محدش شغّل الإعداد.
@@ -1478,20 +1616,36 @@ function notifyNewFeedback_(type, message, seed) {
 function deleteFeedback(params) {
   var gate = ownerGate(params);
   if (!gate.ok) return { ok: false, error: gate.error };
+  var wantedId = String(params.id || '').trim();
   var wantedDate = String(params.date || '').trim();
   var wantedText = String(params.text || '').trim();
-  if (!wantedDate && !wantedText) return { ok: false, error: 'حدد الشكوى اللي عايز تحذفها' };
+  if (!wantedId && !wantedDate && !wantedText) return { ok: false, error: 'حدد الشكوى اللي عايز تحذفها' };
   var lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
   try {
     var tab = bookOf().getSheetByName(FEEDBACK_SHEET);
     if (!tab || tab.getLastRow() < 2) return { ok: false, error: 'مفيش شكاوى مسجلة' };
     var width = Math.max(tab.getLastColumn(), FEEDBACK_HEADERS.length);
+    var header = tab.getRange(1, 1, 1, width).getValues()[0].map(function (cell) { return String(cell || '').trim(); });
+    var codeCol = -1;
+    ['الكود', 'code', 'id'].forEach(function (name) {
+      var at = header.indexOf(name);
+      if (codeCol < 0 && at >= 0) codeCol = at;
+    });
     var values = tab.getRange(2, 1, tab.getLastRow() - 1, width).getValues();
     var rowNumber = 0;
     for (var i = 0; i < values.length; i += 1) {
       var rowDate = String(values[i][0] || '').trim();
+      var rowType = String(values[i][1] || '').trim();
+      var rowPhone = String(values[i][3] || '').trim();
       var rowText = String(values[i][4] || '').trim();
+      var rowCode = codeCol >= 0 ? String(values[i][codeCol] || '').trim() : '';
+      if (!rowCode) rowCode = legacyFeedbackCode(rowDate, rowType, rowPhone, rowText);
+      if (wantedId) {
+        if (rowCode === wantedId) { rowNumber = i + 2; break; }
+        continue;
+      }
+      // توافق مع التطبيقات القديمة اللي بتبعت التاريخ والنص.
       var dateOk = !wantedDate || rowDate === wantedDate;
       var textOk = !wantedText || rowText === wantedText;
       if (dateOk && textOk) { rowNumber = i + 2; break; }
@@ -1499,7 +1653,7 @@ function deleteFeedback(params) {
     if (!rowNumber) return { ok: false, error: 'الشكوى مش موجودة — حدّث القائمة' };
     tab.deleteRow(rowNumber);
     SpreadsheetApp.flush();
-    return { ok: true, deleted: 1, row: rowNumber };
+    return { ok: true, deleted: 1, row: rowNumber, id: wantedId || '' };
   } catch (err) {
     return serviceError(err, 'تعذر حذف الشكوى. حاول تاني.');
   } finally {
@@ -1526,7 +1680,8 @@ function listFeedback(params) {
     type: index(['النوع', 'type']),
     name: index(['الاسم', 'name']),
     phone: index(['الموبايل', 'الهاتف', 'phone']),
-    text: index(['النص', 'text'])
+    text: index(['النص', 'text']),
+    code: index(['الكود', 'code', 'id'])
   };
   var rows = tab.getRange(2, 1, tab.getLastRow() - 1, width).getValues();
   var list = [];
@@ -1534,9 +1689,13 @@ function listFeedback(params) {
     var text = col.text >= 0 ? String(row[col.text] || '').trim() : '';
     var phone = col.phone >= 0 ? String(row[col.phone] || '').trim() : '';
     if (!text && !phone) return;
+    var date = col.date >= 0 ? String(row[col.date] || '').trim() : '';
+    var type = col.type >= 0 ? String(row[col.type] || '').trim() : '';
+    var code = col.code >= 0 ? String(row[col.code] || '').trim() : '';
     list.push({
-      date: col.date >= 0 ? String(row[col.date] || '').trim() : '',
-      type: col.type >= 0 ? String(row[col.type] || '').trim() : '',
+      id: code || legacyFeedbackCode(date, type, phone, text),
+      date: date,
+      type: type,
       name: col.name >= 0 ? String(row[col.name] || '').trim() : '',
       phone: phone,
       text: text,
@@ -1567,15 +1726,17 @@ function createFeedback(params) {
   try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
   try {
     var tab = feedbackSheet();
+    var code = newFeedbackCode();
     appendRowAsText(tab, [
       cellText(params.created_at || new Date().toISOString()),
       type,
       cellText(params.name || ''),
       cellText(phone),
-      cellText(text)
+      cellText(text),
+      cellText(code)
     ]);
-    var saved = { ok: true };
-    notifyNewFeedback_(type, text, String(params.created_at || '') + '|' + text);
+    var saved = { ok: true, id: code };
+    notifyNewFeedback_(type, text, code);
     return saved;
   } catch (err) {
     return serviceError(err, 'تعذر تسجيل الرسالة. حاول تاني.');

@@ -536,10 +536,18 @@ export async function registerOnline(storage, { phone, name, password }, options
   const cleanPhone = String(phone || '').trim();
   const result = await signupRequest({ phone: cleanPhone, name: String(name || '').trim(), password }, { fetchImpl: options.fetchImpl });
   if (result && result.ok && result.user) {
-    // الحساب اتفتح خلاص: بنعمل دخول وراه على طول عشان التوكن يبقى موجود وتعديل البيانات يشتغل
-    // من غير ما نطلب من العميل يسجّل الدخول تاني بعد ما سجّل.
-    const session = await loginRequest({ phone: cleanPhone, password }, { fetchImpl: options.fetchImpl });
-    if (session && session.ok && session.token) writeSessionToken(storage, session.token);
+    // الخدمة بترجّع توكن مع التسجيل نفسه. لو النسخة المنشورة قديمة ومابترجّعوش،
+    // بنعمل دخول وراه عشان الجلسة تشتغل من غير ما نطلب من العميل يدخل تاني.
+    let token = String(result.token || '');
+    if (!token) {
+      const session = await loginRequest({ phone: cleanPhone, password }, { fetchImpl: options.fetchImpl });
+      token = (session && session.ok && session.token) ? session.token : '';
+    }
+    // مفيش توكن = الحساب اتفتح بس الجلسة مش شغالة. بنقولها صريحة بدل ما ندخّله بحساب مش قادر يعمل حاجة.
+    if (!token) {
+      return { ok: false, field: 'phone', error: 'اتعمل حسابك بس الجلسة مش شغالة دلوقتي. جرّب تسجل الدخول تاني.' };
+    }
+    writeSessionToken(storage, token);
     return { ok: true, user: { phone: result.user.phone, name: result.user.name, role: result.user.role || 'customer' } };
   }
   return { ok: false, field: (result && result.field) || 'phone', error: (result && result.error) || 'خدمة المستخدمين مش متاحة دلوقتي. حاول تاني.' };

@@ -2,8 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
-  loadService, seedUsers, seedOrders, seedSettings, pngDataUrl,
+  loadService, seedUsers, seedOrders, seedSettings, pngDataUrl, FakeBook, FakeSheet,
 } from './helpers/apps-script.mjs';
+
+// شيت شكاوى قديم بالعناوين الخمسة القديمة بس (من غير عمود الكود).
+function FakeBookForLegacyFeedback() {
+  const book = new FakeBook();
+  book.seed('المستخدمين', []);
+  seedUsers(book, [user(OWNER, 'owner1234', { role: 'owner' })]);
+  book.seed('الطلبات', []);
+  book.seed('الإعدادات', []);
+  book.seed('الشكاوى والاقتراحات', [
+    ['التاريخ', 'النوع', 'الاسم', 'الموبايل', 'النص'],
+    ['2026-12-01T10:00:00.000Z', 'شكوى', 'عميل قديم', '01000000009', 'الشكوى القديمة دي'],
+  ]);
+  return book;
+}
 
 const OWNER = '01027478579';
 const CUSTOMER = '01000000001';
@@ -402,4 +416,160 @@ test('عرض منتهي أو مش مفعّل مش بيتطبق', () => {
   const result = service.run('createOrder', { id: 'R-OFFER002', token, items: JSON.stringify([{ id: '1', qty: 1 }]) });
   assert.equal(result.ok, true, result.error);
   assert.equal(result.subtotal, 100);
+});
+
+/* ===== ٦) منع التكرار بمفتاح العميل وحد الطلبات ===== */
+
+test('طلبين بنفس الأصناف والكميات وطريقة الدفع بيتسجلوا طلبين مش واحد', () => {
+  const service = serviceWith();
+  const token = tokenFor(service);
+  const payload = {
+    token, customer_name: 'عميل', customer_phone: CUSTOMER, city: 'كفر الشيخ', address: 'شارع ١',
+    items: JSON.stringify([{ id: '1', qty: 2 }]), payment: 'cod',
+  };
+  const first = service.run('createOrder', { ...payload, id: 'R-SAME0001' });
+  const second = service.run('createOrder', { ...payload, id: 'R-SAME0002' });
+  assert.equal(first.ok, true, first.error);
+  assert.equal(second.ok, true, second.error);
+  assert.equal(second.duplicate, undefined, 'التاني مش تكرار');
+  assert.notEqual(first.id, second.id);
+  assert.equal(ordersRows(service).length, 2, 'الطلبين اتسجلوا');
+});
+
+test('إعادة إرسال نفس المحاولة بمفتاح التكرار بترجع نفس الطلب ومش بتتسجل تاني', () => {
+  const service = serviceWith();
+  const token = tokenFor(service);
+  const payload = {
+    token, customer_name: 'عميل', customer_phone: CUSTOMER, city: 'كفر الشيخ', address: 'شارع ١',
+    items: JSON.stringify([{ id: '1', qty: 2 }]), payment: 'cod', idempotency_key: 'idem-key-0001',
+  };
+  const first = service.run('createOrder', { ...payload, id: 'R-IDEM0001' });
+  const retry = service.run('createOrder', { ...payload, id: 'R-IDEM0002' });
+  assert.equal(first.ok, true, first.error);
+  assert.equal(retry.ok, true, retry.error);
+  assert.equal(retry.duplicate, true);
+  assert.equal(retry.id, first.id, 'نفس رقم الطلب');
+  assert.equal(ordersRows(service).length, 1, 'طلب واحد بس في الشيت');
+});
+
+test('إعادة الإرسال مش بتاكل من حد الطلبات', () => {
+  const service = serviceWith();
+  const token = tokenFor(service);
+  const base = { token, items: JSON.stringify([{ id: '1', qty: 1 }]), payment: 'cod' };
+  // ٤ طلبات جديدة، كل واحد اتبعت مرتين (٨ محاولات). الحد ٦ في الساعة.
+  for (let i = 1; i <= 4; i += 1) {
+    const key = `idem-retry-${i}`;
+    const first = service.run('createOrder', { ...base, id: `R-RATE000${i}`, idempotency_key: key });
+    const again = service.run('createOrder', { ...base, id: `R-RATE001${i}`, idempotency_key: key });
+    assert.equal(first.ok, true, `order ${i}: ${first.error}`);
+    assert.equal(again.duplicate, true, `retry ${i} should be duplicate`);
+  }
+  assert.equal(ordersRows(service).length, 4, '٤ طلبات');
+  // طلب خامس جديد لسه مقبول: المحاولات المكررة ما استهلكتش الحد.
+  const fifth = service.run('createOrder', { ...base, id: 'R-RATE0005', idempotency_key: 'idem-retry-5' });
+  assert.equal(fifth.ok, true, fifth.error);
+});
+
+test('حد الطلبات بيوقف الطلب الجديد الزيادة', () => {
+  const service = serviceWith();
+  const token = tokenFor(service);
+  const base = { token, items: JSON.stringify([{ id: '1', qty: 1 }]), payment: 'cod' };
+  for (let i = 1; i <= 6; i += 1) {
+    const result = service.run('createOrder', { ...base, id: `R-LIM000${i}`, idempotency_key: `idem-lim-${i}` });
+    assert.equal(result.ok, true, `order ${i}: ${result.error}`);
+  }
+  const extra = service.run('createOrder', { ...base, id: 'R-LIM0007', idempotency_key: 'idem-lim-7' });
+  assert.equal(extra.ok, false);
+  assert.equal(extra.code, 'rate');
+  assert.equal(ordersRows(service).length, 6);
+});
+
+/* ===== ٧) كود ثابت للشكوى والحذف بيه ===== */
+
+test('الشكوى ليها كود ثابت بيرجع في القائمة والحذف بيمشي عليه', () => {
+  const service = serviceWith();
+  const created = service.run('createFeedback', { text: 'الطلب وصل متأخر شوية', type: 'شكوى', phone: '01000000001' });
+  assert.equal(created.ok, true, created.error);
+  assert.match(created.id, /^F[0-9A-F]{10}$/);
+  const ownerToken = tokenFor(service, OWNER, 'owner1234');
+  const list = service.run('listFeedback', { token: ownerToken });
+  assert.equal(list.ok, true, list.error);
+  assert.equal(list.count, 1);
+  assert.equal(list.feedback[0].id, created.id, 'نفس الكود في القائمة');
+  const removed = service.run('deleteFeedback', { token: ownerToken, id: created.id });
+  assert.equal(removed.ok, true, removed.error);
+  assert.equal(removed.deleted, 1);
+  const after = service.run('listFeedback', { token: ownerToken });
+  assert.equal(after.count, 0);
+});
+
+test('حذف الشكوى بالتاريخ والنص لسه شغال للتطبيقات القديمة', () => {
+  const service = serviceWith();
+  const created = service.run('createFeedback', { text: 'اقتراح نضيف فرع تاني', type: 'اقتراح', phone: '01000000002' });
+  assert.equal(created.ok, true, created.error);
+  const ownerToken = tokenFor(service, OWNER, 'owner1234');
+  const list = service.run('listFeedback', { token: ownerToken });
+  const row = list.feedback[0];
+  const removed = service.run('deleteFeedback', { token: ownerToken, date: row.date, text: row.text });
+  assert.equal(removed.ok, true, removed.error);
+  assert.equal(service.run('listFeedback', { token: ownerToken }).count, 0);
+});
+
+test('شكاوى قديمة من غير عمود الكود بياخدوا كود محسوب ثابت', () => {
+  const book = new FakeBookForLegacyFeedback();
+  const service = loadService({ book });
+  const ownerToken = tokenFor(service, OWNER, 'owner1234');
+  const first = service.run('listFeedback', { token: ownerToken });
+  const second = service.run('listFeedback', { token: ownerToken });
+  assert.equal(first.count, 1);
+  assert.match(first.feedback[0].id, /^F[0-9A-F]{10}$/);
+  assert.equal(first.feedback[0].id, second.feedback[0].id, 'الكود ثابت بين القراءتين');
+  const removed = service.run('deleteFeedback', { token: ownerToken, id: first.feedback[0].id });
+  assert.equal(removed.ok, true, removed.error);
+});
+
+/* ===== ٨) تشفير كلمات السر PBKDF2 ===== */
+
+test('التسجيل بيخزن كلمة السر بـPBKDF2 والدخول شغال', () => {
+  const service = loadService();
+  seedUsers(service.book, []);
+  seedOrders(service.book, []);
+  seedSettings(service.book, { delivery_fee: '20' });
+  const created = service.run('signup', { phone: '01000000033', name: 'عميل جديد', password: 'strong-pass-1' });
+  assert.equal(created.ok, true, created.error);
+  const sheet = service.book.getSheetByName('المستخدمين');
+  const header = sheet.data[0];
+  const hashAt = header.indexOf('password_hash');
+  const stored = String(sheet.data[1][hashAt]);
+  assert.match(stored, /^pbkdf2\$4000\$[0-9a-f]{64}$/, 'الشكل الجديد');
+  const ok = service.run('login', { phone: '01000000033', password: 'strong-pass-1' });
+  assert.equal(ok.ok, true, ok.error);
+  const bad = service.run('login', { phone: '01000000033', password: 'strong-pass-2' });
+  assert.equal(bad.ok, false);
+});
+
+test('كلمة سر قديمة (SHA-256) بتشتغل وبتترقّى لـPBKDF2 من غير ما الحساب يتقفل', () => {
+  const service = serviceWith();
+  const before = service.book.getSheetByName('المستخدمين');
+  const header = before.data[0];
+  const hashAt = header.indexOf('password_hash');
+  assert.equal(service.run('login', { phone: CUSTOMER, password: 'pass1234' }).ok, true);
+  const stored = String(before.data[1][hashAt]);
+  assert.match(stored, /^pbkdf2\$4000\$/, 'اترقّت بعد أول دخول');
+  // نفس كلمة السر لسه شغالة بعد الترقية.
+  assert.equal(service.run('login', { phone: CUSTOMER, password: 'pass1234' }).ok, true);
+});
+
+test('التسجيل بيرجّع توكن جلسة شغال على طول', () => {
+  const service = loadService();
+  seedUsers(service.book, []);
+  seedOrders(service.book, []);
+  seedSettings(service.book, { delivery_fee: '20' });
+  const created = service.run('signup', { phone: '01000000044', name: 'عميل تاني', password: 'strong-pass-2' });
+  assert.equal(created.ok, true, created.error);
+  assert.ok(created.token, 'فيه توكن مع التسجيل');
+  const orders = service.run('createOrder', {
+    id: 'R-NEWUSER01', token: created.token, items: JSON.stringify([{ id: '1', qty: 1 }]), payment: 'cod',
+  });
+  assert.equal(orders.ok, true, orders.error);
 });

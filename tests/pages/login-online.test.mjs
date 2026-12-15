@@ -56,9 +56,27 @@ test('التسجيل عبر الخدمة: ينشئ الحساب ويدخل', asy
   document.querySelector('#s-password').value = '55667788';
   document.querySelector('#s-confirm').value = '55667788';
   let target = '';
-  const result = await submitSignup({ document, storage, navigate: (url) => { target = url; }, fetchImpl: reply({ ok: true, user: { phone: '01112345678', name: 'منى', role: 'customer' } }) });
+  const result = await submitSignup({ document, storage, navigate: (url) => { target = url; }, fetchImpl: reply({ ok: true, token: 'tok-signup-1', user: { phone: '01112345678', name: 'منى', role: 'customer' } }) });
   assert.equal(result.ok, true);
   assert.equal(target, 'account.html');
   assert.equal(readSession(storage).phone, '01112345678');
+});
+
+test('التسجيل عبر الخدمة: لو الحساب اتفتح من غير جلسة بنقولها صريحة', async () => {
+  const { document, storage } = loadPage('signup.html');
+  await initSignup({ document, storage, load: noLoad, fetchImpl: null });
+  document.querySelector('#s-name').value = 'منى';
+  document.querySelector('#s-phone').value = '01112345678';
+  document.querySelector('#s-password').value = '55667788';
+  document.querySelector('#s-confirm').value = '55667788';
+  let target = '';
+  const result = await submitSignup({
+    document, storage, navigate: (url) => { target = url; },
+    fetchImpl: reply({ ok: true, user: { phone: '01112345678', name: 'منى', role: 'customer' } }),
+  });
+  assert.equal(result.ok, false, 'مش بنقول تم والحساب مش قادر يعمل حاجة');
+  assert.match(document.querySelector('#err-phone').textContent, /الجلسة مش شغالة/);
+  assert.equal(target, '');
+  assert.equal(readSession(storage), null);
 });
 

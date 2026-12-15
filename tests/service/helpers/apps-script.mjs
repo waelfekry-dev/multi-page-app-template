@@ -1,6 +1,6 @@
 // محاكي صغير لخدمات Apps Script عشان نشغّل apps-script/users.gs في Node ونختبره
 // من غير ما نلمس الشيت الحقيقي. كل حاجة في الذاكرة: الورقة، الخصائص، الكاش، درايف.
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -101,6 +101,7 @@ export function loadService(options = {}) {
   const fetchCalls = [];
 
   const SpreadsheetApp = {
+    flush() {},
     getActiveSpreadsheet() { throw new Error('not bound'); },
     openById(id) {
       if (id !== '17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw') throw new Error('unknown spreadsheet');
@@ -137,6 +138,15 @@ export function loadService(options = {}) {
       return [...digest].map((byte) => (byte > 127 ? byte - 256 : byte));
     },
     getUuid() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, () => Math.floor(Math.random() * 16).toString(16)); },
+    // HMAC-SHA256: زي Apps Script، القيمة والمفتاح ممكن يبقوا نص أو بايتات.
+    computeHmacSha256Signature(value, key) {
+      const toBuffer = (input) => {
+        if (typeof input === 'string') return Buffer.from(input, 'utf8');
+        return Buffer.from((input || []).map((byte) => (byte < 0 ? byte + 256 : byte)));
+      };
+      const digest = createHmac('sha256', toBuffer(key)).update(toBuffer(value)).digest();
+      return [...digest].map((byte) => (byte > 127 ? byte - 256 : byte));
+    },
     base64Decode(text) {
       const buffer = Buffer.from(String(text), 'base64');
       if (!buffer.length) throw new Error('bad base64');
