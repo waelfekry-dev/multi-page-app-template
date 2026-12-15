@@ -660,7 +660,7 @@ function makeSalt() { return Utilities.getUuid().replace(/-/g, ''); }
 // ===== تشفير كلمات السر: PBKDF2-HMAC-SHA256 =====
 // Apps Script ماعندهاش Web Crypto، فبنلف HMAC بنفسنا. الرقم ده اتظبط على سرعة الخدمة:
 // دخول العميل لازم يفضل أقل من ثانية تقريباً.
-var PBKDF2_ITERATIONS = 4000;
+
 var PBKDF2_PREFIX = 'pbkdf2';
 
 function hexToBytes(hex) {
@@ -685,7 +685,7 @@ function bytesToHex(bytes) {
 // ملاحظة مهمة: Utilities.computeHmacSha256Signature في Apps Script بياخد نصوص بس
 // (بيرفض مصفوفات البايتات)، فالتكرار بيمشي على نصوص hex — نفس فكرة PBKDF2
 // (ملح فريد + آلاف اللفات) بس بتفاصيل تنفيذ تسمح بيها المنصة.
-var SLOW_ROUNDS = 1200;
+var SLOW_ROUNDS = 600;
 
 function xorHex(a, b) {
   var out = '';
