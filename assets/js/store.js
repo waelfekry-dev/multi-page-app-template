@@ -89,8 +89,13 @@ export function cartCount(storage) {
 
 // بصمة السلة: أي تغيير في الأصناف أو الكميات بيلغي الموافقة على «السعر عند الطلب».
 export function cartFingerprint(storage) {
+  // السعر جزء من البصمة: لو سعر أي صنف اتغير، الموافقة القديمة بتبطل وبيتطلب تأكيد جديد.
   return readCart(storage)
-    .map((line) => `${line.id}x${line.qty}`)
+    .map((line) => {
+      const item = findItem(line.id);
+      const price = item && item.price !== null && item.price !== undefined ? String(item.price) : '';
+      return `${line.id}x${line.qty}x${price}`;
+    })
     .sort()
     .join('|');
 }
@@ -348,12 +353,17 @@ export async function verifyLogin(storage, phone, password) {
 /* ===== الطلبات ===== */
 export function readOrders(storage) {
   const local = readJson(storage, KEYS.orders, []);
-  const orders = Array.isArray(local) ? local.slice() : [];
-  // طلبات المصدر (الورقة) تُضاف للقراءة فقط؛ الطلبات المحلية تبقى قابلة للإضافة والتعديل.
-  sheetOrders().forEach((order) => {
-    if (order && order.id && !orders.some((entry) => entry.id === order.id)) orders.push(order);
+  const localOrders = Array.isArray(local) ? local.slice() : [];
+  const fromSheet = sheetOrders().filter((order) => order && order.id);
+  const byId = new Map();
+  fromSheet.forEach((order) => byId.set(order.id, order));
+  // الورقة هي المصدر: أي طلب موجود فيها بياخد حالته منها، والنسخة المحلية بتظهر بس
+  // للطلبات اللي لسه مش في الورقة (من غير نت أو لسه ما وصلتش).
+  const merged = localOrders.map((order) => (order && order.id && byId.has(order.id) ? byId.get(order.id) : order));
+  fromSheet.forEach((order) => {
+    if (!merged.some((entry) => entry && entry.id === order.id)) merged.push(order);
   });
-  return orders;
+  return merged;
 }
 
 // كود الطلب لازم يبقى فريد لكل عميل: R- + وقت بصيغة 36 + 3 أرقام عشوائية،

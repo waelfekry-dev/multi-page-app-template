@@ -67,6 +67,11 @@ public class MainActivity extends Activity {
         settings.setUserAgentString(settings.getUserAgentString() + " Shell/" + versionName + " (" + versionCode + ")");
         // الكاش العادي، بس بيتفضّى أول ما إصدار الموقع يتغير عشان ملفات زي pay-shared.js ما تعلقش على نسخة قديمة.
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        // مفيش وصول لملفات الجهاز ولا محتوى محلي من صفحات الويب.
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
         // الروابط اللي برّه الموقع (واتساب، تليفون، ميل) بتتفتح برّه، ولو مفيش تطبيق بيفتحها مايحصلش كراش.
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -241,13 +246,14 @@ public class MainActivity extends Activity {
                     final int remoteCode = json.optInt("versionCode", versionCode);
                     final String remoteName = json.optString("versionName", versionName);
                     final String apkUrl = json.optString("apkUrl", "");
+                    final String apkSha = json.optString("sha256", "");
                     if (remoteCode <= versionCode || apkUrl.length() == 0) {
                         setChipText("⟳  v" + versionName);
                         toast("أنت على أحدث إصدار (v" + versionName + ")");
                         return;
                     }
                     toast("يوجد تحديث " + remoteName + " — جارٍ التنزيل");
-                    downloadAndInstall(apkUrl, remoteName);
+                    downloadAndInstall(apkUrl, remoteName, apkSha);
                 } catch (Exception error) {
                     setChipText("⟳  v" + versionName);
                     toast("تعذر فحص التحديث: " + error.getMessage());
@@ -258,7 +264,7 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private void downloadAndInstall(String apkUrl, String remoteName) {
+    private void downloadAndInstall(String apkUrl, String remoteName, String expectedSha) {
         try {
             File target = new File(getCacheDir(), "update.apk");
             HttpURLConnection connection = (HttpURLConnection) new URL(apkUrl).openConnection();
@@ -281,11 +287,45 @@ public class MainActivity extends Activity {
             in.close();
             connection.disconnect();
             setChipText("⟳  v" + versionName);
+            // مفيش تثبيت من غير بصمة مطابقة: البصمة بتمنع أي ملف متبدّل أو تالف.
+            if (expectedSha == null || expectedSha.trim().length() != 64) {
+                target.delete();
+                toast("التحديث مش موقّع ببصمة، فما تمش التثبيت. حمّل التطبيق من اللينك الرسمي.");
+                return;
+            }
+            String actualSha;
+            try {
+                actualSha = sha256Of(target);
+            } catch (Exception error) {
+                target.delete();
+                toast("تعذر التحقق من ملف التحديث. جرّب تاني.");
+                return;
+            }
+            if (!actualSha.equalsIgnoreCase(expectedSha.trim())) {
+                target.delete();
+                toast("ملف التحديث تالف أو مش أصلي (البصمة مش مطابقة)، فما تمش التثبيت. جرّب تاني.");
+                return;
+            }
             installApk(target, remoteName);
         } catch (Exception error) {
             setChipText("⟳  v" + versionName);
             toast("تعذر تنزيل التحديث: " + error.getMessage());
         }
+    }
+
+    private static String sha256Of(File file) throws Exception {
+        java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+        java.io.FileInputStream in = new java.io.FileInputStream(file);
+        try {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) > 0) digest.update(buffer, 0, read);
+        } finally {
+            in.close();
+        }
+        StringBuilder hex = new StringBuilder();
+        for (byte b : digest.digest()) hex.append(String.format("%02x", b));
+        return hex.toString();
     }
 
     private void installApk(File apk, String remoteName) {
@@ -304,18 +344,48 @@ public class MainActivity extends Activity {
         startActivity(intent);
     }
 
-    // رابط برّه الموقع؟ بنفتحه برّه في try/catch ونرجّع true، وإلا يتحمّل جوه الـWebView.
-    private boolean handleExternalUrl(String url) {
-        if (url == null || url.isEmpty()) return false;
-        String lower = url.toLowerCase();
-        boolean external = lower.startsWith("whatsapp:") || lower.startsWith("tel:") || lower.startsWith("mailto:")
-                || lower.startsWith("sms:") || lower.startsWith("intent:") || lower.startsWith("market:")
-                || lower.startsWith("upi:") || lower.contains("wa.me/") || lower.contains("api.whatsapp.com")
-                || lower.contains("facebook.com") || lower.contains("fb.com") || lower.contains("instagram.com")
-                || lower.contains("tiktok.com") || lower.contains("vm.tiktok.com");
-        if (!external) return false;
+    // الموقع المسموح بس: نفس النطاق ونفس المسار، مقارنة كاملة مش contains.
+    private static final String ALLOWED_HOST = "waelfekry-dev.github.io";
+    private static final String ALLOWED_PATH = "/multi-page-app-template/";
+
+    private static boolean isAllowedSite(String url) {
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            Uri u = Uri.parse(url);
+            String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase();
+            String host = u.getHost() == null ? "" : u.getHost().toLowerCase();
+            if (!"https".equals(scheme)) return false;
+            if (!ALLOWED_HOST.equals(host)) return false;
+            String path = u.getPath() == null ? "/" : u.getPath();
+            return path.equals("/multi-page-app-template") || path.startsWith(ALLOWED_PATH);
+        } catch (Exception error) {
+            return false;
+        }
+    }
+
+    // المخططات اللي مسموح تخرج للمتصفح أو تطبيق تاني. أي مخطط غير دول بيترفض.
+    private static boolean isExternalScheme(String scheme) {
+        return "https".equals(scheme) || "http".equals(scheme) || "tel".equals(scheme)
+                || "mailto".equals(scheme) || "sms".equals(scheme) || "whatsapp".equals(scheme);
+    }
+
+    // الموقع بيتحمّل جوه التطبيق. أي حاجة تانية بتتفتح برّه، وأي مخطط غريب بيترفض.
+    private boolean handleExternalUrl(String url) {
+        if (url == null || url.isEmpty()) return true;
+        if (isAllowedSite(url)) return false;
+        String scheme;
+        Uri parsed;
+        try {
+            parsed = Uri.parse(url);
+            scheme = parsed.getScheme() == null ? "" : parsed.getScheme().toLowerCase();
+        } catch (Exception error) {
+            return true;
+        }
+        if (!isExternalScheme(scheme)) {
+            toast("الرابط ده مش مسموح جوه التطبيق");
+            return true;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, parsed);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
             return true;

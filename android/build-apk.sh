@@ -35,16 +35,22 @@ zip -q -u base.apk -j dex/classes.dex
 cd ..
 "$BUILD_TOOLS/zipalign" -f -p 4 "$OUT/base.apk" "$OUT/aligned.apk"
 
-KS="keystore/release.jks"
+# التوقيع: المفتاح وكلمة السر من برّه الريبو (ملف محلي مستثنى أو متغيرات بيئة).
+# ممنوع أي كلمة سر أو ملف مفتاح جوه الريبو.
+KS="${ROSE_KEYSTORE:-$HOME/.rose-keys/release.jks}"
+KS_ALIAS="${ROSE_KEY_ALIAS:-rose}"
+KS_PASS_FILE="${ROSE_KEY_PASS_FILE:-$HOME/.rose-keys/pass.txt}"
 if [ ! -f "$KS" ]; then
-  mkdir -p keystore
-  keytool -genkeypair -v -keystore "$KS" -alias app -keyalg RSA -keysize 2048 -validity 10950 \
-    -storepass shellapp -keypass shellapp \
-    -dname "CN=App Shell, OU=App, O=App, L=City, S=State, C=EG" >/dev/null
+  echo "خطأ: مفتاح التوقيع مش موجود في $KS. حدّد ROSE_KEYSTORE بمسار المفتاح (برّه الريبو)." >&2
+  exit 2
+fi
+if [ ! -f "$KS_PASS_FILE" ]; then
+  echo "خطأ: ملف كلمة سر المفتاح مش موجود في $KS_PASS_FILE. حدّد ROSE_KEY_PASS_FILE." >&2
+  exit 2
 fi
 
-"$BUILD_TOOLS/apksigner" sign --ks "$KS" --ks-key-alias app \
-  --ks-pass pass:shellapp --key-pass pass:shellapp \
+"$BUILD_TOOLS/apksigner" sign --ks "$KS" --ks-key-alias "$KS_ALIAS" \
+  --ks-pass "file:$KS_PASS_FILE" --key-pass "file:$KS_PASS_FILE" \
   --out "$OUT/app.apk" "$OUT/aligned.apk"
 "$BUILD_TOOLS/apksigner" verify --print-certs "$OUT/app.apk" | head -5
 echo "built $OUT/app.apk (versionCode=$VERSION_CODE versionName=$VERSION_NAME)"

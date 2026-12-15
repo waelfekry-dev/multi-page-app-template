@@ -1,6 +1,7 @@
 {
-  "versionCode": 6,
-  "versionName": "1.4.1",
+  "versionCode": 7,
+  "versionName": "2.0.0",
   "apkUrl": "https://waelfekry-dev.github.io/multi-page-app-template/android/app.apk",
-  "notes": "لوحة المفاتيح ما بقتش تغطي خانة الكتابة (adjustResize + إخفاء الشريط السفلي)، ونصوص المساعدة والخصوصية بقت بالعربي للمحل."
+  "notes": "توقيع جديد للتطبيق: لازم تثبيت يدوي مرة واحدة من لينك التطبيق بعد حذف النسخة القديمة. بعد كده التحديثات بترجع طبيعي. الملف بيتفحص ببصمة SHA-256 قبل أي تثبيت.",
+  "sha256": "72be99316fbd304c6532519e26aa12cd1a49a66b2d47ad0416c40d581dcdce87"
 }

@@ -51,8 +51,9 @@ export function loginRequest({ phone, password }, options) {
   return callUsers('login', { phone, password }, options);
 }
 
-export function setPasswordRequest({ phone, current, next }, options) {
-  return callUsers('setPassword', { phone, current, next }, options);
+export function setPasswordRequest({ token, phone, current, next }, options) {
+  // التوكن لازم يوصل للخدمة: من غيره التغيير بيمشي بمسار كلمة السر الحالية بس.
+  return callUsers('setPassword', { token, phone, current, next }, options);
 }
 
 
