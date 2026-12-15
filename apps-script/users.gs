@@ -144,6 +144,9 @@ function handle(e, params) {
     else if (action === 'version.info') result = versionInfo();
     // تحديث بيانات الحساب من صفحة «تعديل البيانات الشخصية».
     else if (action === 'updateProfile' || action === 'profile.update') result = updateProfile(params);
+    else if (action === 'device.register') result = deviceRegister(params);
+    else if (action === 'device.unregister') result = deviceUnregister(params);
+    else if (action === 'push.scan') result = pushScanAction(params);
     else result = { ok: false, error: 'الخدمة مافيهاش الطلب ده. حدّث التطبيق لأحدث نسخة.' };
   } catch (err) {
     result = serviceError(err);
@@ -1384,6 +1387,7 @@ function normalizeStatus(value) {
   var map = {
     'new': 'new', 'جديد': 'new', 'تم استلام الطلب': 'new',
     'preparing': 'preparing', 'قيد التجهيز': 'preparing', 'جاري التجهيز': 'preparing', 'تحت التجهيز': 'preparing',
+    'ready': 'ready', 'جاهز': 'ready', 'تم التجهيز': 'ready', 'جاهز للاستلام': 'ready', 'جاهز للاستلم': 'ready',
     'delivering': 'delivering', 'في الطريق': 'delivering', 'خرج للتوصيل': 'delivering', 'مع المندوب': 'delivering', 'تم التسليم للمندوب': 'delivering',
     'delivered': 'delivered', 'تم التسليم': 'delivered', 'تم التوصيل': 'delivered', 'تم التسليم للعميل': 'delivered'
   };
@@ -1466,7 +1470,7 @@ function orderGet(params) {
 function myNotifications(params) {
   var result = myOrders(params);
   if (!result.ok) return result;
-  var labels = { new: 'تم استلام الطلب', preparing: 'طلبك قيد التجهيز', delivering: 'طلبك في الطريق', delivered: 'تم تسليم الطلب' };
+  var labels = { new: 'تم استلام الطلب', preparing: 'طلبك قيد التجهيز', ready: 'طلبك جاهز', delivering: 'طلبك في الطريق', delivered: 'تم تسليم الطلب' };
   var list = result.orders.map(function (order) {
     var out = order.status === 'delivering';
     // بيانات المندوب بتظهر بس لما الطلب يبقى فعلاً في الطريق.
@@ -1767,3 +1771,244 @@ function createFeedback(params) {
   }
 }
 
+
+// ===== إشعارات الموبايل (FCM) =====
+// التوكنات بتتخزن في تبويب مخفي، والإرسال بيتم من مسح دوري على الطلبات:
+// أي طلب حالته اتغيّرت لـ«قيد التجهيز/جاهز/مع المندوب/تم التسليم» بيتبعت لصاحبه إشعار مرة واحدة بس.
+var DEVICES_SHEET = 'الأجهزة';
+var DEVICE_HEADERS = ['token', 'phone', 'platform', 'updated_at', 'enabled'];
+var PUSH_LOG_SHEET = 'إشعارات مرسلة';
+var PUSH_LOG_HEADERS = ['كود الطلب', 'الحالة', 'الوقت', 'عدد الأجهزة'];
+var PUSH_STATUSES = { preparing: true, ready: true, delivering: true, delivered: true };
+var FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+
+function hiddenSheet_(name, headers) {
+  var book = bookOf();
+  var tab = book.getSheetByName(name);
+  if (!tab) {
+    tab = book.insertSheet(name);
+    tab.appendRow(headers);
+    try { tab.hideSheet(); } catch (err) { /* الإخفاء مش أساسي */ }
+    return tab;
+  }
+  if (tab.getLastRow() === 0) tab.appendRow(headers);
+  return tab;
+}
+
+function devicesSheet() { return hiddenSheet_(DEVICES_SHEET, DEVICE_HEADERS); }
+function pushLogSheet() { return hiddenSheet_(PUSH_LOG_SHEET, PUSH_LOG_HEADERS); }
+
+// تسجيل توكن الجهاز على حساب العميل. التوكن الواحد بيتبع حساب واحد بس.
+function deviceRegister(params) {
+  var phone = phoneFromToken(params.token);
+  if (!phone) return sessionExpired();
+  var deviceToken = String(params.device_token || '').trim();
+  if (deviceToken.length < 20 || deviceToken.length > 4096) {
+    return { ok: false, field: 'device_token', error: 'توكن الجهاز غير صحيح.' };
+  }
+  var platform = String(params.platform || 'android').toLowerCase();
+  if (platform !== 'android' && platform !== 'ios' && platform !== 'web') platform = 'android';
+  var tab = devicesSheet();
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var now = new Date().toISOString();
+    var values = tab.getLastRow() > 1 ? tab.getRange(2, 1, tab.getLastRow() - 1, DEVICE_HEADERS.length).getValues() : [];
+    var at = -1;
+    for (var i = 0; i < values.length; i += 1) {
+      if (String(values[i][0]) === deviceToken) { at = i + 2; break; }
+    }
+    var row = [deviceToken, phone, platform, now, '1'];
+    if (at > 0) tab.getRange(at, 1, 1, DEVICE_HEADERS.length).setValues([row]);
+    else tab.appendRow(row);
+    SpreadsheetApp.flush();
+    return { ok: true, phone: phone, registered: true };
+  } finally { lock.releaseLock(); }
+}
+
+// إلغاء التسجيل: بالتوكن لو اتبعت، أو بكل أجهزة الرقم عند تسجيل الخروج.
+function deviceUnregister(params) {
+  var phone = phoneFromToken(params.token);
+  if (!phone) return sessionExpired();
+  var deviceToken = String(params.device_token || '').trim();
+  var tab = devicesSheet();
+  if (!tab || tab.getLastRow() < 2) return { ok: true, removed: 0 };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var values = tab.getRange(2, 1, tab.getLastRow() - 1, DEVICE_HEADERS.length).getValues();
+    var removed = 0;
+    for (var i = values.length - 1; i >= 0; i -= 1) {
+      var samePhone = normalizeStoredPhone(values[i][1]) === normalizePhone(phone);
+      var sameToken = deviceToken && String(values[i][0]) === deviceToken;
+      if (sameToken || (!deviceToken && samePhone)) { tab.deleteRow(i + 2); removed += 1; }
+    }
+    SpreadsheetApp.flush();
+    return { ok: true, removed: removed };
+  } finally { lock.releaseLock(); }
+}
+
+function deviceTokensFor(phone) {
+  var clean = normalizePhone(phone);
+  var tab = devicesSheet();
+  if (!tab || tab.getLastRow() < 2) return [];
+  var values = tab.getRange(2, 1, tab.getLastRow() - 1, DEVICE_HEADERS.length).getValues();
+  var out = [];
+  for (var i = 0; i < values.length; i += 1) {
+    if (String(values[i][4]) === '0') continue;
+    if (normalizeStoredPhone(values[i][1]) !== clean) continue;
+    var token = String(values[i][0] || '').trim();
+    if (token) out.push(token);
+  }
+  return out;
+}
+
+function disableDevice_(deviceToken) {
+  var tab = devicesSheet();
+  if (!tab || tab.getLastRow() < 2) return;
+  var values = tab.getRange(2, 1, tab.getLastRow() - 1, DEVICE_HEADERS.length).getValues();
+  for (var i = 0; i < values.length; i += 1) {
+    if (String(values[i][0]) === deviceToken) { tab.getRange(i + 2, 5).setValue('0'); return; }
+  }
+}
+
+// إعدادات الإرسال من خصائص السكربت (مش في الريبو ولا في الشيت).
+function pushConfig() {
+  var props = PropertiesService.getScriptProperties();
+  var projectId = String(props.getProperty('FCM_PROJECT_ID') || '').trim();
+  var clientEmail = String(props.getProperty('FCM_CLIENT_EMAIL') || '').trim();
+  var privateKey = String(props.getProperty('FCM_PRIVATE_KEY') || '').trim();
+  if (!projectId || !clientEmail || !privateKey) {
+    return { ok: false, error: 'إشعارات الموبايل مش متظبطة على السيرفر بعد.' };
+  }
+  return { ok: true, projectId: projectId, clientEmail: clientEmail, privateKey: privateKey.replace(/\\n/g, '\n') };
+}
+
+function base64Url_(value) {
+  return Utilities.base64EncodeWebSafe(value).replace(/=+$/, '');
+}
+
+// توكن جوجل للإرسال: JWT موقّع بمفتاح حساب الخدمة، ومحفوظ في الكاش ساعة.
+function fcmAccessToken_(conf) {
+  var cache = CacheService.getScriptCache();
+  var cached = cache.get('fcm:token');
+  if (cached) return cached;
+  var now = Math.floor(Date.now() / 1000);
+  var header = base64Url_(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  var claim = base64Url_(JSON.stringify({
+    iss: conf.clientEmail, scope: FCM_SCOPE,
+    aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600
+  }));
+  var signature = Utilities.computeRsaSha256Signature(header + '.' + claim, conf.privateKey);
+  var assertion = header + '.' + claim + '.' + base64Url_(signature);
+  var res = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', {
+    method: 'post',
+    contentType: 'application/x-www-form-urlencoded',
+    payload: 'grant_type=' + encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')
+      + '&assertion=' + encodeURIComponent(assertion),
+    muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) return '';
+  var data = {};
+  try { data = JSON.parse(res.getContentText() || '{}'); } catch (err) { data = {}; }
+  var token = String(data.access_token || '');
+  if (token) cache.put('fcm:token', token, 3000);
+  return token;
+}
+
+function fcmSend_(conf, accessToken, deviceToken, title, body, data) {
+  var payload = {
+    message: {
+      token: deviceToken,
+      notification: { title: title, body: body },
+      data: data || {},
+      android: { priority: 'high', notification: { channel_id: 'orders', sound: 'default' } }
+    }
+  };
+  var res = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + conf.projectId + '/messages:send', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + accessToken },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+  return res.getResponseCode();
+}
+
+function pushText(status, orderId) {
+  if (status === 'preparing') return { title: 'طلبك قيد التجهيز', body: 'طلب ' + orderId + ' بدأ التجهيز.' };
+  if (status === 'ready') return { title: 'طلبك جاهز', body: 'طلب ' + orderId + ' جاهز للاستلام.' };
+  if (status === 'delivering') return { title: 'طلبك في الطريق', body: 'المندوب خد طلب ' + orderId + '.' };
+  return { title: 'تم تسليم طلبك', body: 'طلب ' + orderId + ' اتسلّم. بالهنا والشفا.' };
+}
+
+// المسح: بيبعت إشعار لكل (طلب + حالة) مرة واحدة بس، وبيسجّل في تبويب «إشعارات مرسلة».
+function pushScan() {
+  var conf = pushConfig();
+  if (!conf.ok) return { ok: false, code: 'push_not_configured', error: conf.error };
+  var orders = bookOf().getSheetByName(ORDERS_SHEET);
+  if (!orders || orders.getLastRow() < 2) return { ok: true, checked: 0, sent: 0, skipped: 0, failed: 0 };
+  var map = orderColumns(orders).map;
+  if (map.id < 0 || map.phone < 0) return { ok: false, error: 'تبويب الطلبات فيه عمود ناقص.' };
+  var log = pushLogSheet();
+  var sentKeys = {};
+  if (log.getLastRow() > 1) {
+    var logValues = log.getRange(2, 1, log.getLastRow() - 1, 2).getValues();
+    for (var i = 0; i < logValues.length; i += 1) {
+      sentKeys[String(logValues[i][0]) + '|' + String(logValues[i][1])] = true;
+    }
+  }
+  var values = orders.getRange(2, 1, orders.getLastRow() - 1, orders.getLastColumn()).getValues();
+  var accessToken = '';
+  var checked = 0, sent = 0, skipped = 0, failed = 0;
+  for (var r = 0; r < values.length; r += 1) {
+    var row = values[r];
+    var orderId = String(row[map.id] || '').trim();
+    var status = normalizeStatus(map.status >= 0 ? row[map.status] : '');
+    if (!orderId || !PUSH_STATUSES[status]) continue;
+    checked += 1;
+    var key = orderId + '|' + status;
+    if (sentKeys[key]) { skipped += 1; continue; }
+    var tokens = deviceTokensFor(row[map.phone]);
+    var delivered = 0;
+    if (tokens.length) {
+      if (!accessToken) accessToken = fcmAccessToken_(conf);
+      if (!accessToken) {
+        return { ok: false, code: 'push_auth_failed', error: 'مش قادر أوصل لجوجل عشان أبعت الإشعار.', checked: checked, sent: sent, skipped: skipped, failed: failed };
+      }
+      var text = pushText(status, orderId);
+      for (var t = 0; t < tokens.length; t += 1) {
+        var code = fcmSend_(conf, accessToken, tokens[t], text.title, text.body, { orderId: orderId, status: status });
+        if (code === 200) { delivered += 1; sent += 1; }
+        else {
+          failed += 1;
+          // 404/400 = التوكن بقى مش صالح (التطبيق اتشال أو التوكن اتجدد) — بنوقّفه بدل ما نفضل نحاول.
+          if (code === 404 || code === 400) disableDevice_(tokens[t]);
+        }
+      }
+    }
+    log.appendRow([orderId, status, new Date().toISOString(), delivered]);
+    sentKeys[key] = true;
+  }
+  SpreadsheetApp.flush();
+  return { ok: true, checked: checked, sent: sent, skipped: skipped, failed: failed };
+}
+
+// مسار إداري بس: بيتنادى بسر من خصائص السكربت (للفحص والتشغيل اليدوي).
+function pushScanAction(params) {
+  var secret = String(PropertiesService.getScriptProperties().getProperty('PUSH_SCAN_SECRET') || '');
+  if (!secret || String(params.secret || '') !== secret) return { ok: false, error: 'مش مسموح.' };
+  return pushScan();
+}
+
+// بيتشغّل مرة واحدة عشان يثبّت المسح الدوري كل ٥ دقايق.
+function installPushTrigger() {
+  var existing = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < existing.length; i += 1) {
+    if (existing[i].getHandlerFunction() === 'pushScanCron') return { ok: true, created: false };
+  }
+  ScriptApp.newTrigger('pushScanCron').timeBased().everyMinutes(5).create();
+  return { ok: true, created: true };
+}
+
+function pushScanCron() { return pushScan(); }

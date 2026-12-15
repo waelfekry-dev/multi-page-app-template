@@ -1,6 +1,7 @@
 import { addUser, changePasswordOnline, readSession, readSettings, setUserName, signIn, signOut, writeSettings } from '../store.js';
 import { APP } from '../config.js';
 import { ROLE_LABEL } from '../data/users.js';
+import { registerPushDevice, unregisterPushDevice } from '../data/push.js';
 import { boot, escapeHtml, icon, loadDelay, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 import { isNewer } from './release.js';
@@ -213,6 +214,7 @@ export function saveCreate(env = {}) {
 export function signOutFromAccount(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
+  unregisterPushDevice({ storage }).catch(() => {});
   signOut(storage);
   toast(doc, 'تم تسجيل الخروج');
   renderBadges(doc, storage);
@@ -253,6 +255,8 @@ export async function init(env = {}) {
     else if (action === 'updateApp') updateApp(doc);
   });
   const result = renderAccount({ document: doc, storage });
+  // تسجيل توكن الجهاز على الحساب (لو التطبيق شغال جوه غلاف أندرويد فيه إشعارات).
+  registerPushDevice({ storage }).catch(() => {});
   await checkForUpdate(doc, { fetchImpl: env.fetchImpl });
   return result;
 }

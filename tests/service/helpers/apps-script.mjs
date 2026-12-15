@@ -1,6 +1,6 @@
 // محاكي صغير لخدمات Apps Script عشان نشغّل apps-script/users.gs في Node ونختبره
 // من غير ما نلمس الشيت الحقيقي. كل حاجة في الذاكرة: الورقة، الخصائص، الكاش، درايف.
-import { createHash, createHmac } from 'node:crypto';
+import { createHash, createHmac, createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -140,6 +140,19 @@ export function loadService(options = {}) {
       return out;
     },
     getUuid() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, () => Math.floor(Math.random() * 16).toString(16)); },
+    // توقيع RS256 (زي المنصة): بيستخدم مفتاح حساب الخدمة نفسه.
+    computeRsaSha256Signature(value, key) {
+      const signer = createSign('RSA-SHA256');
+      signer.update(String(value));
+      const digest = signer.sign(String(key));
+      return [...digest].map((byte) => (byte > 127 ? byte - 256 : byte));
+    },
+    base64EncodeWebSafe(value) {
+      const buffer = typeof value === 'string'
+        ? Buffer.from(value, 'utf8')
+        : Buffer.from((value || []).map((byte) => (byte < 0 ? byte + 256 : byte)));
+      return buffer.toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
+    },
     // HMAC-SHA256: المنصة الحقيقية بترفض أي مصفوفة أرقام عادية (number[]) —
     // بتقبل نصوص أو Byte[] راجعة من دوالها هي بس. المحاكي بيقلّدها بالظبط
     // عشان الاختبار يفشل هنا بدل ما يفشل على الخدمة الحقيقية.
@@ -200,9 +213,22 @@ export function loadService(options = {}) {
   };
 
   const UrlFetchApp = {
-    fetch(url) {
-      fetchCalls.push(url);
-      return { getContentText() { return JSON.stringify(options.catalog || CATALOG); } };
+    fetch(url, params) {
+      fetchCalls.push({ url: String(url), params: params || {} });
+      const target = String(url);
+      // توكن حساب الخدمة (JWT → access token).
+      if (target.indexOf('oauth2.googleapis.com/token') >= 0) {
+        return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ access_token: 'test-access-token' }) };
+      }
+      // إرسال FCM: كل نداء بياخد الكود اللي في options.fcmCodes أو 200.
+      if (target.indexOf('fcm.googleapis.com') >= 0) {
+        const code = options.fcmCodes && options.fcmCodes.length ? options.fcmCodes.shift() : 200;
+        return {
+          getResponseCode: () => code,
+          getContentText: () => JSON.stringify(code === 200 ? { name: 'projects/test/messages/1' } : { error: { status: 'NOT_FOUND' } }),
+        };
+      }
+      return { getResponseCode: () => 200, getContentText() { return JSON.stringify(options.catalog || CATALOG); } };
     },
   };
 
