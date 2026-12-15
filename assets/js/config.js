@@ -19,8 +19,8 @@ export const APP = {
   ownerApp: {
     scheme: 'roseowner',
     deepLink: 'roseowner://open',
-    packageName: '',   // اسم حزمة تطبيق المالك على أندرويد (يتحط لما يحدده وكيل تطبيق المالك)
-    apkUrl: '',        // رابط تنزيل الـAPK لو التطبيق مش متثبت
+    packageName: 'com.waelfekry.roseowner',
+    apkUrl: 'https://expo.dev/artifacts/eas/pK0OEVKiGoiORBPJlGqNOrb1ZGpVEI9ieMJYcdFF504.apk',
   },
   description: 'متجر إلكتروني: تصفح التصنيفات، بحث، مفضلة، سلة، إتمام طلب، حساب وإعدادات.',
 };
