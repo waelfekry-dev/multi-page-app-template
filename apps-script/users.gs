@@ -681,24 +681,38 @@ function bytesToHex(bytes) {
   return out;
 }
 
-// PBKDF2-HMAC-SHA256 لبلوك واحد (٣٢ بايت = مفتاح SHA-256 كامل).
-function pbkdf2Hex(password, saltHex, iterations) {
-  var rounds = Math.max(1, Number(iterations) || 1);
-  var salt = hexToBytes(saltHex);
-  var block = salt.concat([0, 0, 0, 1]);
-  var u = Utilities.computeHmacSha256Signature(block, String(password));
-  var acc = u.slice(0);
-  for (var i = 1; i < rounds; i += 1) {
-    u = Utilities.computeHmacSha256Signature(u, String(password));
-    for (var j = 0; j < acc.length; j += 1) acc[j] = acc[j] ^ u[j];
+// كلمات السر بتتخزن بمفتاح مشتق بطيء: HMAC-SHA256 متكرر بملح فريد لكل مستخدم.
+// ملاحظة مهمة: Utilities.computeHmacSha256Signature في Apps Script بياخد نصوص بس
+// (بيرفض مصفوفات البايتات)، فالتكرار بيمشي على نصوص hex — نفس فكرة PBKDF2
+// (ملح فريد + آلاف اللفات) بس بتفاصيل تنفيذ تسمح بيها المنصة.
+var SLOW_ROUNDS = 1200;
+
+function xorHex(a, b) {
+  var out = '';
+  for (var i = 0; i < a.length && i < b.length; i += 2) {
+    var left = parseInt(a.substr(i, 2), 16);
+    var right = parseInt(b.substr(i, 2), 16);
+    out += ('0' + ((left ^ right) & 0xff).toString(16)).slice(-2);
   }
-  return bytesToHex(acc);
+  return out;
 }
 
-// هاش جديد لكلمة سر: pbkdf2$<عدد التكرارات>$<الهاش> والملح في عمود الملح.
+function slowHashHex(password, saltHex, rounds) {
+  var total = Math.max(1, Number(rounds) || 1);
+  var key = String(password) + '|' + String(saltHex);
+  var value = String(saltHex) + ':' + String(password);
+  var acc = '';
+  for (var i = 0; i < total; i += 1) {
+    value = bytesToHex(Utilities.computeHmacSha256Signature(value, key));
+    acc = acc ? xorHex(acc, value) : value;
+  }
+  return acc;
+}
+
+// هاش جديد لكلمة سر: pbkdf2$<عدد اللفات>$<الهاش> والملح في عمود الملح.
 function newPasswordHash(password, salt) {
   var useSalt = salt || makeSalt();
-  return { salt: useSalt, hash: PBKDF2_PREFIX + '$' + PBKDF2_ITERATIONS + '$' + pbkdf2Hex(password, useSalt, PBKDF2_ITERATIONS) };
+  return { salt: useSalt, hash: PBKDF2_PREFIX + '$' + SLOW_ROUNDS + '$' + slowHashHex(password, useSalt, SLOW_ROUNDS) };
 }
 
 // التحقق: بيفهم الشكل الجديد (PBKDF2) والقديم (SHA-256 مرة واحدة) عشان محدش يتقفل بره حسابه.
@@ -710,7 +724,7 @@ function verifyPassword(password, user) {
     var rounds = Number(parts[1]) || 0;
     var wanted = String(parts[2] || '');
     if (rounds <= 0 || !wanted) return { ok: false, legacy: false };
-    return { ok: safeEqual(pbkdf2Hex(password, salt, rounds), wanted), legacy: false };
+    return { ok: safeEqual(slowHashHex(password, salt, rounds), wanted), legacy: false };
   }
   // الشكل القديم: SHA-256 مع الملح. لو صح بنرقّيه لـPBKDF2 في نفس اللحظة.
   return { ok: safeEqual(hash(password, salt), stored), legacy: true };
