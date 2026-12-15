@@ -152,6 +152,7 @@ export function writeSettings(storage, settings) {
 
 /* ===== الجلسة ===== */
 import { DEFAULT_USERS } from './data/users.js';
+import { hashPassword, passwordSalt, checkPassword } from './password.js';
 
 export const ROLES = ['customer', 'owner'];
 
@@ -201,12 +202,19 @@ function readUserStore(storage) {
 
 export function readUsers(storage) {
   const store = readUserStore(storage);
+  // ملاحظة أمنية: كلمة السر ما بتخرجش من هنا خالص — لا نص صريح ولا hash للواجهة.
   const base = DEFAULT_USERS.map((user) => ({
-    ...user,
+    phone: user.phone,
     name: typeof store.names[user.phone] === 'string' ? store.names[user.phone] : user.name,
-    password: typeof store.passwords[user.phone] === 'string' ? store.passwords[user.phone] : user.password,
+    role: user.role,
+    salt: user.salt,
+    hash: user.hash,
   }));
-  return base.concat(store.extra.map((user) => ({ ...user })));
+  return base.concat(store.extra.map((user) => {
+    const copy = { ...user };
+    delete copy.password;
+    return copy;
+  }));
 }
 
 export function setUserName(storage, phone, name) {
@@ -263,49 +271,62 @@ export function clearFavorites(storage) {
   return true;
 }
 
-export function addUser(storage, { phone, name, role = 'customer', password }) {
+export async function addUser(storage, { phone, name, role = 'customer', password }) {
   const cleanPhone = String(phone == null ? '' : phone).trim();
   const cleanName = String(name == null ? '' : name).trim();
   const cleanPassword = String(password == null ? '' : password);
   if (!EGYPT_PHONE.test(cleanPhone)) return { ok: false, error: 'رقم الهاتف غير صحيح (11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015).' };
   if (cleanName.length < 2) return { ok: false, error: 'الاسم قصير جداً.' };
-  if (cleanPassword.length < 4) return { ok: false, error: 'كلمة السر قصيرة (4 أحرف على الأقل).' };
+  if (cleanPassword.length < 8) return { ok: false, error: 'كلمة السر قصيرة (8 أحرف على الأقل).' };
   if (!ROLES.includes(role)) return { ok: false, error: 'الدور غير معروف.' };
   if (readUsers(storage).some((entry) => entry.phone === cleanPhone)) return { ok: false, error: 'الرقم مسجل بالفعل.' };
   const store = readUserStore(storage);
-  store.extra.push({ phone: cleanPhone, name: cleanName, role, password: cleanPassword });
+  const salt = passwordSalt();
+  const hash = await hashPassword(cleanPassword, salt);
+  store.extra.push({ phone: cleanPhone, name: cleanName, role, salt, hash });
   writeJson(storage, KEYS.users, store);
-  return { ok: true, user: { phone: cleanPhone, name: cleanName, role, password: cleanPassword } };
+  return { ok: true, user: { phone: cleanPhone, name: cleanName, role } };
 }
 
-export function changeOwnPassword(storage, phone, current, next) {
+export async function changeOwnPassword(storage, phone, current, next) {
   const user = readUsers(storage).find((entry) => entry.phone === String(phone).trim());
   if (!user) return { ok: false, error: 'الرقم غير مسجل في التطبيق.' };
-  if (user.password !== String(current == null ? '' : current)) return { ok: false, error: 'كلمة السر الحالية غير صحيحة.' };
+  if (!(await checkPassword(user, current))) return { ok: false, error: 'كلمة السر الحالية غير صحيحة.' };
   return setUserPassword(storage, phone, next);
 }
 
-export function setUserPassword(storage, phone, password) {
+export async function setUserPassword(storage, phone, password) {
   const clean = String(password == null ? '' : password);
   const user = readUsers(storage).find((entry) => entry.phone === String(phone).trim());
   if (!user) return { ok: false, error: 'الرقم غير مسجل في التطبيق.' };
-  if (clean.length < 4) return { ok: false, error: 'كلمة السر قصيرة (4 أحرف على الأقل).' };
+  if (clean.length < 8) return { ok: false, error: 'كلمة السر قصيرة (8 أحرف على الأقل).' };
   const store = readUserStore(storage);
+  const salt = passwordSalt();
+  const hash = await hashPassword(clean, salt);
   const extraIndex = store.extra.findIndex((entry) => entry.phone === user.phone);
-  if (extraIndex >= 0) store.extra[extraIndex] = { ...store.extra[extraIndex], password: clean };
-  else store.passwords[user.phone] = clean;
+  if (extraIndex >= 0) {
+    const next = { ...store.extra[extraIndex], salt, hash };
+    delete next.password;
+    store.extra[extraIndex] = next;
+  } else {
+    // حساب أساسي (من غير خدمة): بنحفظ الملح والـhash في extra بدل النص الصريح.
+    store.extra.push({ phone: user.phone, name: user.name, role: user.role, salt, hash });
+  }
+  if (store.passwords[user.phone]) delete store.passwords[user.phone];
   writeJson(storage, KEYS.users, store);
-  return { ok: true, user: { ...user, password: clean } };
+  return { ok: true, user: { phone: user.phone, name: user.name, role: user.role } };
 }
 
 // التحقق من الدخول: الرقم لازم يكون مسجلاً وكلمة السر لازم تطابقه.
-export function verifyLogin(storage, phone, password) {
+export async function verifyLogin(storage, phone, password) {
   const user = readUsers(storage).find((entry) => entry.phone === String(phone == null ? '' : phone).trim());
   if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
-  if (user.password !== String(password == null ? '' : password)) {
+  if (!(await checkPassword(user, password))) {
     return { ok: false, field: 'password', error: 'كلمة السر غير صحيحة.' };
   }
-  return { ok: true, user };
+  // ترقية تلقائية: لو كانت كلمة السر محفوظة نص صريح من نسخة قديمة، بتتحول hash.
+  if (!user.hash) await setUserPassword(storage, user.phone, password);
+  return { ok: true, user: { phone: user.phone, name: user.name, role: user.role } };
 }
 
 /* ===== الطلبات ===== */
@@ -321,11 +342,23 @@ export function readOrders(storage) {
 
 // كود الطلب لازم يبقى فريد لكل عميل: R- + وقت بصيغة 36 + 3 أرقام عشوائية،
 // ولو اتكرر (نادر) بنحاول تاني لحد ما يبقى جديد.
-export function nextOrderId(storage, now = Date.now(), rand = Math.random) {
+// عشوائية آمنة للجزء الأخير من كود الطلب (مش Math.random).
+export function randomDigits(count = 3) {
+  const crypto = globalThis.crypto;
+  if (crypto && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(4);
+    crypto.getRandomValues(bytes);
+    const value = ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
+    return String(value % (10 ** count)).padStart(count, '0');
+  }
+  return String(Math.floor(Math.random() * (10 ** count))).padStart(count, '0');
+}
+
+export function nextOrderId(storage, now = Date.now(), rand = null) {
   const taken = new Set(readOrders(storage).map((order) => order && order.id));
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const stamp = Math.floor(now).toString(36).toUpperCase();
-    const tail = String(Math.floor(rand() * 1000)).padStart(3, '0');
+    const tail = rand ? String(Math.floor(rand() * 1000)).padStart(3, '0') : randomDigits(3);
     const id = `R-${stamp}${tail}`;
     if (!taken.has(id)) return id;
   }

@@ -24,7 +24,7 @@ export async function savePassword(env = {}) {
   if (!session) return { ok: false, error: 'مش مسجل الدخول' };
   const next = value(doc, '#f-next');
   const confirm = value(doc, '#f-confirm');
-  if (next.length < 4) return showError(doc, 'كلمة السر قصيرة (4 أحرف على الأقل).');
+  if (next.length < 8) return showError(doc, 'كلمة السر قصيرة (8 أحرف على الأقل).');
   if (next !== confirm) return showError(doc, 'التأكيد لا يطابق كلمة السر.');
   const result = await changePasswordOnline(storage, session.phone, value(doc, '#f-current'), next, { fetchImpl: env.fetchImpl });
   if (!result.ok) return showError(doc, result.error);

@@ -170,7 +170,7 @@ export async function savePassword(env = {}) {
   const next = field(doc, '#acct-new');
   const confirm = field(doc, '#acct-confirm');
   const fail = (message) => { if (err) err.textContent = message; toast(doc, 'راجع البيانات'); return { ok: false, error: message }; };
-  if (next.length < 4) return fail('كلمة السر قصيرة (4 أحرف على الأقل).');
+  if (next.length < 8) return fail('كلمة السر قصيرة (8 أحرف على الأقل).');
   if (next !== confirm) return fail('التأكيد لا يطابق كلمة السر.');
   const result = await changePasswordOnline(storage, session.phone, field(doc, '#acct-current'), next, { fetchImpl: env.fetchImpl });
   if (!result.ok) return fail(result.error);

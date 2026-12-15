@@ -17,7 +17,7 @@ export function renderCategoryStrip(doc, container, categories) {
     tile.href = `category.html?id=${category.id}`;
     tile.dataset.nav = '';
     tile.dataset.page = 'category';
-    tile.innerHTML = `<span class="cat-ico-wrap">${railIconHtml(category)}</span><span>${category.name}</span>`;
+    tile.innerHTML = `<span class="cat-ico-wrap">${railIconHtml(category)}</span><span>${escapeHtml(category.name)}</span>`;
     container.appendChild(tile);
   });
   return container.children.length;
@@ -133,41 +133,17 @@ export function renderDots(doc, container, count) {
 
 // الشريط الأصفر ماركي: بنكرر النص كفاية عشان اللف يبقى سلس من غير قطع.
 export function wireMarquee(doc, strip, text) {
+  // الشريط نص ثابت في سطر واحد: نسخة واحدة بس، مفيش نسخ متكررة ولا حركة،
+  // فمفيش كلام متقطّع. الطويل بيتسحب بالإصبع أو بيتقص بنقط.
   const box = strip && strip.querySelector('.strip-marquee');
   const track = strip && strip.querySelector('[data-field="strip-track"]');
   const first = track && track.querySelector('[data-field="strip-text"]');
   if (!box || !track || !first) return 0;
   first.textContent = text;
-  const apply = () => {
-    const copyWidth = first.offsetWidth || 0;
-    const boxWidth = box.clientWidth || 0;
-    const copies = copyWidth > 0 && boxWidth > 0
-      ? Math.max(2, Math.ceil(boxWidth / copyWidth) + 1)
-      : 2;
-    [...track.querySelectorAll('.strip-item')].slice(1).forEach((item) => item.remove());
-    for (let index = 1; index < copies; index += 1) {
-      const clone = doc.createElement('span');
-      clone.className = 'strip-item';
-      clone.setAttribute('aria-hidden', 'true');
-      clone.textContent = text;
-      track.appendChild(clone);
-    }
-    if (copyWidth > 0) {
-      track.style.setProperty('--strip-shift', `-${copyWidth}px`);
-      track.style.animationDuration = `${Math.max(10, Math.round(copyWidth / 26))}s`;
-      track.dataset.ready = '1';
-    }
-    return copies;
-  };
-  const copies = apply();
-  // لو القياس رجع صفر (الشريط لسه مخفي أو الخط لسه بيتحمّل) بنعيد القياس في الإطار اللي بعده.
-  if (!track.dataset.ready) {
-    const view = doc.defaultView;
-    const retry = () => apply();
-    if (view && typeof view.requestAnimationFrame === 'function') view.requestAnimationFrame(retry);
-    else if (typeof setTimeout === 'function') setTimeout(retry, 60);
-  }
-  return copies;
+  [...track.querySelectorAll('.strip-item')].slice(1).forEach((item) => item.remove());
+  track.style.animation = 'none';
+  track.style.transform = 'none';
+  return 1;
 }
 
 
@@ -266,7 +242,7 @@ export function renderOffers(doc, container, offers) {
     const chip = doc.createElement('div');
     chip.className = 'offer-chip';
     const badge = offer.kind === 'percent' ? `${offer.value}%` : `${offer.value} ج.م`;
-    chip.innerHTML = `<span class="offer-badge">${badge}</span><span class="offer-name">${offer.name || offer.desc}</span>`;
+    chip.innerHTML = `<span class="offer-badge">${escapeHtml(badge)}</span><span class="offer-name">${escapeHtml(offer.name || offer.desc)}</span>`;
     container.appendChild(chip);
   });
   return active.length;

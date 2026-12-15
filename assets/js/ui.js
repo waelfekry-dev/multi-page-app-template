@@ -156,13 +156,22 @@ export function categoryPhoto(categoryId) {
 export function railIconHtml(category) {
   const photo = categoryPhoto(category.id);
   const fallback = icon(category.icon);
-  if (!photo) return `<span class="rail-ico" style="--a:${category.a};--b:${category.b}">${fallback}</span>`;
+  if (!photo) return `<span class="rail-ico" style="${escapeHtml(thumbStyle(category))}">${fallback}</span>`;
   // الأيقونة تحت الصورة: لو الصورة اتأخرت أو فشلت تتحمّل، الدايرة ما تبقاش فاضية بيضاء.
-  return `<span class="rail-ico has-photo" style="--a:${category.a};--b:${category.b}">${fallback}<img src="${escapeHtml(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`;
+  return `<span class="rail-ico has-photo" style="${escapeHtml(thumbStyle(category))}">${fallback}<img src="${escapeHtml(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`;
+}
+
+// ألوان التصنيف بتيجي من الشيت: بنقصرها على قيم لون آمنة قبل ما تتحط في style.
+export function safeColor(value, fallback = 'transparent') {
+  const text = String(value == null ? '' : value).trim();
+  if (/^#[0-9a-f]{3,8}$/i.test(text)) return text;
+  if (/^rgba?\([0-9.,\s%]+\)$/i.test(text)) return text;
+  if (/^[a-z]{3,20}$/i.test(text)) return text;
+  return fallback;
 }
 
 export function thumbStyle(category) {
-  return `--a:${category.a};--b:${category.b}`;
+  return `--a:${safeColor(category && category.a)};--b:${safeColor(category && category.b)}`;
 }
 
 
@@ -207,7 +216,7 @@ export function emptyState(doc, { ico = 'box', title, text, actionLabel, actionH
     `<div class="ico">${icon(ico)}</div>`,
     `<h2>${escapeHtml(title)}</h2>`,
     text ? `<p>${escapeHtml(text)}</p>` : '',
-    actionHref ? `<a class="btn btn-primary" href="${actionHref}" data-nav data-page="${actionPage || ''}">${escapeHtml(actionLabel)}</a>` : '',
+    actionHref ? `<a class="btn btn-primary" href="${escapeHtml(actionHref)}" data-nav data-page="${escapeHtml(actionPage || '')}">${escapeHtml(actionLabel)}</a>` : '',
   ].join('');
   return box;
 }
@@ -274,8 +283,8 @@ export function renderRail(doc, pageId, activeCategoryId = '') {
   rail.className = 'rail';
   rail.setAttribute('aria-label', 'التصنيفات');
   const tile = (href, page, label, art, active, count = 0) => `
-    <a href="${href}" data-nav data-page="${page}"${active ? ' class="is-active" aria-current="page"' : ''}>
-      ${art.photo !== false && art.id ? railIconHtml(art) : `<span class="rail-ico" style="--a:${art.a};--b:${art.b}">${icon(art.icon)}</span>`}
+    <a href="${escapeHtml(href)}" data-nav data-page="${escapeHtml(page)}"${active ? ' class="is-active" aria-current="page"' : ''}>
+      ${art.photo !== false && art.id ? railIconHtml(art) : `<span class="rail-ico" style="${escapeHtml(thumbStyle(art))}">${icon(art.icon)}</span>`}
       <span>${escapeHtml(label)}</span>${count > 0 ? `<i class="rail-count">${count}</i>` : ''}
     </a>`;
   const homeArt = { a: '#ffe9c2', b: '#ffd18a', icon: 'home' };

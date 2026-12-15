@@ -5,6 +5,11 @@ import { ITEMS } from './items.js';
 import { CATEGORIES } from './categories.js';
 import { loadSheetData, mapCatalog, SheetError } from './sheet.js';
 
+// نفس تهريب ui.js بالظبط، مكتوب هنا عشان مايحصلش استيراد دائري بين live وui.
+function escapeHtml(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+}
+
 // مفتاح كاش جديد بإصدار: أي كاش قديم من نسخة بيانات القالب ما بيتقريش خالص.
 const CACHE_KEY = 'demo-app:catalog-cache:v2';
 const CACHE_VERSION = 2;
@@ -459,7 +464,7 @@ export function renderDataSourceBanner(doc, retryHref = '') {
     : `مفيش أصناف معروضة دلوقتي. ${String(state.message || '').slice(0, 140)}`;
   box.innerHTML = [
     `<span class="grow"><strong>${title}</strong><br><span class="small muted">${detail}</span></span>`,
-    currentHref ? `<a class="btn btn-sm" href="${currentHref}">إعادة المحاولة</a>` : '',
+    currentHref ? `<a class="btn btn-sm" href="${escapeHtml(currentHref)}">إعادة المحاولة</a>` : '',
   ].join('');
   if (!existing) main.insertBefore(box, main.firstChild);
   return true;

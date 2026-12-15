@@ -737,33 +737,27 @@ details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
 .strip-phone { margin-inline-start: auto; padding: 2px 10px; border-radius: 999px; background: rgba(107, 74, 0, .12); color: #6b4a00; font-weight: 800; font-size: 12.5px; text-decoration: none; direction: ltr; }
 .strip-phone:hover { background: rgba(107, 74, 0, .2); }
 
-/* الشريط الأصفر: النص ماركي بيتحرك من الشمال لليمين بسلاسة (RTL) */
+/* الشريط الأصفر: نص ثابت في سطر واحد */
 .strip-marquee {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  /* مهم: الصندوق ltr عشان المسار الأعرض من الصندوق يبدأ من الحرف الشمال،
-     وبكده الحركة السالبة بتدخل النص جوه الشاشة. من غيرها (RTL) المسار بيتثبت على اليمين
-     والنص كله بيطلع بره الصندوق فيفضل الشريط أصفر فاضي. */
-  direction: ltr;
+  /* نص ثابت في سطر واحد بدل السحب المتحرك اللي كان بيقطّع الكلام.
+     لو النص أطول من الشريط بيتسحب بالإصبع، ولو أقصر بيتقص بنقط. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  direction: rtl;
+  -webkit-overflow-scrolling: touch;
 }
+.strip-marquee::-webkit-scrollbar { display: none; }
 .strip-track {
-  --strip-shift: -50%;
   display: flex;
   width: max-content;
-  direction: ltr;
-  animation: strip-marquee 26s linear infinite;
-  will-change: transform;
+  min-width: 100%;
+  direction: rtl;
 }
-.strip-item { direction: rtl; white-space: nowrap; padding-inline-end: 44px; }
-@keyframes strip-marquee {
-  from { transform: translate3d(var(--strip-shift), 0, 0); }
-  to { transform: translate3d(0, 0, 0); }
-}
+.strip-item { direction: rtl; white-space: nowrap; padding-inline-end: 0; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
-  /* الشريط بيفضل بيتحرك حتى لو الجهاز بيقلل الحركة، بس أبطأ.
-     لازم نرجّع اسم الحركة كمان لأن القاعدة العامة فوق بتلغيها بـ animation: none !important. */
-  .strip-track { animation-name: strip-marquee !important; animation-duration: 60s !important; }
   /* البانر لازم يفضل بيتقلب بانزلاق سلس حتى لو الجهاز بيقلل الحركة */
   .slider-track { transition: transform .45s cubic-bezier(.4, 0, .2, 1) !important; }
 }

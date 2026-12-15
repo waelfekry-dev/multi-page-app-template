@@ -18,7 +18,8 @@ export function click(dom, element) {
 export const noLoad = () => Promise.resolve();
 
 // بيفرّغ الميكروتاسك بعد معالج غير متزامن (زي الدخول والتسجيل).
-export const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+// انتظار قصير: بعض المسارات بقت async (تشفير كلمة السر بـ Web Crypto) فمحتاجة أكتر من tick واحد.
+export const flush = () => new Promise((resolve) => setTimeout(resolve, 25));
 
 export function fillCheckout(document, overrides = {}) {
   const values = {

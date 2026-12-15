@@ -53,8 +53,8 @@ test('التسجيل عبر الخدمة: ينشئ الحساب ويدخل', asy
   await initSignup({ document, storage, load: noLoad, fetchImpl: null });
   document.querySelector('#s-name').value = 'منى';
   document.querySelector('#s-phone').value = '01112345678';
-  document.querySelector('#s-password').value = '5566';
-  document.querySelector('#s-confirm').value = '5566';
+  document.querySelector('#s-password').value = '55667788';
+  document.querySelector('#s-confirm').value = '55667788';
   let target = '';
   const result = await submitSignup({ document, storage, navigate: (url) => { target = url; }, fetchImpl: reply({ ok: true, user: { phone: '01112345678', name: 'منى', role: 'customer' } }) });
   assert.equal(result.ok, true);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage, click, noLoad, fillCheckout, flush } from './helpers/dom.mjs';
-import { readCart, readFavorites, readOrders, readSession, signIn, writeDelivery } from '../assets/js/store.js';
+import { addUser, readCart, readFavorites, readOrders, readSession, signIn, writeDelivery } from '../assets/js/store.js';
 import { init as initItems } from '../assets/js/pages/items.js';
 import { init as initCart } from '../assets/js/pages/cart.js';
 import { init as initCheckout } from '../assets/js/pages/checkout.js';
@@ -77,9 +77,10 @@ test('تدفق الشراء: إضافة من القائمة ← السلة ← �
 test('تدفق الدخول: تسجيل الدخول ثم ظهور الحساب والطلبات', async () => {
   const login = loadPage('login.html');
   const navigations = [];
+  await addUser(login.storage, { phone: '01000000001', name: 'عميل', password: '12345678' });
   await initLogin({ document: login.document, storage: login.storage, load: noLoad, navigate: (url) => navigations.push(url), search: '', fetchImpl: null });
   login.document.querySelector('#f-phone').value = '01000000001';
-  login.document.querySelector('#f-password').value = '1234';
+  login.document.querySelector('#f-password').value = '12345678';
   click(login.dom, login.document.querySelector('[data-action="submitLogin"]'));
   await flush();
 

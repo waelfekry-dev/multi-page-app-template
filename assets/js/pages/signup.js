@@ -10,7 +10,7 @@ export function validate(doc) {
   const confirm = doc.querySelector('#s-confirm').value;
   if (name.length < 2) errors.name = 'اكتب اسمك (حرفين على الأقل).';
   if (!EGYPT_PHONE.test(phone)) errors.phone = 'رقم الموبايل لازم 11 رقماً ويبدأ بـ 010 أو 011 أو 012 أو 015.';
-  if (password.length < 4) errors.password = 'كلمة السر قصيرة (4 أحرف على الأقل).';
+  if (password.length < 8) errors.password = 'كلمة السر قصيرة (8 أحرف على الأقل).';
   if (password !== confirm) errors.confirm = 'التأكيد لا يطابق كلمة السر.';
   return errors;
 }

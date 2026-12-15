@@ -36,7 +36,7 @@ test('الرئيسية: من غير إعلانات ولا عروض الشريط 
   assert.equal(document.querySelector('#home-dots').hidden, true);
 });
 
-test('الرئيسية: الشريط الأصفر بيعرض نصوص الإعلانات بالترتيب ماركي', async () => {
+test('الرئيسية: الشريط الأصفر بيعرض نصوص الإعلانات بالترتيب في سطر واحد', async () => {
   applySheetData({
     ads: [
       { id: 'a1', text: 'توصيل مجاني فوق 200 جنيه', photo: '', link: '', order: 1 },
@@ -55,7 +55,7 @@ test('الرئيسية: الشريط الأصفر بيعرض نصوص الإعل
   assert.match(first, /توصيل مجاني فوق 200 جنيه/);
   assert.match(first, /خصم على الكنافة/);
   assert.ok(first.indexOf('توصيل مجاني') < first.indexOf('خصم على الكنافة'), 'الترتيب زي الشيت');
-  assert.ok(strip.querySelectorAll('.strip-item').length >= 2, 'النص متكرر للماركي');
+  assert.equal(strip.querySelectorAll('.strip-item').length, 1, 'نسخة واحدة بس من النص — مفيش تكرار ماركي');
 });
 
 test('الرئيسية: بانرات العروض بالصورة والاسم وقيمة الخصم وبتوصل للصنف أو القسم', async () => {

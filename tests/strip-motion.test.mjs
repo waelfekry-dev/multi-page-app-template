@@ -4,20 +4,18 @@ import { readFileSync } from 'node:fs';
 
 const css = readFileSync(new URL('../assets/css/app.css', import.meta.url), 'utf8');
 
-test('الشريط الأصفر بيتحرك حتى مع «تقليل الحركة»', () => {
-  const block = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
-  const stripRule = block.split('}').find((part) => part.includes('.strip-track'));
-  assert.ok(stripRule, 'لازم قاعدة للشريط جوه بلوك تقليل الحركة');
-  assert.match(stripRule, /animation-name:\s*strip-marquee\s*!important/, 'اسم الحركة لازم يترجع بـ !important');
-  assert.match(stripRule, /animation-duration:\s*60s\s*!important/);
+// الشريط الأصفر بقى نص ثابت في سطر واحد: مفيش حركة بتقطّع الكلام.
+test('الشريط الأصفر مفيش فيه حركة (النص ثابت في سطر واحد)', () => {
+  assert.doesNotMatch(css, /@keyframes strip-marquee/, 'مفيش أنيميشن للشريط');
+  const rule = css.slice(css.indexOf('.strip-track'), css.indexOf('.strip-track') + 300);
+  assert.doesNotMatch(rule, /animation:/, 'المسار ما بيتحركش لوحده');
+  assert.match(rule, /width:\s*max-content/);
 });
 
-test('حركة الشريط الأساسية موجودة', () => {
-  assert.match(css, /@keyframes strip-marquee/);
-  assert.match(css, /\.strip-track \{[^}]*animation: strip-marquee/);
-});
-
-test('صندوق الشريط ltr عشان النص يدخل جوه الشاشة مع الحركة السالبة', () => {
-  const rule = css.slice(css.indexOf('.strip-marquee'), css.indexOf('.strip-marquee') + 400);
-  assert.match(rule, /direction:\s*ltr/, 'من غير direction: ltr النص بيطلع بره الصندوق في RTL');
+test('الشريط الأصفر بيتقص بأمان: سطر واحد + سحب بالإصبع', () => {
+  const box = css.slice(css.indexOf('.strip-marquee'), css.indexOf('.strip-marquee') + 400);
+  assert.match(box, /overflow-x:\s*auto/, 'النص الطويل بيتسحب بالإصبع');
+  const item = css.slice(css.indexOf('.strip-item'), css.indexOf('.strip-item') + 200);
+  assert.match(item, /white-space:\s*nowrap/);
+  assert.match(item, /text-overflow:\s*ellipsis/);
 });

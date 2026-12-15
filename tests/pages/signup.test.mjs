@@ -14,7 +14,7 @@ function fill(doc, values) {
 test('إنشاء حساب: رقم غير مصري مرفوض برسالة عربية', async () => {
   const { document, storage } = loadPage('signup.html');
   await init({ document, storage, load: noLoad, fetchImpl: null });
-  fill(document, { name: 'وائل', phone: '0501234567', password: '1234', confirm: '1234' });
+  fill(document, { name: 'وائل', phone: '0501234567', password: '12345678', confirm: '12345678' });
   const result = await submitSignup({ document, storage, navigate: () => {}, fetchImpl: null });
   assert.equal(result.ok, false);
   assert.match(document.querySelector('#err-phone').textContent, /11 رقماً/);
@@ -23,7 +23,7 @@ test('إنشاء حساب: رقم غير مصري مرفوض برسالة عرب
 test('إنشاء حساب: تأكيد كلمة السر لا يطابق', async () => {
   const { document, storage } = loadPage('signup.html');
   await init({ document, storage, load: noLoad, fetchImpl: null });
-  fill(document, { name: 'وائل', phone: '01012345678', password: '1234', confirm: '9999' });
+  fill(document, { name: 'وائل', phone: '01012345678', password: '12345678', confirm: '99999999' });
   const result = await submitSignup({ document, storage, navigate: () => {}, fetchImpl: null });
   assert.equal(result.ok, false);
   assert.match(document.querySelector('#err-confirm').textContent, /لا يطابق/);
@@ -33,17 +33,17 @@ test('إنشاء حساب: ينشئ الحساب ويدخل به ويمنع تك
   const { document, storage } = loadPage('signup.html');
   await init({ document, storage, load: noLoad, fetchImpl: null });
   let target = '';
-  fill(document, { name: 'منى', phone: '01112345678', password: '5566', confirm: '5566' });
+  fill(document, { name: 'منى', phone: '01112345678', password: '55667788', confirm: '55667788' });
   const first = await submitSignup({ document, storage, navigate: (url) => { target = url; }, fetchImpl: null });
   assert.equal(first.ok, true);
   assert.equal(target, 'account.html');
   assert.equal(readSession(storage).phone, '01112345678');
   assert.ok(readUsers(storage).some((user) => user.phone === '01112345678'));
-  assert.equal(verifyLogin(storage, '01112345678', '5566').ok, true);
+  assert.equal((await verifyLogin(storage, '01112345678', '55667788')).ok, true);
 
   const again = loadPage('signup.html');
   await init({ document: again.document, storage, load: noLoad });
-  fill(again.document, { name: 'منى', phone: '01112345678', password: '5566', confirm: '5566' });
+  fill(again.document, { name: 'منى', phone: '01112345678', password: '55667788', confirm: '55667788' });
   const second = await submitSignup({ document: again.document, storage, navigate: () => {}, fetchImpl: null });
   assert.equal(second.ok, false);
   assert.match(again.document.querySelector('#err-phone').textContent, /مسجل بالفعل/);

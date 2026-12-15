@@ -1,15 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage, click, noLoad, flush } from '../helpers/dom.mjs';
-import { readSession, setUserPassword, signIn } from '../../assets/js/store.js';
+import { addUser, readSession, setUserPassword, signIn } from '../../assets/js/store.js';
 import { init } from '../../assets/js/pages/login.js';
+
+// كل اختبار بيبدأ بتخزين فاضي: بنعمل حساب محلي بكلمة سر 8 حروف.
+const seedUser = (storage) => addUser(storage, { phone: '01000000001', name: 'عميل', password: '12345678' });
 
 test('الدخول: يرفض رقماً غير صحيح ويشرح السبب', async () => {
   const { dom, document, storage } = loadPage('login.html');
+  await seedUser(storage);
   await init({ document, storage, load: noLoad, fetchImpl: null, navigate: () => {} });
 
   document.querySelector('#f-phone').value = '12';
-  document.querySelector('#f-password').value = '1234';
+  document.querySelector('#f-password').value = '12345678';
   click(dom, document.querySelector('[data-action="submitLogin"]'));
   await flush();
 
@@ -19,11 +23,12 @@ test('الدخول: يرفض رقماً غير صحيح ويشرح السبب', 
 
 test('الدخول: يقبل بيانات صحيحة وينشئ جلسة ويحوّل للصفحة المطلوبة', async () => {
   const { dom, document, storage } = loadPage('login.html');
+  await seedUser(storage);
   const navigations = [];
   await init({ document, storage, load: noLoad, fetchImpl: null, navigate: (url) => navigations.push(url), search: '?next=orders.html' });
 
   document.querySelector('#f-phone').value = '01000000001';
-  document.querySelector('#f-password').value = '1234';
+  document.querySelector('#f-password').value = '12345678';
   click(dom, document.querySelector('[data-action="submitLogin"]'));
   await flush();
 
@@ -33,6 +38,7 @@ test('الدخول: يقبل بيانات صحيحة وينشئ جلسة ويح�
 
 test('الدخول: كلمة سر قصيرة مرفوضة', async () => {
   const { dom, document, storage } = loadPage('login.html');
+  await seedUser(storage);
   await init({ document, storage, load: noLoad, fetchImpl: null, navigate: () => {} });
 
   document.querySelector('#f-phone').value = '01000000001';
@@ -46,9 +52,10 @@ test('الدخول: كلمة سر قصيرة مرفوضة', async () => {
 
 test('الدخول: رقم غير مسجل مرفوض', async () => {
   const { dom, document, storage } = loadPage('login.html');
+  await seedUser(storage);
   await init({ document, storage, load: noLoad, fetchImpl: null, navigate: () => {} });
   document.querySelector('#f-phone').value = '01555555555';
-  document.querySelector('#f-password').value = '1234';
+  document.querySelector('#f-password').value = '12345678';
   click(dom, document.querySelector('[data-action="submitLogin"]'));
   await flush();
   assert.equal(readSession(storage), null);
@@ -57,16 +64,17 @@ test('الدخول: رقم غير مسجل مرفوض', async () => {
 
 test('الدخول: كلمة سر غلط مرفوضة، والدور بيجي من الرقم مش من الاختيار', async () => {
   const { dom, document, storage } = loadPage('login.html');
+  await seedUser(storage);
   await init({ document, storage, load: noLoad, fetchImpl: null, navigate: () => {} });
 
   document.querySelector('#f-phone').value = '01000000001';
-  document.querySelector('#f-password').value = '9999';
+  document.querySelector('#f-password').value = '99999999';
   click(dom, document.querySelector('[data-action="submitLogin"]'));
   await flush();
   assert.equal(readSession(storage), null);
   assert.match(document.querySelector('#err-password').textContent, /كلمة السر غير صحيحة/);
 
-  document.querySelector('#f-password').value = '1234';
+  document.querySelector('#f-password').value = '12345678';
   click(dom, document.querySelector('[data-action="submitLogin"]'));
   await flush();
   assert.equal(readSession(storage).role, 'customer');
@@ -75,17 +83,18 @@ test('الدخول: كلمة سر غلط مرفوضة، والدور بيجي م
 
 test('الدخول: بعد تغيير كلمة السر، الجديدة تشتغل والقديمة لأ', async () => {
   const { dom, document, storage } = loadPage('login.html');
+  await seedUser(storage);
   signIn(storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
-  setUserPassword(storage, '01000000001', '7788');
+  await setUserPassword(storage, '01000000001', '77887788');
   await init({ document, storage, load: noLoad, fetchImpl: null, navigate: () => {} });
 
   document.querySelector('#f-phone').value = '01000000001';
-  document.querySelector('#f-password').value = '1234';
+  document.querySelector('#f-password').value = '12345678';
   click(dom, document.querySelector('[data-action="submitLogin"]'));
   await flush();
   assert.match(document.querySelector('#err-password').textContent, /غير صحيحة/);
 
-  document.querySelector('#f-password').value = '7788';
+  document.querySelector('#f-password').value = '77887788';
   click(dom, document.querySelector('[data-action="submitLogin"]'));
   await flush();
   assert.equal(readSession(storage).role, 'customer');
