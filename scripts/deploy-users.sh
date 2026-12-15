@@ -19,7 +19,7 @@ SOURCE="$ROOT/apps-script/users.gs"
 MANIFEST="$ROOT/apps-script/appsscript.json"
 
 # معرّفات المشروع وعمليتي النشر (مش أسرار).
-SCRIPT_ID="1CnUJuM8ZPZpPwC2ix94XrqO8IBZhpeE-RHLQs_kTUEecIMT9Cnhhv0xEU"
+SCRIPT_ID="1CnUJuM8PZpPwC2ix94XrqO8IBZhpeE-RHLQs_kTUEecIMT9Cnhhv0xEU"
 LIVE_DEPLOYMENT_ID="AKfycby93UxpyayDz17ykYzN3a6VRN8nj-2pi3AnBsqgd_ofhW5Gt5AXwdij_bkJIihSyiwx"
 TEST_DEPLOYMENT_ID="AKfycbxxJol3qsfXJwCSJ-c7s6VjD11dw4UHa4b_QmZafNoOVTl_Akn7cxZVO9370k52zVds"
 
