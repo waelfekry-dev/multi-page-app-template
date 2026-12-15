@@ -1,4 +1,5 @@
-import { EGYPT_PHONE, readDelivery, readSession, setUserName, setUserPhone, signIn, writeDelivery } from '../store.js';
+import { EGYPT_PHONE, readDelivery, readSession, readSessionToken, setUserName, setUserPhone, signIn, writeDelivery } from '../store.js';
+import { updateProfileRequest } from '../data/users-api.js';
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
@@ -25,6 +26,38 @@ function fail(doc, key, message) {
   return { ok: false, errors: { [key]: message } };
 }
 
+// الحساب ممكن يبقى على الخدمة (توكن جلسة) أو محلي على الجهاز. بنحدّد المسار من التوكن.
+export function saveProfileRemote(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
+  const navigate = env.navigate ?? ((url) => { globalThis.location.assign(url); });
+  const session = readSession(storage);
+  clearErrors(doc);
+  if (!session) return Promise.resolve({ ok: false, errors: { session: 'مش مسجل الدخول' } });
+  const token = readSessionToken(storage);
+  if (!token) return null;
+  const name = value(doc, '#f-name');
+  const phone = value(doc, '#f-phone');
+  const city = value(doc, '#f-city');
+  const address = value(doc, '#f-address');
+  if (name.length < 2) return Promise.resolve(fail(doc, 'name', 'الاسم قصير جداً.'));
+  if (!EGYPT_PHONE.test(phone)) return Promise.resolve(fail(doc, 'phone', 'رقم الهاتف غير صحيح (11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015).'));
+  return updateProfileRequest({ token, name, phone, city, address }, { fetchImpl: env.fetchImpl })
+    .then((response) => {
+      if (!response || response.ok !== true) {
+        const message = (response && response.error) || 'تعذر حفظ بياناتك. حاول تاني.';
+        return fail(doc, (response && response.field) === 'phone' ? 'phone' : 'name', message);
+      }
+      const user = response.user || { phone, name, role: session.role };
+      signIn(storage, { phone: user.phone, role: user.role || session.role, name: user.name });
+      writeDelivery(storage, { name: user.name, phone: user.phone, city, address });
+      toast(doc, 'تم حفظ بياناتك');
+      navigate('account.html');
+      return { ok: true, user };
+    })
+    .catch(() => fail(doc, 'name', 'تعذر الاتصال بالخدمة. راجع النت وحاول تاني.'));
+}
+
 export function saveProfile(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
@@ -32,6 +65,8 @@ export function saveProfile(env = {}) {
   const session = readSession(storage);
   clearErrors(doc);
   if (!session) return { ok: false, errors: { session: 'مش مسجل الدخول' } };
+  const remote = saveProfileRemote({ ...env, document: doc, storage, navigate });
+  if (remote) return remote;
   const name = value(doc, '#f-name');
   const phone = value(doc, '#f-phone');
   if (name.length < 2) return fail(doc, 'name', 'الاسم قصير جداً.');

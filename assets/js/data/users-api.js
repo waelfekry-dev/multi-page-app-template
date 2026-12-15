@@ -56,6 +56,11 @@ export function setPasswordRequest({ phone, current, next }, options) {
 }
 
 
+// تحديث بيانات الحساب على الخدمة (اسم/مدينة/عنوان/رقم).
+export function updateProfileRequest({ token, name, phone, city, address }, options) {
+  return callUsers('updateProfile', { token, name, phone, city, address }, options);
+}
+
 export function createOrderRequest(payload, options) {
   return callUsers('createOrder', payload, options);
 }

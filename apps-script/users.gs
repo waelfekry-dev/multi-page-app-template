@@ -6,7 +6,7 @@
 
 var SPREADSHEET_ID = '17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw';
 var SHEET_NAME = 'المستخدمين';
-var HEADERS = ['phone', 'name', 'role', 'password_hash', 'salt', 'created_at', 'status', 'failed_attempts'];
+var HEADERS = ['phone', 'name', 'role', 'password_hash', 'salt', 'created_at', 'status', 'failed_attempts', 'city', 'address'];
 var MAX_ATTEMPTS = 5;
 
 function doGet(e) { return handle(e, (e && e.parameter) || {}); }
@@ -37,6 +37,8 @@ function handle(e, params) {
     else if (action === 'setupFeedback' || action === 'setup.feedback') result = setupFeedback(params);
     else if (action === 'listFeedback') result = listFeedback(params);
     else if (action === 'session.whoami') result = sessionWhoami(params);
+    // تحديث بيانات الحساب من صفحة «تعديل البيانات الشخصية».
+    else if (action === 'updateProfile' || action === 'profile.update') result = updateProfile(params);
     else result = { ok: false, error: 'الخدمة مافيهاش الطلب ده. حدّث التطبيق لأحدث نسخة.' };
   } catch (err) {
     result = { ok: false, error: 'خطأ في الخدمة: ' + err };
@@ -147,14 +149,25 @@ function sheet() {
     tab.appendRow(HEADERS);
   }
   if (tab.getLastRow() === 0) tab.appendRow(HEADERS);
+  ensureUserColumns(tab);
   return tab;
+}
+
+// بيضيف أي عمود جديد في HEADERS لصف العناوين من غير ما يلمس بيانات موجودة.
+function ensureUserColumns(tab) {
+  var width = Math.max(tab.getLastColumn(), 1);
+  var header = tab.getRange(1, 1, 1, width).getValues()[0].map(function (cell) { return String(cell || '').trim(); });
+  var missing = HEADERS.filter(function (name) { return header.indexOf(name) < 0; });
+  if (!missing.length) return;
+  tab.getRange(1, width + 1, 1, missing.length).setValues([missing]);
 }
 
 function rows() {
   var tab = sheet();
   var last = tab.getLastRow();
   if (last < 2) return [];
-  var values = tab.getRange(2, 1, last - 1, HEADERS.length).getValues();
+  var width = Math.max(tab.getLastColumn(), HEADERS.length);
+  var values = tab.getRange(2, 1, last - 1, width).getValues();
   var out = [];
   for (var i = 0; i < values.length; i += 1) {
     var row = values[i];
@@ -163,7 +176,8 @@ function rows() {
     if (/^1[0-9]{9}$/.test(rawPhone)) rawPhone = '0' + rawPhone;
     out.push({ rowIndex: i + 2, phone: rawPhone, name: String(row[1] || ''), role: String(row[2] || 'customer'),
       hash: String(row[3] || ''), salt: String(row[4] || ''), created_at: String(row[5] || ''),
-      status: String(row[6] || 'active'), attempts: Number(row[7] || 0) });
+      status: String(row[6] || 'active'), attempts: Number(row[7] || 0),
+      city: String(row[8] || ''), address: String(row[9] || '') });
   }
   return out;
 }
@@ -190,7 +204,45 @@ function writeRow(user) {
   range.setNumberFormat('@');
   range.setValues([[
     user.phone, user.name, user.role, user.hash, user.salt, user.created_at, user.status, user.attempts,
+    String(user.city || ''), String(user.address || ''),
   ]]);
+}
+
+// تحديث بيانات الحساب من الموقع: الاسم والمدينة والعنوان (والرقم لو اتغيّر).
+function updateProfile(params) {
+  var phone = phoneFromToken(params.token);
+  if (!phone) return { ok: false, field: 'session', error: 'الجلسة انتهت. سجّل الدخول تاني.' };
+  var name = String(params.name == null ? '' : params.name).trim();
+  var city = String(params.city == null ? '' : params.city).trim();
+  var address = String(params.address == null ? '' : params.address).trim();
+  var newPhone = normalizePhone(params.phone || phone);
+  if (name.length < 2) return { ok: false, field: 'name', error: 'الاسم قصير جداً.' };
+  if (!validPhone(newPhone)) return { ok: false, field: 'phone', error: 'رقم الهاتف غير صحيح (11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015).' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var user = findUser(phone);
+    if (!user) return { ok: false, field: 'session', error: 'الحساب مش موجود. سجّل الدخول تاني.' };
+    if (newPhone !== user.phone) {
+      if (isOwnerPhone(user.phone) || isOwnerPhone(newPhone)) {
+        return { ok: false, field: 'phone', error: 'رقم حساب المالك مايتغيّرش من هنا.' };
+      }
+      if (findUser(newPhone)) return { ok: false, field: 'phone', error: 'الرقم ده مسجل بالفعل.' };
+      var tab = sheet();
+      var clear = tab.getRange(user.rowIndex, 1, 1, HEADERS.length);
+      clear.setNumberFormat('@');
+      clear.setValues([['', '', '', '', '', '', '', '', '', '']]);
+      user.phone = newPhone;
+      user.rowIndex = Math.max(tab.getLastRow() + 1, 2);
+    }
+    user.name = name;
+    user.city = city;
+    user.address = address;
+    writeRow(user);
+    return { ok: true, user: { phone: user.phone, name: user.name, role: user.role, city: user.city, address: user.address } };
+  } catch (err) {
+    return { ok: false, error: 'تعذر حفظ البيانات: ' + err };
+  } finally { lock.releaseLock(); }
 }
 
 function appendUser(user) {
@@ -198,7 +250,7 @@ function appendUser(user) {
   var rowIndex = Math.max(tab.getLastRow() + 1, 2);
   var range = tab.getRange(rowIndex, 1, 1, HEADERS.length);
   range.setNumberFormat('@');
-  range.setValues([[user.phone, user.name, user.role, user.hash, user.salt, user.created_at, user.status, user.attempts]]);
+  range.setValues([[user.phone, user.name, user.role, user.hash, user.salt, user.created_at, user.status, user.attempts, '', '']]);
 }
 
 function signup(params) {
