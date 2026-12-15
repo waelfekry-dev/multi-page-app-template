@@ -161,6 +161,18 @@ export function applySheetData(data) {
   state.offers = Array.isArray(data.offers) ? data.offers : [];
   state.ads = Array.isArray(data.ads) ? data.ads : [];
   state.settings = data.settings && typeof data.settings === 'object' ? { ...data.settings } : {};
+  // الهيدر بيترسم قبل وصول البيانات، فلازم يتحدّث بعدها عشان اللوجو يظهر.
+  try {
+    const doc = globalThis.window && globalThis.window.document;
+    if (doc && doc.querySelector && doc.querySelector('.topbar')) {
+      const bar = doc.querySelector('.brand');
+      const logo = state.settings.shop_logo || '';
+      if (bar && logo && !bar.querySelector('img')) {
+        bar.innerHTML = '<img class="brand-logo" alt="" referrerpolicy="no-referrer">';
+        bar.querySelector('img').setAttribute('src', logo);
+      }
+    }
+  } catch (error) { /* الرسم الأولي كفاية */ }
   return data;
 }
 
