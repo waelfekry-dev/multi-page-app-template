@@ -55,6 +55,13 @@ export function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 }
 
+// لينك آمن للعرض: http/https بس. أي حاجة تانية (javascript: أو data:) بترجع ''.
+export function safeHttpUrl(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!/^https?:\/\//i.test(raw)) return '';
+  return raw;
+}
+
 export function price(value) {
   if (value === null || value === undefined || value === '') return 'السعر عند الطلب';
   const number = Number(value);

@@ -6,8 +6,72 @@
 
 var SPREADSHEET_ID = '17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw';
 var SHEET_NAME = 'المستخدمين';
-var HEADERS = ['phone', 'name', 'role', 'password_hash', 'salt', 'created_at', 'status', 'failed_attempts', 'city', 'address'];
+var HEADERS = ['phone', 'name', 'role', 'password_hash', 'salt', 'created_at', 'status', 'failed_attempts', 'city', 'address', 'lock_until', 'last_fail_at'];
 var MAX_ATTEMPTS = 5;
+var LOGIN_LOCK_MS = 15 * 60 * 1000;
+
+// ===== أدوات مشتركة =====
+// أي نص بيتكتب في الشيت ومصدره العميل أو الكتالوج بيتسبق بـ' عشان ما يتحولش لمعادلة
+// (حماية من حقن المعادلات: =IMPORTXML و HYPERLINK وأمثالها).
+function cellText(value) {
+  var text = String(value == null ? '' : value);
+  if (/^[=+\-@\t\r]/.test(text)) return "'" + text;
+  return text;
+}
+
+// رسالة خطأ عامة للعميل، والتفاصيل الحقيقية في السجل بس.
+function serviceError(err, fallback) {
+  try { console.error(err && err.stack ? err.stack : err); } catch (ignore) { /* السجل اختياري */ }
+  return { ok: false, error: fallback || 'حصل خطأ في الخدمة. حاول تاني.' };
+}
+
+function sessionExpired() {
+  return { ok: false, code: 'session', sessionExpired: true, error: 'الجلسة انتهت. سجّل الدخول تاني.' };
+}
+
+function parseMoney(value) {
+  var raw = String(value == null ? '' : value).replace(/[^0-9.]/g, '');
+  if (!raw) return null;
+  var num = Number(raw);
+  return isFinite(num) && num >= 0 ? Math.round(num * 100) / 100 : null;
+}
+
+// حد أقصى للمعدل على مستوى الخدمة، مخزّن في خصائص السكربت.
+// كل نافذة ليها مفتاح لوحده (rl:<scope>:<id>:<bucket>) فالمفتاح القديم بيسقط لوحده.
+function rateLimit(scope, id, limit, windowSeconds) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var bucket = Math.floor(Date.now() / (windowSeconds * 1000));
+    var key = 'rl:' + scope + ':' + String(id || '-') + ':' + bucket;
+    var current = Number(props.getProperty(key) || 0);
+    if (current >= limit) return { ok: false };
+    props.setProperty(key, String(current + 1));
+    return { ok: true, left: limit - current - 1 };
+  } catch (err) {
+    // لو الخصائص مش متاحة منقفلش الخدمة على الناس؛ الحد طبقة إضافية مش الأساس.
+    return { ok: true };
+  }
+}
+
+// تنظيف دوري لمفاتيح الحدود القديمة عشان خصائص السكربت ما تتخنقش.
+function pruneRateLimits() {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var marker = Number(props.getProperty('rl:pruned') || 0);
+    if (Date.now() - marker < 6 * 60 * 60 * 1000) return;
+    props.setProperty('rl:pruned', String(Date.now()));
+    var keys = props.getKeys();
+    var nowBucketDay = Math.floor(Date.now() / 86400000);
+    for (var i = 0; i < keys.length; i += 1) {
+      var key = keys[i];
+      if (key.indexOf('rl:') !== 0) continue;
+      var parts = key.split(':');
+      var bucket = Number(parts[parts.length - 1]);
+      // أي مفتاح عمره أكتر من يومين بيتشال.
+      if (!isFinite(bucket) || bucket < nowBucketDay - 2) props.deleteProperty(key);
+    }
+  } catch (err) { /* التنظيف اختياري */ }
+}
 
 function doGet(e) { return handle(e, (e && e.parameter) || {}); }
 
@@ -38,6 +102,7 @@ function handle(e, params) {
     else if (action === 'ads.list' || action === 'ads' || action === 'listAds') result = catalogSlice('ads', params);
     else if (action === 'settings.get' || action === 'settings' || action === 'getSettings' || action === 'store.settings') result = catalogSlice('settings', params);
     else if (action === 'myOrders') result = myOrders(params);
+    else if (action === 'order.get' || action === 'order') result = orderGet(params);
     else if (action === 'myNotifications') result = myNotifications(params);
     else if (action === 'createOrder') result = createOrder(params);
     else if (action === 'createFeedback') result = createFeedback(params);
@@ -48,7 +113,7 @@ function handle(e, params) {
     else if (action === 'updateProfile' || action === 'profile.update') result = updateProfile(params);
     else result = { ok: false, error: 'الخدمة مافيهاش الطلب ده. حدّث التطبيق لأحدث نسخة.' };
   } catch (err) {
-    result = { ok: false, error: 'خطأ في الخدمة: ' + err };
+    result = serviceError(err);
   }
   var json = JSON.stringify(result);
   var callback = params.callback;
@@ -60,10 +125,14 @@ function handle(e, params) {
 
 // تسجيل طلب جديد في تبويب «الطلبات»: صف لكل صنف في الطلب.
 var ORDERS_SHEET = 'الطلبات';
-var DUPLICATE_WINDOW_MS = 10 * 60 * 1000; // نفس الكود + نفس الموبايل خلال 10 دقايق = تكرار
+var DUPLICATE_WINDOW_MS = 10 * 60 * 1000; // نفس الكود + نفس الحساب خلال 10 دقايق = تكرار
 var ORDER_HEADERS = ['الكود', 'التاريخ', 'اسم العميل', 'هاتف العميل', 'المدينة', 'العنوان', 'الدفع', 'الحالة',
   'كود الصنف', 'اسم الصنف', 'سعر الصنف', 'الكمية', 'هاتف المندوب', 'اسم المندوب', 'خط سير المندوب',
-  'رقم التحويل', 'رابط الإيصال'];
+  'رقم التحويل', 'رابط الإيصال', 'هاتف الحساب'];
+var MAX_ORDER_LINES = 40;
+var MAX_ORDER_QTY = 20;
+var ORDER_PER_HOUR = 6;
+var ORDER_PER_DAY = 25;
 
 function ordersSheet() {
   var book = bookOf();
@@ -86,64 +155,248 @@ function ensureOrderColumns(tab) {
   tab.getRange(1, width + 1, 1, missing.length).setValues([missing]);
 }
 
+// ---------- سعر الصنف على السيرفر (نفس منطق الواجهة) ----------
+// العروض السارية بتتطبق على السيرفر كمان، عشان السعر اللي بيتسجل هو اللي العميل شافه.
+function offerIsActive(offer, nowMs) {
+  var status = String(offer.status == null ? '' : offer.status).trim();
+  if (status && !/مفعّل|مفعل|active|yes|^1$|^true$/i.test(status)) return false;
+  var today = Utilities.formatDate(new Date(nowMs), 'Africa/Cairo', 'yyyy-MM-dd');
+  var start = String(offer.start == null ? '' : offer.start).trim();
+  var end = String(offer.end == null ? '' : offer.end).trim();
+  if (start && start > today) return false;
+  if (end && end < today) return false;
+  return true;
+}
+
+function offerKind(offer) {
+  var scope = String(offer.scope == null ? '' : offer.scope).trim();
+  var target = String(offer.target == null ? '' : offer.target).trim();
+  if (/قسم|category/i.test(scope)) return { kind: 'category', target: target };
+  if (/صنف|item|product/i.test(scope)) return { kind: 'item', target: target };
+  if (/كل المتجر|الكل|all/i.test(scope) || (!scope && !target)) return { kind: 'all', target: '' };
+  return { kind: 'target', target: scope };
+}
+
+function offerForItem(item, offers, categories, nowMs) {
+  var isAllTarget = function (target) { return !target || /الكل|كل المتجر|all/i.test(target); };
+  var category = null;
+  for (var c = 0; c < categories.length; c += 1) {
+    if (String(categories[c].code == null ? '' : categories[c].code) === String(item.category || '')) { category = categories[c]; break; }
+  }
+  var best = null;
+  var bestRank = 99;
+  for (var i = 0; i < offers.length; i += 1) {
+    var offer = offers[i] || {};
+    var value = parseMoney(offer.value);
+    if (value === null || value <= 0) continue;
+    if (!offerIsActive(offer, nowMs)) continue;
+    var scope = offerKind(offer);
+    var target = scope.target;
+    var matches = false;
+    if (scope.kind === 'all') matches = true;
+    else if (scope.kind === 'item') matches = isAllTarget(target) || target === String(item.code) || target === String(item.name || '');
+    else if (scope.kind === 'category') matches = Boolean(category) && (isAllTarget(target) || target === String(category.code) || target === String(category.name || ''));
+    else matches = target === String(item.code) || target === String(item.name || '')
+      || (Boolean(category) && (target === String(category.code) || target === String(category.name || '')));
+    if (!matches) continue;
+    var rank = scope.kind === 'item' ? 0 : (scope.kind === 'category' || scope.kind === 'target') ? 1 : 2;
+    if (rank < bestRank) { best = offer; bestRank = rank; }
+  }
+  return best;
+}
+
+function serverUnitPrice(item, catalog, nowMs) {
+  var base = parseMoney(item.price);
+  if (base === null || base <= 0) return 0;
+  var offers = (catalog.data && catalog.data.offers) || [];
+  var categories = (catalog.data && catalog.data.categories) || [];
+  var offer = offerForItem(item, offers, categories, nowMs);
+  if (!offer) return base;
+  var value = parseMoney(offer.value);
+  if (value === null || value <= 0) return base;
+  var type = String(offer.type == null ? '' : offer.type).trim();
+  var isPercent = /نسب|percent|^%$/i.test(type);
+  var next = isPercent ? Math.round(base * (1 - value / 100) * 100) / 100 : value;
+  if (!isFinite(next) || next < 0 || next >= base) return base;
+  return next;
+}
+
 function createOrder(params) {
+  // ١) الهوية: التوكن إجباري، ورقم الحساب هو مصدر الحقيقة مش رقم الفورم.
+  var account = phoneFromToken(params.token);
+  if (!account) return sessionExpired();
   var id = String(params.id || '').trim();
-  var items = [];
-  try { items = JSON.parse(String(params.items || '[]')); } catch (err) { items = []; }
-  if (!id) return { ok: false, error: 'الطلب بلا كود.' };
-  if (!items || !items.length) return { ok: false, error: 'الطلب بلا أصناف.' };
+  if (!/^[A-Za-z0-9_-]{4,40}$/.test(id)) return { ok: false, error: 'كود الطلب غير صحيح.' };
+  var rawItems = [];
+  try { rawItems = JSON.parse(String(params.items || '[]')); } catch (err) { rawItems = []; }
+  if (!rawItems || !rawItems.length) return { ok: false, error: 'الطلب بلا أصناف.' };
+  if (rawItems.length > MAX_ORDER_LINES) return { ok: false, error: 'الطلب فيه أصناف أكتر من الحد المسموح.' };
+
+  // ٢) الأصناف والكميات بس من العميل؛ مفيش أسعار ولا أسماء من عنده.
+  var wanted = [];
+  var byCodeWanted = {};
+  for (var r = 0; r < rawItems.length; r += 1) {
+    var row = rawItems[r] || {};
+    var code = String(row.id == null ? '' : row.id).trim();
+    if (!code || code.length > 64) return { ok: false, error: 'فيه صنف بكود غير صحيح في الطلب.' };
+    var qty = Number(row.qty == null ? 1 : row.qty);
+    // الأصناف بالكيلو بتتطلب بنص كيلو، فبنقبل مضاعفات النص بس.
+    var steps = Math.round(qty * 2);
+    if (!isFinite(qty) || qty <= 0 || qty > MAX_ORDER_QTY || Math.abs(steps - qty * 2) > 1e-9) {
+      return { ok: false, error: 'الكمية غير صحيحة (من ٠٫٥ لـ ' + MAX_ORDER_QTY + '، بخطوة نص).' };
+    }
+    qty = steps / 2;
+    if (byCodeWanted[code]) byCodeWanted[code].qty = Math.min(MAX_ORDER_QTY, byCodeWanted[code].qty + qty);
+    else { var entry = { id: code, qty: qty }; byCodeWanted[code] = entry; wanted.push(entry); }
+  }
+
+  // ٣) السعر والاسم من الكتالوج على السيرفر. لو الكتالوج مش متاح بنرفض الطلب
+  //    بدل ما نسجّل أسعار من العميل أو أسعار من غير تحقق.
+  var catalog = catalogPayload();
+  if (!catalog) return { ok: false, error: 'تعذر التحقق من كتالوج المتجر دلوقتي. حاول تاني بعد لحظة.' };
+  var catalogItems = (catalog.data && catalog.data.items) || [];
+  var byCode = {};
+  for (var c = 0; c < catalogItems.length; c += 1) {
+    var item = catalogItems[c] || {};
+    var itemCode = String(item.code == null ? '' : item.code).trim();
+    if (itemCode) byCode[itemCode] = item;
+  }
+  var lines = [];
+  var subtotal = 0;
+  var unpriced = 0;
+  for (var w = 0; w < wanted.length; w += 1) {
+    var want = wanted[w];
+    var found = byCode[want.id];
+    if (!found) return { ok: false, error: 'فيه صنف مش موجود في المتجر. حدّث القائمة وحاول تاني.' };
+    var itemName = String(found.name || '').trim();
+    if (String(found.available == null ? '1' : found.available).trim() === '0') {
+      return { ok: false, error: 'الصنف «' + itemName + '» غير متوفر حاليًا.' };
+    }
+    // السعر من الكتالوج بعد العروض السارية، مش من العميل.
+    var unitPrice = serverUnitPrice(found, catalog, Date.now());
+    if (unitPrice <= 0) unpriced += 1;
+    var lineTotal = Math.round(unitPrice * want.qty * 100) / 100;
+    subtotal += lineTotal;
+    lines.push({ id: want.id, name: itemName, price: unitPrice, qty: want.qty, total: lineTotal });
+  }
+  subtotal = Math.round(subtotal * 100) / 100;
+
+  // ٤) حد أقصى للطلبات لكل حساب.
+  pruneRateLimits();
+  if (!rateLimit('order-h', account, ORDER_PER_HOUR, 3600).ok) {
+    return { ok: false, code: 'rate', error: 'عدد طلباتك في الساعة الأخيرة وصل الحد. حاول بعد شوية أو كلّم المحل.' };
+  }
+  if (!rateLimit('order-d', account, ORDER_PER_DAY, 86400).ok) {
+    return { ok: false, code: 'rate', error: 'عدد طلباتك النهاردة وصل الحد. كلّم المحل لو محتاج طلب تاني.' };
+  }
+
   var lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
   try {
     var tab = ordersSheet();
-    // نفس الطلب ميتسجلش مرتين: نفس الكود + نفس رقم الموبايل + خلال 10 دقايق بس.
-    // أي حاجة غير كده تتسجل عادي، عشان أكواد الطلبات ممكن تتكرر بين زباين.
+    var cols = orderColumns(tab);
+    var width = cols.width;
     var last = tab.getLastRow();
-    if (last > 1) {
-      var existing = tab.getRange(2, 1, last - 1, ORDER_HEADERS.length).getValues();
-      var incomingPhone = normalizePhone(params.customer_phone);
-      var nowMs = new Date().getTime();
-      for (var i = 0; i < existing.length; i += 1) {
-        var row = existing[i];
-        if (String(row[0]).trim() !== id) continue;
-        if (normalizePhone(row[3]) !== incomingPhone) continue;
-        var when = row[1] instanceof Date ? row[1].getTime() : Date.parse(String(row[1]));
-        if (!isFinite(when)) continue;
-        if (Math.abs(nowMs - when) <= DUPLICATE_WINDOW_MS) return { ok: true, id: id, rows: 0, duplicate: true };
-      }
+    var existing = last > 1 ? tab.getRange(2, 1, last - 1, width).getValues() : [];
+    var nowMs = Date.now();
+    // نفس كود الطلب لنفس الحساب = نفس الطلب (الضغط مرتين أو إعادة إرسال) مش طلب جديد.
+    for (var i = 0; i < existing.length; i += 1) {
+      var existingRow = existing[i];
+      if (String(existingRow[cols.map.id] == null ? '' : existingRow[cols.map.id]).trim() !== id) continue;
+      var rowAccount = cols.map.account >= 0 ? normalizePhone(existingRow[cols.map.account]) : '';
+      var rowPhone = cols.map.phone >= 0 ? normalizePhone(existingRow[cols.map.phone]) : '';
+      if (rowAccount && rowAccount !== account) continue;
+      if (!rowAccount && rowPhone !== account) continue;
+      return { ok: true, id: id, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
     }
-    var receiptUrl = saveReceipt(params.receipt_data, params.receipt_name, id);
-    var rows = items.map(function (item) {
-      return [
-        id,
-        String(params.created_at || new Date().toISOString()),
-        String(params.customer_name || ''),
-        String(params.customer_phone || ''),
-        String(params.city || ''),
-        String(params.address || '') + (params.notes ? ' — ملاحظات: ' + params.notes : ''),
-        String(params.payment || 'cod'),
-        'new',
-        String(item.id || ''),
-        String(item.name || ''),
-        String(item.price == null ? '' : item.price),
-        String(item.qty == null ? 1 : item.qty),
-        '',
-        '',
-        '',
-        String(params.transfer_number || ''),
-        String(receiptUrl || params.receipt_url || '')
-      ];
+
+    var receipt = saveReceipt(params.receipt_data, params.receipt_name, id);
+    if (receipt.error) return { ok: false, error: receipt.error };
+    var deliveryPhone = normalizePhone(params.customer_phone) || account;
+    var addressText = String(params.address || '') + (params.notes ? ' — ملاحظات: ' + String(params.notes) : '');
+    var stamp = String(params.created_at || new Date().toISOString());
+    var values = lines.map(function (line) {
+      var cells = new Array(width);
+      for (var k = 0; k < width; k += 1) cells[k] = '';
+      cells[cols.map.id] = cellText(id);
+      cells[cols.map.created] = cellText(stamp);
+      cells[cols.map.name] = cellText(params.customer_name || '');
+      cells[cols.map.phone] = cellText(deliveryPhone);
+      cells[cols.map.city] = cellText(params.city || '');
+      cells[cols.map.address] = cellText(addressText);
+      cells[cols.map.payment] = cellText(params.payment || 'cod');
+      cells[cols.map.status] = 'new';
+      cells[cols.map.itemId] = cellText(line.id);
+      cells[cols.map.itemName] = cellText(line.name);
+      cells[cols.map.itemPrice] = line.price;
+      cells[cols.map.itemQty] = line.qty;
+      if (cols.map.transfer >= 0) cells[cols.map.transfer] = cellText(params.transfer_number || '');
+      if (cols.map.receipt >= 0) cells[cols.map.receipt] = cellText(receipt.url || '');
+      if (cols.map.account >= 0) cells[cols.map.account] = cellText(account);
+      return cells;
     });
-    // تنسيق نصي عشان رقم الموبايل يحتفظ بالصفر الأول.
-    var range = tab.getRange(tab.getLastRow() + 1, 1, rows.length, ORDER_HEADERS.length);
+    var range = tab.getRange(tab.getLastRow() + 1, 1, values.length, width);
     range.setNumberFormat('@');
-    range.setValues(rows);
-    return { ok: true, id: id, rows: rows.length };
+    range.setValues(values);
+    return { ok: true, id: id, rows: values.length, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
   } catch (err) {
-    return { ok: false, error: 'تعذر تسجيل الطلب: ' + err };
+    return serviceError(err, 'تعذر تسجيل الطلب. حاول تاني.');
   } finally {
     lock.releaseLock();
   }
+}
+
+// إجمالي الطلب محسوب على السيرفر: null معناها فيه صنف سعره بيتحدد مع المحل.
+function orderTotalOf(subtotal, unpriced) {
+  if (unpriced > 0) return null;
+  var fee = deliveryFeeValue();
+  if (fee === null) return null;
+  return Math.round((subtotal + fee) * 100) / 100;
+}
+
+function deliveryFeeValue() {
+  var settings = settingsMap();
+  var raw = settings['delivery_fee'] || settings['سعر التوصيل'] || settings['قيمة التوصيل'] || '';
+  var fee = parseMoney(raw);
+  return fee === null ? null : fee;
+}
+
+// فهرس أعمدة تبويب الطلبات بالاسم (مع أسماء إنجليزية بديلة).
+function columnIndex(header, names) {
+  for (var i = 0; i < names.length; i += 1) {
+    var at = header.indexOf(names[i]);
+    if (at >= 0) return at;
+  }
+  return -1;
+}
+
+function orderColumns(tab) {
+  var width = Math.max(tab.getLastColumn(), ORDER_HEADERS.length, 1);
+  var header = tab.getRange(1, 1, 1, width).getValues()[0].map(function (cell) { return String(cell || '').trim(); });
+  return {
+    width: width,
+    header: header,
+    map: {
+      id: columnIndex(header, ['الكود', 'id']),
+      created: columnIndex(header, ['التاريخ', 'created_at']),
+      name: columnIndex(header, ['اسم العميل', 'customer_name']),
+      phone: columnIndex(header, ['هاتف العميل', 'رقم العميل', 'customer_phone']),
+      city: columnIndex(header, ['المدينة', 'city']),
+      address: columnIndex(header, ['العنوان', 'address']),
+      payment: columnIndex(header, ['الدفع', 'payment']),
+      status: columnIndex(header, ['الحالة', 'status']),
+      itemId: columnIndex(header, ['كود الصنف', 'item_id']),
+      itemName: columnIndex(header, ['اسم الصنف', 'item_name']),
+      itemPrice: columnIndex(header, ['سعر الصنف', 'item_price']),
+      itemQty: columnIndex(header, ['الكمية', 'item_qty']),
+      driver: columnIndex(header, ['هاتف المندوب', 'driver_phone']),
+      courier: columnIndex(header, ['اسم المندوب', 'courier_name']),
+      courierRoute: columnIndex(header, ['خط سير المندوب', 'خط السير', 'courier_route']),
+      transfer: columnIndex(header, ['رقم التحويل', 'transfer_number']),
+      receipt: columnIndex(header, ['رابط الإيصال', 'receipt_url']),
+      account: columnIndex(header, ['هاتف الحساب', 'account_phone']),
+    },
+  };
 }
 
 function sheet() {
@@ -169,22 +422,51 @@ function ensureUserColumns(tab) {
   tab.getRange(1, width + 1, 1, missing.length).setValues([missing]);
 }
 
+function userColumns(tab) {
+  var width = Math.max(tab.getLastColumn(), HEADERS.length, 1);
+  var header = tab.getRange(1, 1, 1, width).getValues()[0].map(function (cell) { return String(cell || '').trim(); });
+  return {
+    width: width,
+    map: {
+      phone: columnIndex(header, ['phone', 'رقم الموبايل', 'الهاتف']),
+      name: columnIndex(header, ['name', 'الاسم']),
+      role: columnIndex(header, ['role', 'الدور']),
+      hash: columnIndex(header, ['password_hash']),
+      salt: columnIndex(header, ['salt']),
+      created: columnIndex(header, ['created_at']),
+      status: columnIndex(header, ['status', 'الحالة']),
+      attempts: columnIndex(header, ['failed_attempts']),
+      city: columnIndex(header, ['city', 'المدينة']),
+      address: columnIndex(header, ['address', 'العنوان']),
+      lockUntil: columnIndex(header, ['lock_until']),
+      lastFail: columnIndex(header, ['last_fail_at']),
+    },
+  };
+}
+
 function rows() {
   var tab = sheet();
   var last = tab.getLastRow();
   if (last < 2) return [];
-  var width = Math.max(tab.getLastColumn(), HEADERS.length);
+  var cols = userColumns(tab);
+  var width = cols.width;
+  var map = cols.map;
   var values = tab.getRange(2, 1, last - 1, width).getValues();
+  var pick = function (row, at) { return at >= 0 ? row[at] : ''; };
   var out = [];
   for (var i = 0; i < values.length; i += 1) {
     var row = values[i];
     if (!row[0]) continue;
-    var rawPhone = String(row[0]).trim();
+    var rawPhone = String(pick(row, map.phone)).trim();
     if (/^1[0-9]{9}$/.test(rawPhone)) rawPhone = '0' + rawPhone;
-    out.push({ rowIndex: i + 2, phone: rawPhone, name: String(row[1] || ''), role: String(row[2] || 'customer'),
-      hash: String(row[3] || ''), salt: String(row[4] || ''), created_at: String(row[5] || ''),
-      status: String(row[6] || 'active'), attempts: Number(row[7] || 0),
-      city: String(row[8] || ''), address: String(row[9] || '') });
+    if (!rawPhone) continue;
+    out.push({ rowIndex: i + 2, phone: rawPhone, name: String(pick(row, map.name) || ''),
+      role: String(pick(row, map.role) || 'customer'),
+      hash: String(pick(row, map.hash) || ''), salt: String(pick(row, map.salt) || ''),
+      created_at: String(pick(row, map.created) || ''),
+      status: String(pick(row, map.status) || 'active'), attempts: Number(pick(row, map.attempts) || 0),
+      city: String(pick(row, map.city) || ''), address: String(pick(row, map.address) || ''),
+      lockUntil: Number(pick(row, map.lockUntil) || 0), lastFailAt: Number(pick(row, map.lastFail) || 0) });
   }
   return out;
 }
@@ -207,18 +489,33 @@ function hash(password, salt) {
 function makeSalt() { return Utilities.getUuid().replace(/-/g, ''); }
 
 function writeRow(user) {
-  var range = sheet().getRange(user.rowIndex, 1, 1, HEADERS.length);
+  var tab = sheet();
+  var cols = userColumns(tab);
+  var map = cols.map;
+  var row = new Array(cols.width);
+  for (var i = 0; i < cols.width; i += 1) row[i] = '';
+  var put = function (at, value) { if (at >= 0) row[at] = value; };
+  put(map.phone, cellText(user.phone));
+  put(map.name, cellText(user.name));
+  put(map.role, user.role);
+  put(map.hash, user.hash);
+  put(map.salt, user.salt);
+  put(map.created, cellText(user.created_at));
+  put(map.status, user.status);
+  put(map.attempts, user.attempts);
+  put(map.city, cellText(user.city || ''));
+  put(map.address, cellText(user.address || ''));
+  put(map.lockUntil, user.lockUntil || 0);
+  put(map.lastFail, user.lastFailAt || 0);
+  var range = tab.getRange(user.rowIndex, 1, 1, cols.width);
   range.setNumberFormat('@');
-  range.setValues([[
-    user.phone, user.name, user.role, user.hash, user.salt, user.created_at, user.status, user.attempts,
-    String(user.city || ''), String(user.address || ''),
-  ]]);
+  range.setValues([row]);
 }
 
 // تحديث بيانات الحساب من الموقع: الاسم والمدينة والعنوان (والرقم لو اتغيّر).
 function updateProfile(params) {
   var phone = phoneFromToken(params.token);
-  if (!phone) return { ok: false, field: 'session', error: 'الجلسة انتهت. سجّل الدخول تاني.' };
+  if (!phone) return sessionExpired();
   var name = String(params.name == null ? '' : params.name).trim();
   var city = String(params.city == null ? '' : params.city).trim();
   var address = String(params.address == null ? '' : params.address).trim();
@@ -229,42 +526,54 @@ function updateProfile(params) {
   try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
   try {
     var user = findUser(phone);
-    if (!user) return { ok: false, field: 'session', error: 'الحساب مش موجود. سجّل الدخول تاني.' };
+    if (!user) return sessionExpired();
     var phoneNote = '';
+    var phoneChanged = false;
     if (newPhone !== user.phone) {
       // رقم حساب المالك مقفول: بنسيب الرقم زي ما هو ونكمّل حفظ الاسم والمدينة والعنوان.
       if (isOwnerPhone(user.phone) || isOwnerPhone(newPhone)) {
         newPhone = user.phone;
         phoneNote = 'رقم حساب المالك مايتغيّرش من هنا، وباقي البيانات اتحفظت.';
+      } else if (findUser(newPhone)) {
+        return { ok: false, field: 'phone', error: 'الرقم ده مسجل بالفعل.' };
+      } else {
+        phoneChanged = true;
       }
-      if (findUser(newPhone)) return { ok: false, field: 'phone', error: 'الرقم ده مسجل بالفعل.' };
-    }
-    if (newPhone !== user.phone) {
-      var tab = sheet();
-      var clear = tab.getRange(user.rowIndex, 1, 1, HEADERS.length);
-      clear.setNumberFormat('@');
-      clear.setValues([['', '', '', '', '', '', '', '', '', '']]);
-      user.phone = newPhone;
-      user.rowIndex = Math.max(tab.getLastRow() + 1, 2);
     }
     user.name = name;
     user.city = city;
     user.address = address;
-    writeRow(user);
+    if (phoneChanged) {
+      // الصف الجديد بيتكتب الأول، وبعد ما ينجح بنمسح القديم — عشان الحساب ما يضيعش لو الكتابة فشلت.
+      var oldIndex = user.rowIndex;
+      var tab = sheet();
+      var width = userColumns(tab).width;
+      user.phone = newPhone;
+      user.rowIndex = Math.max(tab.getLastRow() + 1, 2);
+      writeRow(user);
+      var blank = [];
+      for (var i = 0; i < width; i += 1) blank.push('');
+      var clear = tab.getRange(oldIndex, 1, 1, width);
+      clear.setNumberFormat('@');
+      clear.setValues([blank]);
+      // الجلسة بتنتقل مع الرقم الجديد بدل ما العميل يطلع برة.
+      renameTokensPhone(phone, newPhone);
+    } else {
+      writeRow(user);
+    }
     var saved = { ok: true, user: { phone: user.phone, name: user.name, role: user.role, city: user.city, address: user.address } };
+    if (phoneChanged) saved.phoneChanged = true;
     if (phoneNote) saved.note = phoneNote;
     return saved;
   } catch (err) {
-    return { ok: false, error: 'تعذر حفظ البيانات: ' + err };
+    return serviceError(err, 'تعذر حفظ البيانات. حاول تاني.');
   } finally { lock.releaseLock(); }
 }
 
 function appendUser(user) {
   var tab = sheet();
-  var rowIndex = Math.max(tab.getLastRow() + 1, 2);
-  var range = tab.getRange(rowIndex, 1, 1, HEADERS.length);
-  range.setNumberFormat('@');
-  range.setValues([[user.phone, user.name, user.role, user.hash, user.salt, user.created_at, user.status, user.attempts, '', '']]);
+  user.rowIndex = Math.max(tab.getLastRow() + 1, 2);
+  writeRow(user);
 }
 
 function signup(params) {
@@ -274,6 +583,10 @@ function signup(params) {
   if (!validPhone(phone)) return { ok: false, field: 'phone', error: 'رقم الموبايل لازم 11 رقماً ويبدأ بـ 010 أو 011 أو 012 أو 015.' };
   if (name.length < 2) return { ok: false, field: 'name', error: 'اكتب اسمك (حرفين على الأقل).' };
   if (password.length < 4) return { ok: false, field: 'password', error: 'كلمة السر قصيرة (4 أحرف على الأقل).' };
+  // حد للتسجيل: 3 محاولات لكل رقم في الساعة و 20 تسجيل جديد للساعة على مستوى المتجر.
+  pruneRateLimits();
+  if (!rateLimit('signup-phone', phone, 3, 3600).ok) return { ok: false, field: 'phone', error: 'محاولات كثيرة على الرقم ده. جرّب بعد شوية.' };
+  if (!rateLimit('signup-all', '-', 20, 3600).ok) return { ok: false, error: 'التسجيل مشغول دلوقتي. جرّب بعد شوية.' };
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
@@ -299,13 +612,25 @@ function login(params) {
     }
     if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
     if (user.status !== 'active') return { ok: false, field: 'phone', error: 'الحساب موقوف. كلّم صاحب المحل.' };
-    if (user.attempts >= MAX_ATTEMPTS) return { ok: false, field: 'phone', error: 'محاولات كثيرة. جرّب بعد شوية.' };
-    if (user.hash !== hash(password, user.salt)) {
-      user.attempts = user.attempts + 1;
-      writeRow(user);
-      return { ok: false, field: 'password', error: 'كلمة السر غير صحيحة.' };
+    var now = Date.now();
+    // القفل بمهلة: لو المهلة عدّت الحساب بيرجع يشتغل لوحده من غير تدخل حد.
+    if (user.lockUntil && user.lockUntil > now) {
+      var minutes = Math.max(1, Math.ceil((user.lockUntil - now) / 60000));
+      return { ok: false, field: 'phone', error: 'محاولات كثيرة. جرّب بعد ' + minutes + ' دقيقة.' };
     }
-    if (user.attempts > 0) { user.attempts = 0; writeRow(user); }
+    if (user.hash !== hash(password, user.salt)) {
+      var attempts = (user.lockUntil && user.lockUntil <= now ? 0 : user.attempts) + 1;
+      user.attempts = attempts;
+      user.lastFailAt = now;
+      user.lockUntil = 0;
+      if (attempts >= MAX_ATTEMPTS) {
+        user.attempts = 0;
+        user.lockUntil = now + LOGIN_LOCK_MS;
+      }
+      writeRow(user);
+      return { ok: false, field: 'password', error: user.lockUntil ? 'محاولات كثيرة. الحساب مقفول ربع ساعة وبعدها بيرجع لوحده.' : 'كلمة السر غير صحيحة.' };
+    }
+    if (user.attempts || user.lockUntil) { user.attempts = 0; user.lockUntil = 0; writeRow(user); }
     return { ok: true, token: issueToken(user.phone), user: { phone: user.phone, name: user.name, role: user.role } };
   } finally { lock.releaseLock(); }
 }
@@ -314,57 +639,140 @@ function setPassword(params) {
   var phone = normalizePhone(params.phone);
   var current = String(params.current || '');
   var next = String(params.next || '');
+  if (!validPhone(phone)) return { ok: false, field: 'phone', error: 'رقم الهاتف غير صحيح.' };
   if (next.length < 4) return { ok: false, field: 'password', error: 'كلمة السر قصيرة (4 أحرف على الأقل).' };
+  // الجلسة بتحدد مين اللي بيغيّر: صاحب الحساب، أو المالك وهو بيعمل إعادة تعيين لحساب عميل.
+  // رمز المالك لوحده مبقاش يقدر يغيّر كلمة سر أي رقم.
+  var caller = phoneFromToken(params.token);
+  if (caller && caller !== phone && !isOwnerPhone(caller)) {
+    return { ok: false, code: 'forbidden', field: 'session', error: 'مش مسموح تغيّر كلمة سر رقم مش بتاعك.' };
+  }
+  var ownerReset = Boolean(caller && caller !== phone && isOwnerPhone(caller));
+  // حد للمحاولات على تغيير كلمة السر (بالرقم المستهدف) بمهلة مش قفل نهائي.
+  pruneRateLimits();
+  if (!rateLimit('pw', phone, MAX_ATTEMPTS, 15 * 60).ok) {
+    return { ok: false, field: 'password', error: 'محاولات كثيرة على الرقم ده. جرّب بعد ربع ساعة.' };
+  }
   var lock = LockService.getScriptLock();
-  lock.waitLock(15000);
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
   try {
     var user = findUser(phone);
     if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
-    var allowed = user.hash === hash(current, user.salt) || checkOwnerPinHash(params).ok;
-    if (!allowed) return { ok: false, field: 'current', error: 'كلمة السر الحالية غير صحيحة.' };
+    if (!ownerReset) {
+      // إثبات الملكية: توكن صاحب الحساب نفسه، أو كلمة السر الحالية الصحيحة.
+      var tokenOwnsAccount = Boolean(caller && caller === phone);
+      var passwordOk = user.hash === hash(current, user.salt);
+      if (!tokenOwnsAccount && !passwordOk) return { ok: false, field: 'current', error: 'كلمة السر الحالية غير صحيحة.' };
+    }
     user.salt = makeSalt();
     user.hash = hash(next, user.salt);
     user.attempts = 0;
+    user.lockUntil = 0;
     writeRow(user);
     return { ok: true };
+  } catch (err) {
+    return serviceError(err, 'تعذر تغيير كلمة السر دلوقتي. حاول تاني.');
   } finally { lock.releaseLock(); }
 }
 
-// رمز المالك: السيرفر بيحفظ هاش رمز الـPIN اللي المالك بيدخله في باب المالك (SHA-256)،
-// والصفحة بتحسب نفس الهاش وتبعته. مفيش رمز صريح في أي كود بيوصل للمتصفح.
+// رمز المالك: بقى يتبعت كنص مرة واحدة على HTTPS والسيرفر بيهشّره بـsalt وحلقة تكرار.
+// الهاش المحمول القديم (pinHash) لسه مقبول مؤقتًا عشان التطبيقات اللي ما اتحدّثتشش،
+// وأي دخول ناجح بيرجّع توكن جلسة للمالك بينتهي لوحده.
 var MAX_OWNER_FAILS = 5;
-var OWNER_LOCK_MINUTES = 15;
+var OWNER_LOCK_MINUTES = 10;
+var OWNER_PIN_ROUNDS = 2000;
+var OWNER_TOKEN_HOURS = 2;
 
 function ownerPinHash() { return PropertiesService.getScriptProperties().getProperty('OWNER_PIN_HASH') || ''; }
+function ownerPinSalt() { return PropertiesService.getScriptProperties().getProperty('OWNER_PIN_SALT') || ''; }
+function ownerPinV2() { return PropertiesService.getScriptProperties().getProperty('OWNER_PIN_V2') || ''; }
+function ownerPinConfigured() { return Boolean(ownerPinV2() || ownerPinHash()); }
 
 function ownerLockedUntil() { return Number(PropertiesService.getScriptProperties().getProperty('OWNER_LOCK_UNTIL') || 0); }
 function ownerFails() { return Number(PropertiesService.getScriptProperties().getProperty('OWNER_FAILS') || 0); }
 
+// مقارنة ثابتة الوقت عشان فرق الزمن ما يسرّبش أي حرف صح.
+function safeEqual(a, b) {
+  var left = String(a == null ? '' : a);
+  var right = String(b == null ? '' : b);
+  if (left.length !== right.length) return false;
+  var diff = 0;
+  for (var i = 0; i < left.length; i += 1) diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return diff === 0;
+}
+
+function pinDigest(pin, salt) {
+  var digest = hash(String(pin), salt);
+  for (var i = 0; i < OWNER_PIN_ROUNDS; i += 1) digest = hash(digest, salt);
+  return digest;
+}
+
 function registerOwnerPin(params) {
-  var incoming = String(params.pinHash || '').trim();
-  if (!/^[0-9a-f]{16,128}$/i.test(incoming)) return { ok: false, error: 'هاش غير صحيح.' };
-  var stored = ownerPinHash();
-  if (stored) return { ok: true, already: true };
-  PropertiesService.getScriptProperties().setProperty('OWNER_PIN_HASH', incoming.toLowerCase());
-  return { ok: true, already: false };
+  var props = PropertiesService.getScriptProperties();
+  var pin = String(params.pin || '').trim();
+  var legacy = String(params.pinHash || '').trim().toLowerCase();
+  if (pin && !/^[0-9]{4,12}$/.test(pin)) return { ok: false, error: 'رمز المالك لازم يكون من 4 لـ 12 رقم.' };
+  if (!pin && !legacy) return { ok: false, error: 'اكتب رمز المالك.' };
+  if (legacy && !/^[0-9a-f]{16,128}$/.test(legacy)) return { ok: false, error: 'هاش غير صحيح.' };
+  if (ownerPinConfigured()) {
+    // إعادة تسجيل نفس الرمز مش تغيير: بنقبلها كانها فحص.
+    var same = false;
+    if (pin && ownerPinV2() && ownerPinSalt()) same = safeEqual(pinDigest(pin, ownerPinSalt()), ownerPinV2());
+    if (!same && legacy && ownerPinHash()) same = safeEqual(legacy, ownerPinHash());
+    if (same) return { ok: true, already: true };
+    var gate = ownerGate({ token: params.token, pin: String(params.pin_old || ''), pinHash: String(params.pinHash_old || '') });
+    if (!gate.ok) return { ok: false, error: 'لتغيير رمز المالك لازم تدخل بالرمز الحالي الأول.' };
+  } else {
+    // أول مرة: كود الإعداد اللي بيتحط من محرر السكربت (setOwnerCode).
+    var code = String(params.setup_code || '').trim();
+    if (!code || !safeEqual(code, ownerCode())) {
+      return { ok: false, error: 'كود إعداد المالك غير صحيح. شغّل setOwnerCode من محرر السكربت وابعت نفس الكود.' };
+    }
+  }
+  if (pin) {
+    var salt = makeSalt();
+    props.setProperty('OWNER_PIN_SALT', salt);
+    props.setProperty('OWNER_PIN_V2', pinDigest(pin, salt));
+  }
+  // الهاش المحمول بيتحفظ للتوافق بس، ومش هيتقبل لو فيه رمز v2 وسابه.
+  if (legacy) props.setProperty('OWNER_PIN_HASH', legacy);
+  props.setProperty('OWNER_FAILS', '0');
+  props.deleteProperty('OWNER_LOCK_UNTIL');
+  return { ok: true, already: false, legacy: !pin };
 }
 
 function checkOwnerPinHash(params) {
   var props = PropertiesService.getScriptProperties();
   var lockedUntil = ownerLockedUntil();
-  if (lockedUntil > Date.now()) return { ok: false, error: 'محاولات كثيرة. حاول بعد شوية.' };
-  var stored = ownerPinHash();
-  if (!stored) return { ok: false, error: 'رمز المالك مش متسجل بعد.' };
-  var incoming = String(params.pinHash || '').trim().toLowerCase();
-  if (incoming && incoming === stored) {
-    props.setProperty('OWNER_FAILS', '0');
-    return { ok: true };
+  if (lockedUntil > Date.now()) {
+    var minutes = Math.max(1, Math.ceil((lockedUntil - Date.now()) / 60000));
+    return { ok: false, locked: true, error: 'محاولات كثيرة. جرّب بعد ' + minutes + ' دقيقة، أو ادخل بتوكن المالك.' };
   }
+  var pin = String(params.pin || '').trim();
+  var incoming = String(params.pinHash || '').trim().toLowerCase();
+  var salt = ownerPinSalt();
+  var v2 = ownerPinV2();
+  var legacy = ownerPinHash();
+  if (!v2 && !legacy) return { ok: false, error: 'رمز المالك مش متسجل بعد.' };
+  var ok = false;
+  var legacyUsed = false;
+  if (pin && v2 && salt) ok = safeEqual(pinDigest(pin, salt), v2);
+  if (!ok && incoming && legacy) { ok = safeEqual(incoming, legacy); legacyUsed = ok; }
+  if (ok) {
+    props.setProperty('OWNER_FAILS', '0');
+    props.deleteProperty('OWNER_LOCK_UNTIL');
+    var out = { ok: true, token: issueOwnerToken() };
+    if (legacyUsed) out.legacy = true;
+    if (legacyUsed && !v2) out.upgrade = true;
+    return out;
+  }
+  // تبطيء بسيط لكل محاولة فاشلة بدل ما نخلي التخمين مجاني.
+  try { Utilities.sleep(600); } catch (ignore) { /* التبطيء اختياري */ }
   var fails = ownerFails() + 1;
   if (fails >= MAX_OWNER_FAILS) {
     props.setProperty('OWNER_FAILS', '0');
     props.setProperty('OWNER_LOCK_UNTIL', String(Date.now() + OWNER_LOCK_MINUTES * 60 * 1000));
-    return { ok: false, error: 'محاولات كثيرة. الباب مقفول ربع ساعة.' };
+    return { ok: false, error: 'محاولات كثيرة. الباب مقفول عشر دقايق وبعدها بيرجع لوحده.' };
   }
   props.setProperty('OWNER_FAILS', String(fails));
   return { ok: false, error: 'رمز المالك غير صحيح.' };
@@ -472,19 +880,108 @@ function setOwnerCode(code) {
 function ownerCode() { return PropertiesService.getScriptProperties().getProperty('OWNER_CODE') || ''; }
 
 // ---------- جلسات وطلبات وإشعارات العميل ----------
-var TOKEN_HOURS = 12;
+var TOKEN_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+var SESSIONS_SHEET = 'الجلسات';
+var SESSION_HEADERS = ['token', 'phone', 'created_at', 'expires_at'];
+
+function sessionsSheet() {
+  var book = bookOf();
+  var tab = book.getSheetByName(SESSIONS_SHEET);
+  if (!tab) {
+    tab = book.insertSheet(SESSIONS_SHEET);
+    tab.appendRow(SESSION_HEADERS);
+  }
+  if (tab.getLastRow() === 0) tab.appendRow(SESSION_HEADERS);
+  return tab;
+}
 
 function issueToken(phone) {
   var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-  CacheService.getScriptCache().put('tok:' + token, String(phone), TOKEN_HOURS * 3600);
+  var tab = sessionsSheet();
+  pruneSessions(tab);
+  tab.appendRow([token, String(phone), new Date().toISOString(), String(Date.now() + TOKEN_TTL_MS)]);
+  try { CacheService.getScriptCache().put('tok:' + token, String(phone), 21600); } catch (err) { /* الكاش اختياري */ }
   return token;
+}
+
+function issueOwnerToken() {
+  return issueToken(ownerPhoneNumber());
 }
 
 function phoneFromToken(token) {
   var clean = String(token || '').trim();
-  if (!clean) return '';
-  var phone = CacheService.getScriptCache().get('tok:' + clean);
-  return phone ? String(phone) : '';
+  if (!clean || clean.length < 16 || clean.length > 128) return '';
+  var cache = CacheService.getScriptCache();
+  try {
+    var hit = cache.get('tok:' + clean);
+    if (hit) return String(hit);
+  } catch (err) { /* لو الكاش وقع بنكمل من الشيت */ }
+  var tab = null;
+  try { tab = bookOf().getSheetByName(SESSIONS_SHEET); } catch (err) { tab = null; }
+  if (!tab || tab.getLastRow() < 2) return '';
+  var values = tab.getRange(2, 1, tab.getLastRow() - 1, 4).getValues();
+  var now = Date.now();
+  for (var i = 0; i < values.length; i += 1) {
+    if (String(values[i][0] || '') !== clean) continue;
+    var expires = Number(values[i][3]);
+    if (!isFinite(expires) || expires <= now) return '';
+    var phone = String(values[i][1] || '');
+    if (phone) {
+      try { cache.put('tok:' + clean, phone, 21600); } catch (err) { /* الكاش اختياري */ }
+    }
+    return phone;
+  }
+  return '';
+}
+
+// إلغاء توكن واحد (خروج / انتهاء).
+function revokeToken(token) {
+  var clean = String(token || '').trim();
+  if (!clean) return false;
+  try { CacheService.getScriptCache().remove('tok:' + clean); } catch (err) { /* الكاش اختياري */ }
+  var tab = null;
+  try { tab = bookOf().getSheetByName(SESSIONS_SHEET); } catch (err) { tab = null; }
+  if (!tab || tab.getLastRow() < 2) return false;
+  var values = tab.getRange(2, 1, tab.getLastRow() - 1, 4).getValues();
+  for (var i = 0; i < values.length; i += 1) {
+    if (String(values[i][0] || '') !== clean) continue;
+    tab.getRange(i + 2, 4).setValue('0');
+    return true;
+  }
+  return false;
+}
+
+// رقم الحساب اتغيّر: الجلسات بتنتقل معاه بدل ما العميل يطلع برة.
+function renameTokensPhone(oldPhone, newPhone) {
+  var tab = null;
+  try { tab = bookOf().getSheetByName(SESSIONS_SHEET); } catch (err) { tab = null; }
+  if (!tab || tab.getLastRow() < 2) return 0;
+  var values = tab.getRange(2, 1, tab.getLastRow() - 1, 4).getValues();
+  var moved = 0;
+  for (var i = 0; i < values.length; i += 1) {
+    if (normalizePhone(values[i][1]) !== normalizePhone(oldPhone)) continue;
+    tab.getRange(i + 2, 2).setValue(String(newPhone));
+    try { CacheService.getScriptCache().put('tok:' + String(values[i][0] || ''), String(newPhone), 21600); } catch (err) { /* الكاش اختياري */ }
+    moved += 1;
+  }
+  return moved;
+}
+
+// تنشيف الجلسات المنتهية لما التبويب يكبر.
+function pruneSessions(tab) {
+  try {
+    var last = tab.getLastRow();
+    if (last < 300) return;
+    var values = tab.getRange(2, 1, last - 1, 4).getValues();
+    var now = Date.now();
+    var expired = [];
+    for (var i = 0; i < values.length; i += 1) {
+      var expires = Number(values[i][3]);
+      if (!isFinite(expires) || expires <= now) expired.push(i + 2);
+    }
+    // من تحت لفوق عشان أرقام الصفوف ما تتغيّرش.
+    for (var j = expired.length - 1; j >= 0; j -= 1) tab.deleteRow(expired[j]);
+  } catch (err) { /* التنشيف اختياري */ }
 }
 
 // مين صاحب التوكن ده: بيرجع بيانات المستخدم الحقيقية من تبويب «المستخدمين» (الدور والحالة).
@@ -538,53 +1035,75 @@ function normalizeStatus(value) {
 
 function myOrders(params) {
   var phone = phoneFromToken(params.token);
-  if (!phone) return { ok: false, error: 'الجلسة انتهت. سجّل الدخول تاني.' };
+  if (!phone) return sessionExpired();
   var tab = bookOf().getSheetByName('الطلبات');
   if (!tab || tab.getLastRow() < 2) return { ok: true, orders: [] };
-  var width = tab.getLastColumn();
-  var header = tab.getRange(1, 1, 1, width).getValues()[0].map(function (cell) { return String(cell || '').trim(); });
-  var index = function (names) {
-    for (var i = 0; i < names.length; i += 1) {
-      var at = header.indexOf(names[i]);
-      if (at >= 0) return at;
-    }
-    return -1;
-  };
-  var col = {
-    id: index(['id', 'الكود']), created: index(['created_at', 'التاريخ']),
-    name: index(['customer_name', 'اسم العميل']), phone: index(['customer_phone', 'هاتف العميل', 'رقم العميل']),
-    city: index(['city', 'المدينة']), address: index(['address', 'العنوان']),
-    payment: index(['payment', 'الدفع']), status: index(['status', 'الحالة']),
-    itemId: index(['item_id', 'كود الصنف']), itemName: index(['item_name', 'اسم الصنف']),
-    itemPrice: index(['item_price', 'سعر الصنف']), itemQty: index(['item_qty', 'الكمية']),
-    driver: index(['driver_phone', 'هاتف المندوب', 'رقم المندوب']),
-    courier: index(['courier_name', 'اسم المندوب']),
-    courierRoute: index(['courier_route', 'خط سير المندوب', 'خط السير', 'منطقة المندوب']),
-  };
-  if (col.phone < 0) return { ok: false, error: 'عمود رقم العميل ناقص في تبويب الطلبات.' };
-  var rows = tab.getRange(2, 1, tab.getLastRow() - 1, width).getValues();
+  var cols = orderColumns(tab);
+  var map = cols.map;
+  if (map.id < 0 || map.phone < 0) return { ok: false, error: 'تبويب الطلبات فيه عمود ناقص.' };
+  var values = tab.getRange(2, 1, tab.getLastRow() - 1, cols.width).getValues();
+  var wantedId = String(params.id || '').trim();
   var byId = {};
-  rows.forEach(function (row) {
-    var rowPhone = normalizePhone(row[col.phone]);
-    if (!rowPhone || rowPhone !== phone) return;
-    var id = String(row[col.id] || '').trim();
+  values.forEach(function (row) {
+    var id = String(row[map.id] == null ? '' : row[map.id]).trim();
     if (!id) return;
+    if (wantedId && id !== wantedId) return;
+    // الطلب بيتنسب لصاحب الحساب: عمود «هاتف الحساب» لو موجود، ولو مش موجود (صفوف قديمة)
+    // بنرجع لرقم التوصيل عشان الطلبات القديمة ما تختفيش.
+    var rowAccount = map.account >= 0 ? normalizePhone(row[map.account]) : '';
+    var rowPhone = normalizePhone(row[map.phone]);
+    var mine = rowAccount ? rowAccount === phone : rowPhone === phone;
+    if (!mine) return;
     if (!byId[id]) {
       byId[id] = {
-        id: id, createdAt: String(row[col.created] || ''), status: normalizeStatus(row[col.status]),
-        payment: String(row[col.payment] || 'cash'),
-        address: { name: String(row[col.name] || ''), phone: rowPhone, city: String(row[col.city] || ''), address: String(row[col.address] || '') },
-        driverPhone: col.driver >= 0 ? String(row[col.driver] || '').replace(/[^0-9+]/g, '') : '',
-        courierName: col.courier >= 0 ? String(row[col.courier] || '').trim() : '',
-        courierRoute: col.courierRoute >= 0 ? String(row[col.courierRoute] || '').trim() : '',
-        items: [],
+        id: id, createdAt: String(row[map.created] || ''), status: normalizeStatus(row[map.status]),
+        payment: String(row[map.payment] || 'cash'),
+        address: { name: String(row[map.name] || ''), phone: rowPhone, city: String(row[map.city] || ''), address: String(row[map.address] || '') },
+        driverPhone: map.driver >= 0 ? String(row[map.driver] || '').replace(/[^0-9+]/g, '') : '',
+        courierName: map.courier >= 0 ? String(row[map.courier] || '').trim() : '',
+        courierRoute: map.courierRoute >= 0 ? String(row[map.courierRoute] || '').trim() : '',
+        items: [], subtotal: 0, unpriced: 0,
       };
     }
-    var itemName = String(row[col.itemName] || '').trim();
-    if (itemName) byId[id].items.push({ id: String(row[col.itemId] || ''), name: itemName, price: Number(row[col.itemPrice] || 0), qty: Number(row[col.itemQty] || 1) });
+    var order = byId[id];
+    var itemName = String(row[map.itemName] || '').trim();
+    if (!itemName) return;
+    var unitPrice = parseMoney(row[map.itemPrice]);
+    var qty = Number(row[map.itemQty] || 1);
+    if (!isFinite(qty) || qty <= 0) qty = 1;
+    if (unitPrice === null || unitPrice <= 0) { order.unpriced += 1; unitPrice = 0; }
+    order.items.push({ id: String(row[map.itemId] || ''), name: itemName, price: unitPrice, qty: qty });
+    order.subtotal = Math.round((order.subtotal + unitPrice * qty) * 100) / 100;
   });
-  var list = Object.keys(byId).map(function (id) { return byId[id]; });
+  var fee = deliveryFeeValue();
+  var list = Object.keys(byId).map(function (id) {
+    var order = byId[id];
+    var priceOnConfirm = order.unpriced > 0;
+    order.delivery = fee;
+    order.deliveryKnown = fee !== null;
+    order.priceOnConfirm = priceOnConfirm;
+    order.total = priceOnConfirm || fee === null ? null : Math.round((order.subtotal + fee) * 100) / 100;
+    delete order.unpriced;
+    return order;
+  });
+  // الأحدث الأول.
+  list.sort(function (a, b) {
+    var da = Date.parse(a.createdAt);
+    var db = Date.parse(b.createdAt);
+    if (isFinite(da) && isFinite(db) && da !== db) return db - da;
+    return 0;
+  });
   return { ok: true, orders: list };
+}
+
+// طلب واحد بالكود لصاحبه بس — صفحة تفاصيل الطلب بتقرا منه بدل الذاكرة المحلية.
+function orderGet(params) {
+  var id = String(params.id || '').trim();
+  if (!id) return { ok: false, error: 'كود الطلب مطلوب.' };
+  var result = myOrders({ token: params.token, id: id });
+  if (!result.ok) return result;
+  if (!result.orders.length) return { ok: false, code: 'notfound', error: 'الطلب مش موجود في حسابك.' };
+  return { ok: true, order: result.orders[0] };
 }
 
 function myNotifications(params) {
@@ -608,22 +1127,54 @@ function myNotifications(params) {
 }
 
 
-// حفظ صورة إيصال التحويل في Drive بتاع صاحب المحل ويرجّع رابطها.
+// حفظ صورة إيصال التحويل في Drive بتاع صاحب المحل. الملف بيفضل خاص (مش متشارك علنًا):
+// صورة تحويل فيها اسم ورقم ورصيد مش حاجة تتفتح لأي حد عنده اللينك. صاحب المحل هو مالك الملف
+// فبيقدر يفتحه من الشيت عادي.
+var RECEIPT_MAX_BYTES = 2 * 1024 * 1024;
+var RECEIPT_MAX_PAYLOAD = Math.ceil(RECEIPT_MAX_BYTES * 4 / 3) + 2048;
+var RECEIPT_TYPES = { 'image/jpeg': true, 'image/png': true, 'image/webp': true };
+
+function receiptMagicOk(bytes, mime) {
+  if (!bytes || bytes.length < 12) return false;
+  var at = function (i) { return bytes[i] & 0xff; };
+  if (mime === 'image/jpeg') return at(0) === 0xFF && at(1) === 0xD8 && at(2) === 0xFF;
+  if (mime === 'image/png') return at(0) === 0x89 && at(1) === 0x50 && at(2) === 0x4E && at(3) === 0x47;
+  if (mime === 'image/webp') {
+    return at(0) === 0x52 && at(1) === 0x49 && at(2) === 0x46 && at(3) === 0x46
+      && at(8) === 0x57 && at(9) === 0x45 && at(10) === 0x42 && at(11) === 0x50;
+  }
+  return false;
+}
+
 function saveReceipt(dataUrl, name, orderId) {
   var raw = String(dataUrl || '');
-  if (!raw) return '';
-  var match = raw.match(/^data:([^;]+);base64,(.+)$/);
-  if (!match) return '';
+  if (!raw) return { url: '' };
+  if (raw.length > RECEIPT_MAX_PAYLOAD) {
+    return { error: 'صورة التحويل كبيرة جداً (الحد ٢ ميجا). صغّرها أو ابعت التحويل على واتساب المحل.' };
+  }
+  var match = raw.match(/^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/);
+  if (!match) return { error: 'صيغة صورة التحويل غير مدعومة.' };
+  var mime = String(match[1] || '').toLowerCase();
+  if (!RECEIPT_TYPES[mime]) return { error: 'نوع الصورة مش مدعوم. ارفع صورة JPG أو PNG.' };
+  var bytes = null;
+  try { bytes = Utilities.base64Decode(match[2].replace(/\s/g, '')); } catch (err) { bytes = null; }
+  if (!bytes || !bytes.length) return { error: 'مش عارفين نقرا الصورة دي. جرّب صورة تانية.' };
+  if (bytes.length > RECEIPT_MAX_BYTES) return { error: 'صورة التحويل كبيرة جداً (الحد ٢ ميجا).' };
+  if (!receiptMagicOk(bytes, mime)) return { error: 'الملف ده مش صورة فعلية. ارفع صورة التحويل من المعرض.' };
   try {
     var folderName = 'إيصالات الطلبات';
     var it = DriveApp.getFoldersByName(folderName);
     var folder = it.hasNext() ? it.next() : DriveApp.createFolder(folderName);
-    var blob = Utilities.newBlob(Utilities.base64Decode(match[2]), match[1], (name || ('receipt-' + orderId + '.jpg')));
+    var extension = mime === 'image/png' ? '.png' : mime === 'image/webp' ? '.webp' : '.jpg';
+    var safeName = String(name || '').replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 60);
+    if (!safeName) safeName = 'receipt-' + String(orderId || 'order').replace(/[^A-Za-z0-9_-]+/g, '') + extension;
+    var blob = Utilities.newBlob(bytes, mime, safeName);
     var file = folder.createFile(blob);
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    return file.getUrl();
+    // مفيش setSharing هنا بقصد: الملف بيفضل لصاحب المحل بس.
+    return { url: file.getUrl(), id: file.getId() };
   } catch (err) {
-    return '';
+    try { console.error(err); } catch (ignore) { /* السجل اختياري */ }
+    return { error: 'تعذر رفع صورة التحويل. جرّب تاني أو ابعت التحويل على واتساب المحل.' };
   }
 }
 
@@ -662,7 +1213,7 @@ function setupFeedback(params) {
     var result = ensureFeedbackSheet();
     return { ok: true, sheet: FEEDBACK_SHEET, created: result.created, rows: result.tab.getLastRow(), headers: FEEDBACK_HEADERS };
   } catch (err) {
-    return { ok: false, error: 'تعذر تجهيز التبويب: ' + err };
+    return serviceError(err, 'تعذر تجهيز التبويب. حاول تاني.');
   } finally {
     lock.releaseLock();
   }
@@ -726,15 +1277,15 @@ function createFeedback(params) {
   try {
     var tab = feedbackSheet();
     tab.appendRow([
-      String(params.created_at || new Date().toISOString()),
+      cellText(params.created_at || new Date().toISOString()),
       type,
-      String(params.name || ''),
-      phone ? "'" + phone : '',
-      text
+      cellText(params.name || ''),
+      cellText(phone),
+      cellText(text)
     ]);
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: 'تعذر تسجيل الرسالة: ' + err };
+    return serviceError(err, 'تعذر تسجيل الرسالة. حاول تاني.');
   } finally {
     lock.releaseLock();
   }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, noLoad, click } from '../helpers/dom.mjs';
-import { addToCart, readOrders, signIn, writeDelivery } from '../../assets/js/store.js';
+import { loadPage, noLoad, click, serviceReply } from '../helpers/dom.mjs';
+import { addToCart, readOrders, signIn, writeDelivery, writeSessionToken } from '../../assets/js/store.js';
 import { applySheetData } from '../../assets/js/data/live.js';
 import { init } from '../../assets/js/pages/cod.js';
 
@@ -26,7 +26,11 @@ test('الدفع عند الاستلام: بيعرض الفاتورة وزرار
   const doneUrls = [];
   const { dom, document, storage } = loadPage('cod.html');
   ready(storage);
-  const state = await init({ document, storage, load: noLoad, navigate: (u) => doneUrls.push(u) });
+  writeSessionToken(storage, 'tok-test-0123456789abcdef');
+  const state = await init({
+    document, storage, load: noLoad, navigate: (u) => doneUrls.push(u),
+    fetchImpl: serviceReply({ ok: true, id: 'R-TEST', subtotal: 100, total: 125 }),
+  });
   assert.equal(state.method, 'cod');
   const box = document.querySelector('#pay').textContent;
   assert.match(box, /الدفع عند الاستلام/);

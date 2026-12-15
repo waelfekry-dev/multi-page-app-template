@@ -65,7 +65,7 @@ export function renderItem(doc, item, category, storage) {
     '</div>',
     '<div class="row-between" style="margin-top:16px">',
     `<div class="qty" role="group" aria-label="الكمية"><button type="button" data-action="decQty" aria-label="تقليل">−</button><span class="val" id="qty-value">${box.dataset.unit === 'كيلو' ? qtyLabel(qty, 'كيلو') : qty}</span><button type="button" data-action="incQty" aria-label="زيادة">+</button></div>`,
-    `<button class="btn btn-ghost" type="button" data-action="toggleFavoriteFromDetail" data-id="${item.id}" aria-pressed="${fav}">${fav ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button>`,
+    `<button class="btn btn-ghost" type="button" data-action="toggleFavoriteFromDetail" data-id="${escapeHtml(item.id)}" aria-pressed="${fav}">${fav ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button>`,
     '</div>',
     item.unavailable ? [
       '<div class="summary" id="item-unavailable" style="margin-top:16px">',
@@ -75,7 +75,7 @@ export function renderItem(doc, item, category, storage) {
       '</div>',
     ].join('') : [
       '<div class="row" style="margin-top:16px">',
-      `<button class="btn btn-primary btn-block" type="button" data-action="addToCartFromDetail" data-id="${item.id}">أضف للسلة</button>`,
+      `<button class="btn btn-primary btn-block" type="button" data-action="addToCartFromDetail" data-id="${escapeHtml(item.id)}">أضف للسلة</button>`,
       '<a class="btn btn-block" href="cart.html" data-nav data-page="cart">الذهاب للسلة</a>',
       '</div>',
     ].join(''),

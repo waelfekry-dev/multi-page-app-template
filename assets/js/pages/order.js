@@ -1,4 +1,4 @@
-import { findOrder, readSession } from '../store.js';
+import { findOrder, loadCustomerOrder, readSession, signOut, writeSessionToken } from '../store.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton } from '../ui.js';
 import { prepareData } from '../data/live.js';
 import { PAYMENT_LABELS } from './checkout.js';
@@ -39,12 +39,13 @@ export function renderOrder(env = {}) {
   if (gate) gate.hidden = true;
   box.hidden = false;
 
-  const order = findOrder(storage, readId(search));
+  // الطلب بييجي من السيرفر (env.order)؛ المحلي احتياطي بس للطلبات القديمة/التجريبية.
+  const order = env.order || findOrder(storage, readId(search));
   if (!order) {
     box.appendChild(emptyState(doc, {
       ico: 'alert',
       title: 'الطلب غير موجود',
-      text: 'لا يوجد طلب بهذا الرقم في هذا المتصفح.',
+      text: env.serverSays ? 'الطلب ده مش موجود في حسابك على الخادم.' : 'لا يوجد طلب بهذا الرقم.',
       actionLabel: 'طلباتي',
       actionHref: 'orders.html',
       actionPage: 'orders',
@@ -58,8 +59,8 @@ export function renderOrder(env = {}) {
     `<div class="row-between"><h2>${escapeHtml(order.id)}</h2><span class="pill ok">${STEPS[activeIndex].label}</span></div>`,
     '<div class="summary" style="margin-top:14px">',
     ...order.items.map((item) => `<div class="line"><span>${escapeHtml(item.name)} × ${item.qty}</span><span>${Number(item.price) > 0 ? price(item.price * item.qty) : 'عند الطلب'}</span></div>`),
-    `<div class="line"><span>التوصيل</span><span>${Number(order.delivery) > 0 ? price(order.delivery) : 'بيتحدد عند التأكيد'}</span></div>`,
-    `<div class="total"><span>الإجمالي</span><span>${Number(order.total) > 0 ? price(order.total) : 'عند التأكيد'}</span></div>`,
+    `<div class="line"><span>التوصيل</span><span>${order.deliveryKnown === false || order.delivery === null || order.delivery === undefined ? 'بيتحدد عند التأكيد' : price(order.delivery)}</span></div>`,
+    `<div class="total"><span>الإجمالي</span><span>${order.total === null || order.total === undefined || order.priceOnConfirm ? 'عند التأكيد' : price(order.total)}</span></div>`,
     '</div>',
     '<div class="summary" style="margin-top:14px">',
     `<div class="line"><span>الاسم</span><span>${escapeHtml(order.address.name)}</span></div>`,
@@ -103,7 +104,24 @@ export async function init(env = {}) {
   showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
   await load();
   hideSkeleton(skeleton);
-  const order = renderOrder({ document: doc, storage, search: env.search });
+  const id = env.search !== undefined ? readId(env.search) : readId(globalThis.location ? globalThis.location.search : '');
+  const remote = env.loadOrder ? await env.loadOrder(id) : (env.token !== undefined ? null : await loadCustomerOrder(storage, id, { fetchImpl: env.fetchImpl }));
+  if (remote && remote.sessionExpired) {
+    signOut(storage);
+    writeSessionToken(storage, '');
+    const gate = doc.querySelector('#login-required');
+    if (gate) gate.hidden = false;
+    const box = doc.querySelector('#order');
+    if (box) box.hidden = true;
+    return null;
+  }
+  const order = renderOrder({
+    document: doc,
+    storage,
+    search: env.search,
+    order: remote && remote.ok ? remote.order : undefined,
+    serverSays: Boolean(remote && (remote.notFound || remote.ok)),
+  });
   return order ? order.id : null;
 }
 

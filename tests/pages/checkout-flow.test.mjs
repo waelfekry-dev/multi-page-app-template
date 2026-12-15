@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, noLoad, click, fillCheckout } from '../helpers/dom.mjs';
-import { addOrder, addToCart, readCart, readOrders, signIn, writeDelivery } from '../../assets/js/store.js';
+import { loadPage, noLoad, click, fillCheckout, serviceReply } from '../helpers/dom.mjs';
+import { addOrder, addToCart, readCart, readOrders, readSession, readSessionToken, signIn, writeDelivery, writeSessionToken } from '../../assets/js/store.js';
 import { init } from '../../assets/js/pages/checkout.js';
 import { confirmOrder } from '../../assets/js/pages/place-order.js';
 import { whatsappOrderMessage, submitOrder, PAY_METHODS } from '../../assets/js/pages/pay-shared.js';
@@ -89,7 +89,11 @@ test('إنشاء الطلب: بيتحفظ بطريقة الدفع والإيصا
   const { document, storage } = loadPage('checkout.html');
   signedIn(storage);
   const done = [];
-  const result = await submitOrder({ document, storage, onDone: (order) => done.push(order) }, 'instapay');
+  writeSessionToken(storage, 'tok-test-0123456789abcdef');
+  const result = await submitOrder({
+    document, storage, onDone: (order) => done.push(order),
+    fetchImpl: serviceReply({ ok: true, id: 'R-TEST', subtotal: 100, total: 125 }),
+  }, 'instapay');
   assert.equal(result.ok, true);
   assert.equal(done.length, 1);
   const order = done[0];
@@ -107,7 +111,12 @@ test('إنشاء الطلب: الإيصال ورقم التحويل بيتحفظ
   signedIn(storage);
   const done = [];
   addToCart(storage, 'p-1', 1);
-  const result = await submitOrder({ document, storage, onDone: (o) => done.push(o), receipt: { number: '01098765432', photo: 'data:image/png;base64,AAA', name: 'receipt.png' } }, 'vodafone');
+  writeSessionToken(storage, 'tok-test-0123456789abcdef');
+  const result = await submitOrder({
+    document, storage, onDone: (o) => done.push(o),
+    fetchImpl: serviceReply({ ok: true, id: 'R-TEST', subtotal: 100, total: 125 }),
+    receipt: { number: '01098765432', photo: 'data:image/png;base64,AAA', name: 'receipt.png' },
+  }, 'vodafone');
   assert.equal(result.ok, true);
   const order = done[done.length - 1];
   assert.equal(order.transferNumber, '01098765432');

@@ -1,0 +1,250 @@
+// محاكي صغير لخدمات Apps Script عشان نشغّل apps-script/users.gs في Node ونختبره
+// من غير ما نلمس الشيت الحقيقي. كل حاجة في الذاكرة: الورقة، الخصائص، الكاش، درايف.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+class FakeRange {
+  constructor(sheet, row, col, numRows, numCols) {
+    this.sheet = sheet;
+    this.row = row;
+    this.col = col;
+    this.numRows = numRows;
+    this.numCols = numCols;
+  }
+
+  getValues() {
+    const out = [];
+    for (let i = 0; i < this.numRows; i += 1) {
+      const source = this.sheet.data[this.row - 1 + i] || [];
+      const line = [];
+      for (let j = 0; j < this.numCols; j += 1) {
+        const value = source[this.col - 1 + j];
+        line.push(value === undefined ? '' : value);
+      }
+      out.push(line);
+    }
+    return out;
+  }
+
+  setValues(values) {
+    values.forEach((line, i) => {
+      const at = this.row - 1 + i;
+      if (!this.sheet.data[at]) this.sheet.data[at] = [];
+      line.forEach((value, j) => { this.sheet.data[at][this.col - 1 + j] = value; });
+    });
+    return this;
+  }
+
+  setValue(value) { return this.setValues([[value]]); }
+  setNumberFormat() { return this; }
+}
+
+export class FakeSheet {
+  constructor(name) { this.name = name; this.data = []; }
+
+  getLastRow() {
+    let last = 0;
+    this.data.forEach((row, index) => {
+      if (row && row.some((cell) => cell !== '' && cell !== null && cell !== undefined)) last = index + 1;
+    });
+    return last;
+  }
+
+  getLastColumn() {
+    return this.data.reduce((max, row) => Math.max(max, row ? row.length : 0), 0);
+  }
+
+  getRange(row, col, numRows = 1, numCols = 1) { return new FakeRange(this, row, col, numRows, numCols); }
+  appendRow(values) { this.data.push(values.slice()); }
+  deleteRow(index) { this.data.splice(index - 1, 1); }
+}
+
+export class FakeBook {
+  constructor() { this.sheets = new Map(); }
+
+  getSheetByName(name) { return this.sheets.get(name) || null; }
+  insertSheet(name) { const sheet = new FakeSheet(name); this.sheets.set(name, sheet); return sheet; }
+  seed(name, rows) { const sheet = this.insertSheet(name); sheet.data = rows.map((row) => row.slice()); return sheet; }
+}
+
+export const CATALOG = {
+  ok: true,
+  data: {
+    items: [
+      { code: '1', name: 'إكلير', price: '15', unit: 'قطعة', available: '1' },
+      { code: '2', name: 'كنافة', price: '', unit: 'كيلو', available: '1' },
+      { code: '3', name: 'تورتة', price: '120.5', unit: 'قطعة', available: '0' },
+    ],
+    categories: [],
+    offers: [],
+    ads: [],
+    settings: { delivery_fee: '20' },
+  },
+};
+
+const PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+export function pngDataUrl(extra = 0) {
+  const padding = extra ? 'A'.repeat(extra) : '';
+  return `data:image/png;base64,${PNG_BASE64}${padding}`;
+}
+
+export function loadService(options = {}) {
+  const book = options.book || new FakeBook();
+  const properties = new Map(Object.entries(options.properties || {}));
+  const cache = new Map();
+  const createdFiles = [];
+  const shares = [];
+  const logs = [];
+  const fetchCalls = [];
+
+  const SpreadsheetApp = {
+    getActiveSpreadsheet() { throw new Error('not bound'); },
+    openById(id) {
+      if (id !== '17IAsALyEN1lth5oSQzo8CnSUtIaGtMm2oMMUGnIvZlw') throw new Error('unknown spreadsheet');
+      return book;
+    },
+  };
+
+  const PropertiesService = {
+    getScriptProperties() {
+      return {
+        getProperty(key) { return properties.has(key) ? properties.get(key) : null; },
+        setProperty(key, value) { properties.set(key, String(value)); },
+        deleteProperty(key) { properties.delete(key); },
+        getKeys() { return [...properties.keys()]; },
+      };
+    },
+  };
+
+  const CacheService = {
+    getScriptCache() {
+      return {
+        get(key) { return cache.has(key) ? cache.get(key) : null; },
+        put(key, value) { cache.set(key, String(value)); },
+        remove(key) { cache.delete(key); },
+      };
+    },
+  };
+
+  const Utilities = {
+    DigestAlgorithm: { SHA_256: 'SHA_256' },
+    Charset: { UTF_8: 'UTF_8' },
+    computeDigest(algorithm, value) {
+      const digest = createHash('sha256').update(String(value), 'utf8').digest();
+      return [...digest].map((byte) => (byte > 127 ? byte - 256 : byte));
+    },
+    getUuid() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, () => Math.floor(Math.random() * 16).toString(16)); },
+    base64Decode(text) {
+      const buffer = Buffer.from(String(text), 'base64');
+      if (!buffer.length) throw new Error('bad base64');
+      return [...buffer].map((byte) => (byte > 127 ? byte - 256 : byte));
+    },
+    newBlob(bytes, mime, name) {
+      return { bytes, mime, name, getBytes() { return bytes; }, getContentType() { return mime; }, getName() { return name; } };
+    },
+    sleep() {},
+    formatDate(date, timezone, pattern) {
+      const value = date instanceof Date ? date : new Date(date);
+      const pad = (n) => String(n).padStart(2, '0');
+      if (pattern === 'yyyy-MM-dd') {
+        return `${value.getUTCFullYear()}-${pad(value.getUTCMonth() + 1)}-${pad(value.getUTCDate())}`;
+      }
+      return value.toISOString();
+    },
+  };
+
+  const DriveApp = {
+    Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' },
+    Permission: { VIEW: 'VIEW' },
+    getFoldersByName() {
+      return { hasNext: () => false, next: () => null };
+    },
+    createFolder(name) {
+      return {
+        createFile(blob) {
+          const file = {
+            name: blob.name,
+            mime: blob.mime,
+            getUrl() { return `https://drive.google.com/file/d/${createdFiles.length + 1}/view`; },
+            getId() { return `file-${createdFiles.length + 1}`; },
+            setSharing(access, permission) { shares.push({ access, permission, name: blob.name }); },
+          };
+          createdFiles.push({ name: blob.name, mime: blob.mime, size: blob.bytes.length });
+          return file;
+        },
+      };
+    },
+  };
+
+  const UrlFetchApp = {
+    fetch(url) {
+      fetchCalls.push(url);
+      return { getContentText() { return JSON.stringify(options.catalog || CATALOG); } };
+    },
+  };
+
+  const LockService = { getScriptLock() { return { waitLock() {}, releaseLock() {} }; } };
+
+  const ContentService = {
+    MimeType: { JSON: 'application/json', JAVASCRIPT: 'application/javascript' },
+    createTextOutput(text) {
+      return { text, setMimeType() { return this; }, getContent() { return this.text; } };
+    },
+  };
+
+  const clock = { now: options.now || Date.parse('2026-12-15T12:00:00.000Z') };
+  class FakeDate extends Date {
+    constructor(...args) { if (args.length === 0) super(clock.now); else super(...args); }
+    static now() { return clock.now; }
+  }
+
+  const context = vm.createContext({
+    SpreadsheetApp, PropertiesService, CacheService, Utilities, DriveApp, UrlFetchApp,
+    LockService, ContentService, console: {
+      error: (...args) => logs.push(args.map((value) => (value && value.stack ? value.stack : String(value))).join(' ')),
+      log: (...args) => logs.push(args.join(' ')),
+    },
+    Date: FakeDate,
+  });
+
+  const source = readFileSync(path.resolve(import.meta.dirname, '../../../apps-script/users.gs'), 'utf8');
+  vm.runInContext(source, context, { filename: 'users.gs' });
+
+  return { context, book, properties, cache, createdFiles, shares, logs, fetchCalls, clock, run: (fn, params) => context[fn](params) };
+}
+
+export function seedUsers(book, users) {
+  const headers = ['phone', 'name', 'role', 'password_hash', 'salt', 'created_at', 'status', 'failed_attempts', 'city', 'address', 'lock_until', 'last_fail_at'];
+  const rows = [headers];
+  users.forEach((user) => {
+    const row = new Array(headers.length).fill('');
+    row[0] = user.phone;
+    row[1] = user.name || 'عميل';
+    row[2] = user.role || 'customer';
+    row[3] = user.hash;
+    row[4] = user.salt;
+    row[5] = '2026-01-01T00:00:00.000Z';
+    row[6] = user.status || 'active';
+    row[7] = user.attempts || 0;
+    rows.push(row);
+  });
+  return book.seed('المستخدمين', rows);
+}
+
+export function seedOrders(book, orders, options = {}) {
+  const headers = options.headers || ['الكود', 'التاريخ', 'اسم العميل', 'هاتف العميل', 'المدينة', 'العنوان', 'الدفع', 'الحالة',
+    'كود الصنف', 'اسم الصنف', 'سعر الصنف', 'الكمية', 'هاتف المندوب', 'اسم المندوب', 'خط سير المندوب',
+    'رقم التحويل', 'رابط الإيصال', 'هاتف الحساب'];
+  const rows = [headers];
+  orders.forEach((order) => rows.push(order));
+  return book.seed('الطلبات', rows);
+}
+
+export function seedSettings(book, map) {
+  const rows = [['المفتاح', 'القيمة']];
+  Object.entries(map).forEach(([key, value]) => rows.push([key, value]));
+  return book.seed('الإعدادات', rows);
+}

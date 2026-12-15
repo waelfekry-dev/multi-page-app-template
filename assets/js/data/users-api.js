@@ -65,6 +65,10 @@ export function createOrderRequest(payload, options) {
   return callUsers('createOrder', payload, options);
 }
 
+export function orderGetRequest({ token, id }, options) {
+  return callUsers('order.get', { token, id }, options);
+}
+
 export function myOrdersRequest({ token }, options) {
   return callUsers('myOrders', { token }, options);
 }

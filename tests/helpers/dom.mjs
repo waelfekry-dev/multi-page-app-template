@@ -37,3 +37,12 @@ export function fillCheckout(document, overrides = {}) {
   document.querySelector('#f-notes').value = values.notes;
   return values;
 }
+
+// رد خدمة المستخدمين الوهمي: نفس شكل fetch اللي الخدمة بترجعه.
+export function serviceReply(data, sink = {}) {
+  return async (url, options = {}) => {
+    sink.url = url;
+    sink.body = options.body;
+    return { ok: true, json: async () => data };
+  };
+}

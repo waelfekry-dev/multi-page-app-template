@@ -1,5 +1,5 @@
-import { readSession, readDelivery, readSessionToken, addOrder, nextOrderId, writeDelivery, readPriceAck } from '../store.js';
-import { createOrderRequest } from '../data/users-api.js';
+import { readSession, readDelivery, readSessionToken, addOrder, nextOrderId, signOut, writeDelivery, writeSessionToken, readPriceAck } from '../store.js';
+import { createOrderRequest, usersApiEnabled } from '../data/users-api.js';
 import { cartLines, totals, deliveryFee } from './cart.js';
 import { escapeHtml, price, qtyLabel, toast } from '../ui.js';
 import { storeInfo, whatsappLink } from '../data/live.js';
@@ -86,7 +86,20 @@ function withTimeout(promise, ms) {
   });
 }
 
+// الطلب الواحد بيتبعت مرة واحدة: ضغطتين على «تأكيد» مش طلبين.
+let inFlight = false;
+
 export async function submitOrder(env, method) {
+  if (inFlight) return { ok: false, reason: 'pending' };
+  inFlight = true;
+  try {
+    return await submitOrderOnce(env, method);
+  } finally {
+    inFlight = false;
+  }
+}
+
+async function submitOrderOnce(env, method) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const navigate = env.navigate ?? ((url) => { globalThis.location.assign(url); });
@@ -135,6 +148,16 @@ export async function submitOrder(env, method) {
 
   // بنبعت الطلب للخدمة ونستنى ردها: السلة ما تتفضاش ولا نقول «تم» غير لما الخدمة تقبل.
   const token = readSessionToken(storage);
+  const remote = usersApiEnabled() && !env.skipRemote;
+  // جلسة ظاهرة من غير توكن = الجلسة خلصت. ممنوع نسجّل طلب محلي ونقول للعميل «تم»
+  // والمحل مش شايف حاجة: بنطلب منه يدخل تاني قبل ما يكمّل.
+  if (remote && !token) {
+    signOut(storage);
+    writeSessionToken(storage, '');
+    toast(doc, 'انتهت جلستك. سجّل الدخول تاني وابعت الطلب.');
+    if (!env.onDone) navigate(`login.html?next=${encodeURIComponent('cart.html')}`);
+    return { ok: false, reason: 'auth', sessionExpired: true };
+  }
   if (token && !env.skipRemote) {
     const payload = {
       id: order.id,
@@ -158,10 +181,21 @@ export async function submitOrder(env, method) {
       return { ok: false, reason: 'network' };
     }
     if (!sent || sent.ok !== true) {
+      // جلسة منتهية على السيرفر: بنمسح الجلسة المحلية ونطلب دخول جديد بدل ما نكدب على العميل.
+      if (sent && (sent.sessionExpired || sent.code === 'session')) {
+        signOut(storage);
+        writeSessionToken(storage, '');
+        toast(doc, 'انتهت جلستك. سجّل الدخول تاني وابعت الطلب.');
+        if (!env.onDone) navigate(`login.html?next=${encodeURIComponent('cart.html')}`);
+        return { ok: false, reason: 'auth', sessionExpired: true };
+      }
       const message = (sent && sent.error) || 'الخدمة ما استلمتش الطلب. جرّب تاني.';
       toast(doc, message);
       return { ok: false, reason: 'remote', error: message };
     }
+    // السيرفر هو مصدر الحقيقة في الأسعار: لو رجّع إجمالي محسوب، بنحفظه هو.
+    if (sent.subtotal !== undefined && sent.subtotal !== null) order.subtotal = Number(sent.subtotal);
+    if (sent.total !== undefined && sent.total !== null) order.total = Number(sent.total);
   }
 
   try {

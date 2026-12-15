@@ -462,9 +462,11 @@ export function renderDataSourceBanner(doc, retryHref = '') {
   const detail = state.status === 'cached'
     ? String(state.message || '').slice(0, 160)
     : `مفيش أصناف معروضة دلوقتي. ${String(state.message || '').slice(0, 140)}`;
+  // نص الرسالة ممكن ييجي من استثناء أو من الشبكة، فبيتهرّب قبل ما يدخل الصفحة.
+  const safeDetail = String(detail).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   box.innerHTML = [
-    `<span class="grow"><strong>${title}</strong><br><span class="small muted">${detail}</span></span>`,
-    currentHref ? `<a class="btn btn-sm" href="${escapeHtml(currentHref)}">إعادة المحاولة</a>` : '',
+    `<span class="grow"><strong>${title}</strong><br><span class="small muted">${safeDetail}</span></span>`,
+    currentHref ? `<a class="btn btn-sm" href="${String(currentHref).replace(/"/g, '&quot;')}">إعادة المحاولة</a>` : '',
   ].join('');
   if (!existing) main.insertBefore(box, main.firstChild);
   return true;

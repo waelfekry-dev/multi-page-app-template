@@ -1,6 +1,6 @@
 import { CATEGORIES, findCategory } from '../data/categories.js';
 import { itemsByCategory } from '../data/items.js';
-import { boot, emptyState, escapeHtml, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
+import { boot, emptyState, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions, escapeHtml } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
 export function readId(search) {

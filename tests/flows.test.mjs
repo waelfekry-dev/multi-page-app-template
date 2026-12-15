@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, click, noLoad, fillCheckout, flush } from './helpers/dom.mjs';
-import { addUser, readCart, readFavorites, readOrders, readSession, signIn, writeDelivery } from '../assets/js/store.js';
+import { loadPage, click, noLoad, fillCheckout, flush, serviceReply } from './helpers/dom.mjs';
+import { addUser, readCart, readFavorites, readOrders, readSession, signIn, writeDelivery, writeSessionToken } from '../assets/js/store.js';
 import { init as initItems } from '../assets/js/pages/items.js';
 import { init as initCart } from '../assets/js/pages/cart.js';
 import { init as initCheckout } from '../assets/js/pages/checkout.js';
@@ -62,7 +62,11 @@ test('تدفق الشراء: إضافة من القائمة ← السلة ← �
   const cod = loadPage('cod.html');
   carry(checkout.storage, cod.storage);
   const payNav = [];
-  await initCod({ document: cod.document, storage: cod.storage, load: noLoad, navigate: (url) => payNav.push(url) });
+  writeSessionToken(cod.storage, 'tok-test-0123456789abcdef');
+  await initCod({
+    document: cod.document, storage: cod.storage, load: noLoad, navigate: (url) => payNav.push(url),
+    fetchImpl: serviceReply({ ok: true, id: 'R-TEST', subtotal: 1440, total: 1465 }),
+  });
   click(cod.dom, cod.document.querySelector('[data-action="confirmPay"]'));
   await flush();
 

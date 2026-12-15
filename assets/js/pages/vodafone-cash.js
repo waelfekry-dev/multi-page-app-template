@@ -45,7 +45,7 @@ export async function init(env = {}) {
       }
     }
     if (err) err.textContent = '';
-    const result = await submitOrder({ document: doc, storage, navigate, receipt: { number, photo: receipt.photo, name: receipt.name } }, METHOD);
+    const result = await submitOrder({ document: doc, storage, navigate, fetchImpl: env.fetchImpl, timeoutMs: env.timeoutMs, skipRemote: env.skipRemote, receipt: { number, photo: receipt.photo, name: receipt.name } }, METHOD);
     if (result && result.ok === false && err) err.textContent = '';
   });
   return state;

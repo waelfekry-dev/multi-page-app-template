@@ -1,7 +1,6 @@
 import { NOTIFICATIONS } from '../data/notifications.js';
 import { loadCustomerNotifications, markNotificationsRead, readReadNotifications } from '../store.js';
-import { escapeHtml } from '../ui.js';
-import { boot, emptyState, icon, loadDelay, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
+import { boot, emptyState, escapeHtml, icon, loadDelay, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 import { whatsappHref } from './order.js';
 
@@ -33,12 +32,13 @@ export function renderNotifications(env = {}) {
     const courierPhone = String(item.courierPhone || item.driverPhone || '').replace(/[^0-9+]/g, '');
     const courierName = String(item.courierName || '');
     const courierRoute = String(item.courierRoute || '');
+    // كل قيمة جاية من السيرفر/الشيت بتتهرّب قبل ما تدخل الصفحة (اسم المندوب وخط السير كمان).
     row.innerHTML = [
       `<span class="cat-ico">${icon(item.type === 'order' ? 'truck' : item.type === 'offer' ? 'heart' : 'info')}</span>`,
-      `<span class="grow"><span class="title">${item.title}</span><span class="muted small" style="display:block">${item.text}</span>`,
-      courierPhone ? `<span class="notif-courier"><span class="muted small" style="display:block">${courierName ? `المندوب: ${courierName} — ` : ''}${courierRoute ? `خط السير: ${courierRoute} — ` : ''}<span dir="ltr">${courierPhone}</span></span><span class="row"><a class="btn btn-sm btn-primary" href="tel:${courierPhone}">اتصال</a><a class="btn btn-sm btn-ghost" href="${escapeHtml(whatsappHref(courierPhone))}" target="_blank" rel="noopener">واتساب</a></span></span>` : '',
+      `<span class="grow"><span class="title">${escapeHtml(item.title || '')}</span><span class="muted small" style="display:block">${escapeHtml(item.text || '')}</span>`,
+      courierPhone ? `<span class="notif-courier"><span class="muted small" style="display:block">${courierName ? `المندوب: ${escapeHtml(courierName)} — ` : ''}${courierRoute ? `خط السير: ${escapeHtml(courierRoute)} — ` : ''}<span dir="ltr">${escapeHtml(courierPhone)}</span></span><span class="row"><a class="btn btn-sm btn-primary" href="tel:${escapeHtml(courierPhone)}">اتصال</a><a class="btn btn-sm btn-ghost" href="${escapeHtml(whatsappHref(courierPhone))}" target="_blank" rel="noopener">واتساب</a></span></span>` : '',
       '</span>',
-      `<span class="muted small">${item.time}</span>`,
+      `<span class="muted small">${escapeHtml(item.time || '')}</span>`,
     ].join('');
     list.appendChild(row);
   });

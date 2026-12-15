@@ -1,4 +1,4 @@
-import { usersApiEnabled, loginRequest, signupRequest, setPasswordRequest, myOrdersRequest, myNotificationsRequest } from './data/users-api.js';
+import { usersApiEnabled, loginRequest, signupRequest, setPasswordRequest, myOrdersRequest, myNotificationsRequest, orderGetRequest } from './data/users-api.js';
 import { sheetOrders } from './data/live.js';
 import { findItem } from './data/items.js';
 // حالة التطبيق: السلة، المفضلة، الإعدادات، الجلسة، الطلبات، الإشعارات.
@@ -498,7 +498,8 @@ export async function registerOnline(storage, { phone, name, password }, options
 
 export async function changePasswordOnline(storage, phone, current, next, options = {}) {
   if (!usersOnline(options)) return changeOwnPassword(storage, phone, current, next);
-  const result = await setPasswordRequest({ phone: String(phone || '').trim(), current, next }, { fetchImpl: options.fetchImpl });
+  // بنبعت التوكن كمان: السيرفر بيعرف منه صاحب الحساب ومش بيقبل تغيير رقم حد تاني.
+  const result = await setPasswordRequest({ token: readSessionToken(storage), phone: String(phone || '').trim(), current, next }, { fetchImpl: options.fetchImpl });
   if (result && result.ok) return { ok: true };
   return { ok: false, field: (result && result.field) || 'password', error: (result && result.error) || 'تعذر تغيير كلمة السر دلوقتي. حاول تاني.' };
 }
@@ -532,7 +533,24 @@ export async function loadCustomerOrders(storage, options = {}) {
   if (result && result.ok) {
     return { ok: true, orders: Array.isArray(result.orders) ? result.orders : [], driverPhone: result.driverPhone || '' };
   }
+  // الجلسة انتهت على السيرفر: ده مش «مفيش طلبات»، ده عميل لازم يدخل تاني.
+  if (result && (result.sessionExpired || result.code === 'session')) {
+    return { ok: false, sessionExpired: true, error: result.error || 'الجلسة انتهت. سجّل الدخول تاني.' };
+  }
   return { ok: false, error: (result && result.error) || 'تعذر تحميل طلباتك دلوقتي.' };
+}
+
+// طلب واحد من السيرفر (صفحة تفاصيل الطلب): بيتقرا من الخدمة مش من ذاكرة الجهاز.
+export async function loadCustomerOrder(storage, id, options = {}) {
+  const token = readSessionToken(storage);
+  if (!token || !usersOnline(options)) return { ok: false, offline: true };
+  const result = await orderGetRequest({ token, id }, { fetchImpl: options.fetchImpl });
+  if (result && result.ok && result.order) return { ok: true, order: result.order };
+  if (result && (result.sessionExpired || result.code === 'session')) {
+    return { ok: false, sessionExpired: true, error: result.error || 'الجلسة انتهت. سجّل الدخول تاني.' };
+  }
+  if (result && result.code === 'notfound') return { ok: false, notFound: true, error: result.error };
+  return { ok: false, error: (result && result.error) || 'تعذر تحميل الطلب دلوقتي.' };
 }
 
 // إشعارات العميل من السيرفر: مشتقة من طلبات صاحب التوكن بس.

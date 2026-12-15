@@ -1,6 +1,6 @@
 import { CATEGORIES } from '../data/categories.js';
 import { ITEMS, findItem } from '../data/items.js';
-import { boot, emptyState, escapeHtml, icon, loadDelay, railIconHtml, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
+import { boot, emptyState, escapeHtml, icon, loadDelay, railIconHtml, renderItemGrid, safeHttpUrl, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
 import { liveAds, liveOffers, liveSettings, prepareData } from '../data/live.js';
 import { isActiveRow, offerScope } from '../data/sheet.js';
 
@@ -221,12 +221,14 @@ export function renderAds(doc, container, ads) {
   container.innerHTML = '';
   container.hidden = active.length === 0;
   active.forEach((ad) => {
-    const card = doc.createElement(ad.link ? 'a' : 'div');
+    // لينك الإعلان بيتفحص: http/https بس، عشان javascript: ما يشتغلش من محتوى الشيت.
+    const link = safeHttpUrl(ad.link);
+    const card = doc.createElement(link ? 'a' : 'div');
     card.className = 'ad-card';
-    if (ad.link) { card.href = ad.link; card.rel = 'noopener'; card.target = '_blank'; }
+    if (link) { card.href = link; card.rel = 'noopener'; card.target = '_blank'; }
     card.innerHTML = [
-      ad.photo ? `<img class="ad-img" src="${ad.photo}" alt="" loading="lazy">` : '',
-      ad.text ? `<span class="ad-text">${ad.text}</span>` : '',
+      ad.photo ? `<img class="ad-img" src="${escapeHtml(safeHttpUrl(ad.photo))}" alt="" loading="lazy">` : '',
+      ad.text ? `<span class="ad-text">${escapeHtml(ad.text)}</span>` : '',
     ].join('');
     container.appendChild(card);
   });
@@ -241,8 +243,8 @@ export function renderOffers(doc, container, offers) {
   active.forEach((offer) => {
     const chip = doc.createElement('div');
     chip.className = 'offer-chip';
-    const badge = offer.kind === 'percent' ? `${offer.value}%` : `${offer.value} ج.م`;
-    chip.innerHTML = `<span class="offer-badge">${escapeHtml(badge)}</span><span class="offer-name">${escapeHtml(offer.name || offer.desc)}</span>`;
+    const badge = offer.kind === 'percent' ? `${escapeHtml(offer.value)}%` : `${escapeHtml(offer.value)} ج.م`;
+    chip.innerHTML = `<span class="offer-badge">${badge}</span><span class="offer-name">${escapeHtml(offer.name || offer.desc)}</span>`;
     container.appendChild(chip);
   });
   return active.length;
