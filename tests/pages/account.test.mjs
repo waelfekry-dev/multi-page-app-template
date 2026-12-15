@@ -179,7 +179,7 @@ test('الحساب: المالك بيشوف زرار «تطبيق المالك»
   assert.ok(btn, 'الزرار لازم يظهر للمالك');
   assert.match(btn.textContent, /تطبيق المالك/);
   assert.equal(btn.dataset.action, 'openOwnerApp');
-  assert.match(btn.getAttribute('href'), /^(intent:\/\/|roseowner:\/\/)/);
+  assert.match(btn.getAttribute('href'), /^https:\/\//, 'الزرار رابط تحميل كامل');
 });
 
 test('الحساب: العميل العادي مفيش عنده زرار تطبيق المالك خالص', async () => {
@@ -190,13 +190,14 @@ test('الحساب: العميل العادي مفيش عنده زرار تطب�
   assert.equal(/تطبيق المالك/.test(document.querySelector('#profile').textContent), false);
 });
 
-test('تطبيق المالك: لينك intent على أندرويد لما الحزمة والـAPK معروفين', async () => {
-  const { ownerAppHref } = await import('../../assets/js/owner-app.js');
+test('تطبيق المالك: لينك الزرار رابط https كامل (مش intent:// المكسور)', async () => {
+  const { ownerAppHref, ownerDeepLink } = await import('../../assets/js/owner-app.js');
   const href = ownerAppHref({ scheme: 'roseowner', deepLink: 'roseowner://open', packageName: 'com.rose.owner', apkUrl: 'https://example.test/owner.apk' });
-  assert.match(href, /^intent:\/\/open#Intent;scheme=roseowner;package=com\.rose\.owner;/);
-  assert.match(href, /browser_fallback_url=https%3A%2F%2Fexample\.test%2Fowner\.apk/);
-  const plain = ownerAppHref({ scheme: 'roseowner', deepLink: 'roseowner://open', packageName: '', apkUrl: '' });
-  assert.equal(plain, 'roseowner://open');
+  assert.equal(href, 'https://example.test/owner.apk', 'الزرار بينزل الـAPK برابط كامل');
+  assert.doesNotMatch(href, /;end|intent:\/\//);
+  // محاولة فتح التطبيق نفسه بقت دالة لوحدها، مش لينك في الصفحة.
+  const deep = ownerDeepLink({ scheme: 'roseowner', deepLink: 'roseowner://open', packageName: 'com.rose.owner', apkUrl: 'https://example.test/owner.apk' });
+  assert.match(deep, /^intent:\/\/open#Intent;scheme=roseowner;package=com\.rose\.owner;/);
 });
 
 test('تطبيق المالك: لو التطبيق مش متثبت بيقول له بدل ما يفضل ساكت', async () => {
@@ -222,9 +223,8 @@ test('تطبيق المالك: لو فيه رابط APK بينزل عليه بد
     window: {}, open: (href) => opened.push(href), notify: (m) => notes.push(m),
   });
   await new Promise((resolve) => setTimeout(resolve, 1700));
-  assert.equal(opened.length, 2);
-  assert.match(opened[0], /^intent:\/\/open#Intent;scheme=roseowner;package=com\.rose\.owner;/);
-  assert.equal(opened[1], 'https://example.test/owner.apk');
+  assert.equal(opened.length, 1);
+  assert.equal(opened[0], 'https://example.test/owner.apk');
   assert.equal(notes.length, 0);
 });
 

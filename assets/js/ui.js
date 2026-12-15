@@ -421,6 +421,67 @@ export function fitTopbarTitle(doc) {
   return size;
 }
 
+// عين كلمة السر: زرار جوه كل خانة كلمة سر يظهر/يخفي اللي مكتوب.
+export function wirePasswordToggles(doc) {
+  if (!doc || typeof doc.querySelectorAll !== 'function') return 0;
+  const fields = [...doc.querySelectorAll('input[type="password"], input[data-pw-toggle="on"]')];
+  let count = 0;
+  fields.forEach((input) => {
+    const field = input.closest('.field') || input.parentElement;
+    if (!field || field.querySelector('[data-action="togglePassword"]')) return;
+    input.dataset.pwToggle = 'on';
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.className = 'pw-eye';
+    button.dataset.action = 'togglePassword';
+    button.setAttribute('aria-label', 'إظهار كلمة السر');
+    button.setAttribute('aria-pressed', 'false');
+    button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+    field.classList.add('has-eye');
+    field.appendChild(button);
+    count += 1;
+  });
+  return count;
+}
+
+export function togglePassword(doc, button) {
+  if (!button) return false;
+  const field = button.closest('.field') || button.parentElement;
+  const input = field && field.querySelector('input');
+  if (!input) return false;
+  const showing = input.type === 'text';
+  input.type = showing ? 'password' : 'text';
+  button.setAttribute('aria-pressed', showing ? 'false' : 'true');
+  button.setAttribute('aria-label', showing ? 'إظهار كلمة السر' : 'إخفاء كلمة السر');
+  return true;
+}
+
+// الكيبورد بيغطي الخانة: بنمرّر الخانة اللي عليها التركيز فوق الكيبورد، وبنعيد التمرير
+// لما الكيبورد يفتح/يقفل (visualViewport) عشان الخانة وزرار الحفظ يفضلوا ظاهرين.
+export function wireKeyboardScroll(doc) {
+  const view = doc && doc.defaultView;
+  if (!doc || !view || typeof doc.addEventListener !== 'function') return false;
+  const bring = (el) => {
+    if (!el || typeof el.scrollIntoView !== 'function') return;
+    try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (error) { el.scrollIntoView(); }
+  };
+  const active = () => doc.activeElement;
+  doc.addEventListener('focusin', (event) => {
+    const el = event.target;
+    if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || '')) return;
+    view.setTimeout(() => bring(el), 120);
+    view.setTimeout(() => bring(el), 420);
+  });
+  const vv = view.visualViewport;
+  if (vv && typeof vv.addEventListener === 'function') {
+    vv.addEventListener('resize', () => {
+      const el = active();
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || '')) view.setTimeout(() => bring(el), 60);
+    });
+  }
+  return true;
+}
+
 export function boot(doc, storage, pageId, options = {}) {
   if (doc && doc.documentElement) doc.documentElement.dataset.ready = '1';
   fitTopbarTitle(doc);
@@ -443,9 +504,17 @@ export function boot(doc, storage, pageId, options = {}) {
   wireSocial(doc);
   renderRail(doc, pageId, options.categoryId || '');
   renderRefreshButton(doc);
+  wirePasswordToggles(doc);
+  wireKeyboardScroll(doc);
   registerServiceWorker(doc.defaultView);
   wirePullToRefresh(doc);
   doc.addEventListener('click', (event) => {
+    const eye = event.target.closest('[data-action="togglePassword"]');
+    if (eye) {
+      event.preventDefault();
+      togglePassword(doc, eye);
+      return;
+    }
     const share = event.target.closest('[data-action="shareStore"]');
     if (share) {
       event.preventDefault();

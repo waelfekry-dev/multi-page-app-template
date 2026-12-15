@@ -918,3 +918,15 @@ body[data-page="cod"] main { padding-bottom: calc(var(--nav-h) + var(--nav-offse
 
 /* لمعان هيكل التحميل الأول */
 @keyframes bootShine { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* عين كلمة السر جوه الخانة */
+.field.has-eye { position: relative; }
+.field.has-eye .input { padding-left: 44px; }
+.pw-eye { position: absolute; left: 6px; bottom: 6px; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--muted, #6b7a99); cursor: pointer; }
+.pw-eye svg { width: 20px; height: 20px; }
+.pw-eye[aria-pressed="true"] { color: var(--blue-1, #2f52b8); background: rgba(47,82,184,.08); }
+
+/* الكيبورد: مساحة كافية تحت الفورم والزرار الأخير يبان */
+.form .field { scroll-margin-bottom: 160px; }
+.form { padding-bottom: 120px; }
+@media (max-height: 720px) { .form { padding-bottom: 160px; } }

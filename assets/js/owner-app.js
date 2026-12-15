@@ -14,7 +14,15 @@ export function ownerAppConfig() {
 }
 
 // لينك الفتح: intent:// على أندرويد (بيقدر ينزل الـAPK لو التطبيق مش موجود)، وإلا اللينك العميق.
+// لينك التحميل: لازم يبقى رابط https كامل. لينك intent:// بيفشل جوه WebView
+// (net::ERR_UNKNOWN_URL_SCHEME) وبيتفتح كأنه صفحة غلط، فمابنستخدمهوش كلينك للزرار.
 export function ownerAppHref(config = ownerAppConfig()) {
+  if (config.apkUrl) return config.apkUrl;
+  return config.deepLink;
+}
+
+// محاولة فتح التطبيق نفسه (لينك عميق) — بتتعمل بالجافاسكريبت بس، مش كلينك في الصفحة.
+export function ownerDeepLink(config = ownerAppConfig()) {
   if (config.packageName) {
     const fallback = config.apkUrl ? `S.browser_fallback_url=${encodeURIComponent(config.apkUrl)};` : '';
     return `intent://open#Intent;scheme=${config.scheme};package=${config.packageName};${fallback}end`;
@@ -22,23 +30,23 @@ export function ownerAppHref(config = ownerAppConfig()) {
   return config.deepLink;
 }
 
-// بيحاول يفتح التطبيق؛ لو مافتحش (الصفحة لسه ظاهرة) بينزل الـAPK أو بيقول للمالك إنه مش متثبت.
+// الزرار بينزّل الـAPK برابط كامل. لو مفيش APK، بنحاول نفتح التطبيق نفسه (لينك عميق)
+// ولو مافتحش بنقول للمالك إنه مش متثبت.
 export function openOwnerApp(env = {}) {
   const cfg = env.config || ownerAppConfig();
   const view = env.window || globalThis;
-  const href = ownerAppHref(cfg);
-  if (env.open) env.open(href);
-  else if (view.location) view.location.href = href;
-  // لو التطبيق مش متثبت، المتصفح مش بيعمل أي حاجة. بنستنى لحظة: لو الصفحة لسه ظاهرة
-  // يبقى التطبيق مافتحش، فبننزل الـAPK لو عندنا رابطه، أو بنقول له إنه مش متثبت.
+  const openWith = (href) => {
+    if (env.open) env.open(href);
+    else if (view.location) view.location.href = href;
+  };
+  if (cfg.apkUrl) {
+    openWith(cfg.apkUrl);
+    return { ok: true, href: cfg.apkUrl, timer: null, hasApk: true };
+  }
+  openWith(ownerDeepLink(cfg));
   const timer = setTimeout(() => {
     if (env.document && env.document.hidden) return;
-    if (cfg.apkUrl) {
-      if (env.open) env.open(cfg.apkUrl);
-      else if (view.location) view.location.href = cfg.apkUrl;
-      return;
-    }
     if (typeof env.notify === 'function') env.notify('تطبيق المالك مش متثبت على الجهاز. نزّله الأول.');
   }, 1500);
-  return { ok: true, href, timer, hasApk: Boolean(cfg.apkUrl) };
+  return { ok: true, href: ownerDeepLink(cfg), timer, hasApk: false };
 }

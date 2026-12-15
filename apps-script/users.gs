@@ -26,7 +26,8 @@ function handle(e, params) {
   var result;
   try {
     if (action === 'signup') result = signup(params);
-    else if (action === 'login') result = login(params);
+    // تطبيق المالك بينادي ownerLogin: بنقبله كاسم بديل لنفس تسجيل الدخول.
+    else if (action === 'login' || action === 'ownerLogin' || action === 'owner.login') result = login(params);
     else if (action === 'setPassword') result = setPassword(params);
     else if (action === 'listUsers') result = listUsers(params);
     else if (action === 'myOrders') result = myOrders(params);
@@ -36,7 +37,7 @@ function handle(e, params) {
     else if (action === 'setupFeedback' || action === 'setup.feedback') result = setupFeedback(params);
     else if (action === 'listFeedback') result = listFeedback(params);
     else if (action === 'session.whoami') result = sessionWhoami(params);
-    else result = { ok: false, error: 'action غير معروف' };
+    else result = { ok: false, error: 'الخدمة مافيهاش الطلب ده. حدّث التطبيق لأحدث نسخة.' };
   } catch (err) {
     result = { ok: false, error: 'خطأ في الخدمة: ' + err };
   }
@@ -221,10 +222,15 @@ function signup(params) {
 function login(params) {
   var phone = normalizePhone(params.phone);
   var password = String(params.password || '');
+  var wantsOwner = String(params.action || '') === 'ownerLogin' || String(params.action || '') === 'owner.login';
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
     var user = findUser(phone);
+    if (wantsOwner && !isOwnerPhone(phone)) {
+      var ownerPhone = ownerPhoneNumber();
+      return { ok: false, field: 'phone', error: 'الرقم ده مش حساب المالك. ادخل برقم المحل' + (ownerPhone ? ': ' + ownerPhone : '.') };
+    }
     if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
     if (user.status !== 'active') return { ok: false, field: 'phone', error: 'الحساب موقوف. كلّم صاحب المحل.' };
     if (user.attempts >= MAX_ATTEMPTS) return { ok: false, field: 'phone', error: 'محاولات كثيرة. جرّب بعد شوية.' };
@@ -301,6 +307,13 @@ function checkOwnerPinHash(params) {
 // أرقام المالك: تقدر تدخل برمز المالك، أو بتوكن جلسة اتعمل بتسجيل دخول رقم المالك
 // (نفس الحساب اللي بيدخل بيه المتجر) — عشان ما يحتاجش يكتب رمز تاني.
 var OWNER_PHONES = ['01027478579'];
+
+// رقم المحل اللي بيتعرض في الرسائل (أول رقم في قائمة أرقام المالك).
+function ownerPhoneNumber() {
+  var extra = PropertiesService.getScriptProperties().getProperty('OWNER_PHONES') || '';
+  var list = extra ? extra.split(',') : OWNER_PHONES;
+  return String(list[0] || '').trim();
+}
 
 function isOwnerPhone(phone) {
   var clean = normalizePhone(phone);
