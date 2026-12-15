@@ -2,7 +2,7 @@ import { readSession, readDelivery, readSessionToken, addOrder, nextOrderId, wri
 import { createOrderRequest } from '../data/users-api.js';
 import { cartLines, totals, deliveryFee } from './cart.js';
 import { escapeHtml, price, qtyLabel, toast } from '../ui.js';
-import { storeInfo } from '../data/live.js';
+import { storeInfo, whatsappLink } from '../data/live.js';
 
 // طرق الدفع المعتمدة في المتجر.
 export const PAY_METHODS = {
@@ -60,7 +60,11 @@ export function whatsappOrderMessage(storage, method, extra = {}) {
   lines.push(money.known
     ? `الإجمالي: ${price(money.total)} (التوصيل ${price(money.delivery)})`
     : `الإجمالي: عند التأكيد (التوصيل ${money.deliveryKnown ? price(money.delivery) : 'بيتحدد على حسب المكان'})`);
-  if (method && PAY_METHODS[method]) lines.push(`طريقة الدفع: ${PAY_METHODS[method].short}`);
+  if (method && PAY_METHODS[method]) {
+    lines.push(`طريقة الدفع: ${PAY_METHODS[method].short}`);
+    const target = transferNumber(method, shop);
+    if (target) lines.push(`التحويل على: ${target}`);
+  }
   return lines.join('\n');
 }
 
@@ -71,8 +75,18 @@ export function whatsappOrderUrl(storage, method, extra = {}) {
   return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 }
 
-// إنشاء الطلب: بيتسجل مع طريقة الدفع ورقم التحويل وصورة الإيصال.
-export function submitOrder(env, method) {
+// إنشاء الطلب: بيتسجل مع طريقة الدفع ورقم التحويل وصورة الإيصال (لو موجودة).
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    Promise.resolve(promise).then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
+export async function submitOrder(env, method) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const navigate = env.navigate ?? ((url) => { globalThis.location.assign(url); });
@@ -113,8 +127,8 @@ export function submitOrder(env, method) {
     status: 'new',
     account: session.phone,
   };
-  addOrder(storage, order);
-  // بنبعت الطلب للخدمة كمان عشان المدير يشوفه في الشيت ومعاه طريقة الدفع والإيصال.
+
+  // بنبعت الطلب للخدمة ونستنى ردها: السلة ما تتفضاش ولا نقول «تم» غير لما الخدمة تقبل.
   const token = readSessionToken(storage);
   if (token && !env.skipRemote) {
     const payload = {
@@ -131,18 +145,209 @@ export function submitOrder(env, method) {
       receipt_data: order.receiptPhoto || '',
       items: JSON.stringify(order.items),
     };
+    let sent = null;
     try {
-      const sent = createOrderRequest(payload, { fetchImpl: env.fetchImpl });
-      if (sent && typeof sent.catch === 'function') sent.catch(() => {});
-    } catch (error) { /* الطلب محفوظ على الجهاز حتى لو الشبكة وقعت */ }
+      sent = await withTimeout(createOrderRequest(payload, { fetchImpl: env.fetchImpl }), env.timeoutMs || 25000);
+    } catch (error) {
+      toast(doc, 'الطلب ما اتبعتش. راجع النت واضغط تأكيد تاني.');
+      return { ok: false, reason: 'network' };
+    }
+    if (!sent || sent.ok !== true) {
+      const message = (sent && sent.error) || 'الخدمة ما استلمتش الطلب. جرّب تاني.';
+      toast(doc, message);
+      return { ok: false, reason: 'remote', error: message };
+    }
+  }
+
+  try {
+    addOrder(storage, order);
+  } catch (error) {
+    toast(doc, 'مساحة التخزين على الجهاز مليانة. امسح ذاكرة التخزين المؤقت وجرّب تاني.');
+    return { ok: false, reason: 'storage' };
   }
   if (env.clearCart !== false) {
-    storage.setItem('demo-app:cart', JSON.stringify([]));
+    try { storage.setItem('demo-app:cart', JSON.stringify([])); } catch (error) { /* السلة تتفضى بعدين */ }
   }
   toast(doc, 'تم إرسال طلبك');
   if (env.onDone) env.onDone(order);
   else navigate(`order-confirmation.html?order=${encodeURIComponent(order.id)}`);
   return { ok: true, order };
+}
+
+// ===== صورة التحويل =====
+// أقصى مقاس بنبعته: صور الموبايل بتيجي 4000 بكسل وبتخلي الطلب تقيل أو يفشل.
+export const RECEIPT_MAX_PX = 1000;
+export const RECEIPT_QUALITY = 0.7;
+
+function readAsDataUrl(file, env) {
+  return new Promise((resolve) => {
+    const Reader = (env && env.FileReader) || globalThis.FileReader;
+    if (!Reader) return resolve(null);
+    const reader = new Reader();
+    reader.onload = () => resolve({ photo: String(reader.result || ''), name: file.name || '' });
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(file);
+  });
+}
+
+function canvasReady(view) {
+  try {
+    if (!view || !view.document || typeof view.Image !== 'function') return false;
+    if (!view.URL || typeof view.URL.createObjectURL !== 'function') return false;
+    const canvas = view.document.createElement('canvas');
+    if (typeof canvas.getContext !== 'function') return false;
+    return Boolean(canvas.getContext('2d'));
+  } catch (error) {
+    return false;
+  }
+}
+
+// تصغير الصورة بـcanvas قبل الرفع. لو المتصفح ما بيدعمش canvas بنقرا الملف زي ما هو.
+export function compressImage(file, options = {}) {
+  const env = options.env || globalThis;
+  const max = options.max || RECEIPT_MAX_PX;
+  const quality = options.quality || RECEIPT_QUALITY;
+  const fallback = () => readAsDataUrl(file, env);
+  if (!file || !canvasReady(env)) return fallback();
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (value) => { if (!settled) { settled = true; resolve(value); } };
+    let url = '';
+    try { url = env.URL.createObjectURL(file); } catch (error) { return fallback().then(done); }
+    const image = new env.Image();
+    // لو الصورة ما حمّلتش في 8 ثواني بنرفع الأصل بدل ما نعلّق المستخدم.
+    const timer = env.setTimeout ? env.setTimeout(() => { if (!settled) fallback().then(done); }, 8000) : null;
+    image.onload = () => {
+      if (timer) env.clearTimeout(timer);
+      try {
+        const scale = Math.min(1, max / Math.max(image.width || 1, image.height || 1));
+        const canvas = env.document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round((image.width || 1) * scale));
+        canvas.height = Math.max(1, Math.round((image.height || 1) * scale));
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        const photo = canvas.toDataURL('image/jpeg', quality);
+        try { env.URL.revokeObjectURL(url); } catch (error) { /* مش مشكلة */ }
+        done({ photo: String(photo || ''), name: file.name || '' });
+      } catch (error) {
+        fallback().then(done);
+      }
+    };
+    image.onerror = () => {
+      if (timer) env.clearTimeout(timer);
+      fallback().then(done);
+    };
+    image.src = url;
+  });
+}
+
+// قراءة صورة الإيصال كـdata URL مصغّرة عشان تتحفظ مع الطلب.
+export function readReceipt(input, options = {}) {
+  const file = input && input.files && input.files[0];
+  if (!file) return Promise.resolve(null);
+  return compressImage(file, options);
+}
+
+// زرار «ارفع صورة التحويل» بينادي حقل الملف نفسه جوه ضغطة المستخدم:
+// في ويب فيو أندرويد الضغط على label مش بيفتح المعرض، إنما input.click() من زرار حقيقي بيفتح.
+export function pickReceipt(doc) {
+  const input = doc.querySelector('#pay-receipt');
+  if (!input) return false;
+  try { input.click(); return true; } catch (error) { return false; }
+}
+
+// اسم الصورة + معاينتها بعد الاختيار.
+export function wireReceipt(doc, env = {}) {
+  const input = doc.querySelector('#pay-receipt');
+  if (!input) return false;
+  input.addEventListener('change', () => {
+    const file = input.files && input.files[0];
+    const nameBox = doc.querySelector('#pay-receipt-name');
+    const preview = doc.querySelector('#pay-receipt-preview');
+    if (nameBox) nameBox.textContent = file ? `الصورة المختارة: ${file.name}` : 'مفيش صورة مختارة';
+    if (preview) {
+      if (!file) { preview.hidden = true; preview.removeAttribute('src'); return; }
+      try {
+        const view = doc.defaultView || globalThis;
+        const url = view.URL && view.URL.createObjectURL ? view.URL.createObjectURL(file) : '';
+        if (url) { preview.src = url; preview.hidden = false; }
+      } catch (error) { /* المعاينة اختيارية */ }
+    }
+  });
+  doc.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="pickReceipt"]');
+    if (button) pickReceipt(doc);
+  });
+  return true;
+}
+
+// رقم التحويل اللي العميل بيحوّل عليه: من إعدادات المتجر، ولو مش متسجل بنقولها بلطف.
+export function transferNumber(method, info = storeInfo()) {
+  const raw = method === 'vodafone' ? info.vodafoneCash : method === 'instapay' ? info.instapay : '';
+  return String(raw || '').trim();
+}
+
+function digitsOf(value) {
+  return String(value || '').replace(/[^0-9+]/g, '');
+}
+
+export function transferBlockHtml(method, env = {}) {
+  if (method !== 'vodafone' && method !== 'instapay') return '';
+  const info = env.info || storeInfo();
+  const number = transferNumber(method, info);
+  const title = method === 'vodafone' ? 'رقم فودافون كاش للتحويل' : 'عنوان انستا باي للتحويل';
+  if (!number) {
+    const link = env.whatsappUrl || whatsappLink(info);
+    return [
+      '<div class="summary pay-to">',
+      `<div class="strong">${title}</div>`,
+      '<p class="muted small" style="margin:6px 0 10px">الرقم لسه مش متسجل عند المحل.</p>',
+      `<a class="btn btn-ghost btn-block" href="${escapeHtml(link)}" target="_blank" rel="noopener">التواصل مع المحل</a>`,
+      '</div>',
+    ].join('');
+  }
+  return [
+    '<div class="summary pay-to">',
+    `<div class="strong">${title}</div>`,
+    `<div class="pay-number" id="pay-target" dir="ltr">${escapeHtml(number)}</div>`,
+    '<button class="btn btn-ghost btn-block" type="button" data-action="copyNumber">انسخ الرقم</button>',
+    '<p class="muted small" id="pay-copy-hint" hidden>اتنسخ. حوّل عليه وارفع صورة التحويل تحت.</p>',
+    '</div>',
+  ].join('');
+}
+
+// نسخ رقم التحويل (نفس فكرة نسخ رسالة الواتساب).
+export function copyTargetNumber(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const view = doc.defaultView || globalThis;
+  const box = doc.querySelector('#pay-target');
+  const text = digitsOf(box ? box.textContent : '');
+  const hint = doc.querySelector('#pay-copy-hint');
+  const done = () => { if (hint) hint.hidden = false; };
+  const clipboard = (env.navigator || view.navigator || {}).clipboard;
+  if (clipboard && typeof clipboard.writeText === 'function') {
+    return clipboard.writeText(text).then(() => { done(); return { ok: true }; }).catch(() => ({ ok: false }));
+  }
+  try {
+    const field = doc.createElement('textarea');
+    field.value = text;
+    field.style.position = 'fixed';
+    field.style.top = '-1000px';
+    doc.body.appendChild(field);
+    field.select();
+    const ok = typeof doc.execCommand === 'function' && doc.execCommand('copy');
+    field.remove();
+    if (ok) done();
+    return { ok: Boolean(ok) };
+  } catch (error) {
+    return { ok: false };
+  }
+}
+
+export function wireCopyNumber(doc, env = {}) {
+  doc.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="copyNumber"]');
+    if (button) copyTargetNumber({ document: doc, navigator: env.navigator });
+  });
 }
 
 // رسم صفحة دفع واحدة: الفاتورة + العنوان + حقول الطريقة + الزرارين.
@@ -175,13 +380,15 @@ export function renderPayPage(env = {}) {
     `<div class="line"><span>الهاتف</span><span dir="ltr">${escapeHtml(delivery.phone)}</span></div>`,
     `<div class="line"><span>العنوان</span><span>${escapeHtml([delivery.city, delivery.address].filter(Boolean).join(' — '))}</span></div>`,
     '<a class="btn btn-ghost btn-block" style="margin-top:10px" href="edit-profile.html" data-nav data-page="edit-profile">تعديل العنوان</a></div>',
+    transferBlockHtml(method, { info: storeInfo() }),
     info.needsNumber ? `<div class="field" style="margin-top:12px"><label for="pay-number">${method === 'vodafone' ? 'رقم فودافون كاش اللي حوّلت منه' : 'رقم انستا باي اللي حوّلت منه'}</label><input id="pay-number" class="input" type="tel" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"></div>` : '',
     info.needsReceipt ? [
       '<div class="field">',
       '<span class="label">صورة التحويل</span>',
       '<input id="pay-receipt" class="file-input" type="file" accept="image/*">',
-      '<label class="btn btn-ghost btn-block" for="pay-receipt">ارفع صورة التحويل</label>',
-      '<span class="muted small" id="pay-receipt-name">مفيش صورة مختارة</span>',
+      '<button class="btn btn-ghost btn-block" type="button" data-action="pickReceipt">ارفع صورة التحويل (اختياري)</button>',
+      '<span class="muted small" id="pay-receipt-name">مفيش صورة مختارة — تقدر تكمّل من غيرها</span>',
+      '<img id="pay-receipt-preview" class="receipt-preview" alt="صورة التحويل" hidden>',
       '</div>',
     ].join('') : '',
     '<span class="error-text" id="pay-err"></span>',
@@ -189,7 +396,8 @@ export function renderPayPage(env = {}) {
     `<button class="btn btn-primary btn-block" type="button" data-action="confirmPay" data-method="${method}">${method === 'cod' ? 'تأكيد الدفع' : 'تأكيد التحويل وإرسال الطلب'}</button>`,
     '</div>',
     '<div class="row" style="margin-top:10px">',
-    `<a class="btn btn-block" id="order-whatsapp" href="${escapeHtml(whatsappOrderUrl(storage, method))}" target="_blank" rel="noopener">الطلب عبر واتساب</a>`,
+    // واتساب من جوه تطبيق أندرويد ما بيفتحش: الصفحة دي بتعرض الرسالة كاملة وبنسخها، وwa.me ثانوي جواها.
+    '<a class="btn btn-block" id="order-whatsapp" href="order-whatsapp.html" data-nav data-page="order-whatsapp">الطلب عبر واتساب (انسخ الرسالة)</a>',
     '</div>',
   ].join('');
   return { method, items: items.length, total: money.total };

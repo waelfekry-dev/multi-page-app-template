@@ -48,16 +48,18 @@ test('فودافون كاش: مفيش طلب من غير رقم تحويل صح'
   assert.equal(readOrders(storage).length, 0);
 });
 
-test('فودافون كاش: مفيش طلب من غير صورة إيصال', async () => {
+test('فودافون كاش: الطلب بيكمّل من غير صورة إيصال (الصورة اختيارية)', async () => {
   seed();
   const { dom, document, storage } = loadPage('vodafone-cash.html');
   ready(storage);
-  await init({ document, storage, load: noLoad, navigate: () => {} });
+  const nav = [];
+  await init({ document, storage, load: noLoad, navigate: (u) => nav.push(u) });
   document.querySelector('#pay-number').value = '01098765432';
   click(dom, document.querySelector('[data-action="confirmPay"]'));
-  await new Promise((r) => setTimeout(r, 20));
-  assert.match(document.querySelector('#pay-err').textContent, /فاتورة التحويل/);
-  assert.equal(readOrders(storage).length, 0);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(document.querySelector('#pay-err').textContent.trim(), '', 'مفيش رسالة خطأ عن الصورة');
+  assert.equal(readOrders(storage).length, 1, 'الطلب اتسجل');
+  assert.match(nav[0] || '', /order-confirmation/);
 });
 
 test('فودافون كاش: مش مسجل دخول = بوابة تسجيل الدخول', async () => {
@@ -69,16 +71,65 @@ test('فودافون كاش: مش مسجل دخول = بوابة تسجيل ال
   assert.equal(document.querySelector('#pay-gate').hidden, false);
 });
 
-test('فودافون كاش: رفع الإيصال زرار عربي والحقل الإنجليزي مخفي', async () => {
+test('فودافون كاش: رفع الإيصال زرار حقيقي بيفتح حقل الملف نفسه', async () => {
   seed();
-  const { document, storage } = loadPage('vodafone-cash.html');
+  const { dom, document, storage } = loadPage('vodafone-cash.html');
   ready(storage);
   await init({ document, storage, load: noLoad, navigate: () => {} });
   const field = document.querySelector('#pay-receipt').closest('.field');
-  const button = field.querySelector('label.btn[for="pay-receipt"]');
-  assert.ok(button, 'زرار رفع الإيصال موجود');
+  const button = field.querySelector('button[data-action="pickReceipt"]');
+  assert.ok(button, 'زرار رفع الإيصال زرار حقيقي مش label');
   assert.match(button.textContent, /ارفع صورة التحويل/);
   assert.match(field.textContent, /مفيش صورة مختارة/);
   // الحقل الأصلي لازم يبقى مخفي عشان مايظهرش "Choose File / No file chosen" بالإنجليزي.
   assert.match(document.querySelector('#pay-receipt').className, /file-input/);
+  // الضغط بينادي input.click() — ده اللي بيفتح المعرض في ويب فيو أندرويد.
+  const input = document.querySelector('#pay-receipt');
+  let clicked = 0;
+  input.click = () => { clicked += 1; };
+  click(dom, button);
+  assert.equal(clicked, 1, 'input.click() اتنادى');
+});
+
+test('فودافون كاش: اختيار صورة بيعرض اسمها ومعاينتها', async () => {
+  seed();
+  const { document, storage } = loadPage('vodafone-cash.html');
+  ready(storage);
+  await init({ document, storage, load: noLoad, navigate: () => {} });
+  const input = document.querySelector('#pay-receipt');
+  const file = new document.defaultView.File(['x'], 'تحويل.jpg', { type: 'image/jpeg' });
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  input.dispatchEvent(new document.defaultView.Event('change', { bubbles: true }));
+  assert.match(document.querySelector('#pay-receipt-name').textContent, /تحويل\.jpg/);
+});
+
+test('فودافون كاش: رقم التحويل بييجي من إعدادات المتجر وينعرض كبير مع زرار نسخ', async () => {
+  applySheetData({
+    categories: CATS,
+    items: [{ id: 'p-1', name: 'تورتة', category: 'c-1', price: 100, photo: '', unit: 'قطعة', rating: 0, desc: '' }],
+    offers: [], ads: [], settings: { delivery_fee: 25, vodafone_cash_number: '01098765432' }, orders: [],
+  });
+  const { dom, document, storage } = loadPage('vodafone-cash.html');
+  ready(storage);
+  await init({ document, storage, load: noLoad, navigate: () => {} });
+  assert.equal(document.querySelector('#pay-target').textContent.trim(), '01098765432');
+  assert.ok(document.querySelector('[data-action="copyNumber"]'), 'زرار نسخ الرقم موجود');
+  // jsdom ماعندهاش clipboard: بنحاكي أمر النسخ القديم عشان نتأكد إن الزرار بينفّذ.
+  document.execCommand = () => true;
+  click(dom, document.querySelector('[data-action="copyNumber"]'));
+  assert.equal(document.querySelector('#pay-copy-hint').hidden, false, 'رسالة النسخ ظهرت');
+});
+
+test('فودافون كاش: من غير رقم مسجل بيقولها بلطف وبيوصل للمحل', async () => {
+  applySheetData({
+    categories: CATS,
+    items: [{ id: 'p-1', name: 'تورتة', category: 'c-1', price: 100, photo: '', unit: 'قطعة', rating: 0, desc: '' }],
+    offers: [], ads: [], settings: { delivery_fee: 25 }, orders: [],
+  });
+  const { document, storage } = loadPage('vodafone-cash.html');
+  ready(storage);
+  await init({ document, storage, load: noLoad, navigate: () => {} });
+  assert.equal(document.querySelector('#pay-target'), null, 'مفيش رقم');
+  assert.match(document.querySelector('#pay').textContent, /الرقم لسه مش متسجل عند المحل/);
+  assert.match(document.querySelector('#pay a[target="_blank"]').getAttribute('href'), /wa\.me/);
 });

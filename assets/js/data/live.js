@@ -103,6 +103,9 @@ export function storeInfo() {
     logo: pick('shop_logo', STORE_FALLBACK.logo),
     address: pick('shop_address', STORE_FALLBACK.address),
     whatsapp: digits || normalizeWhatsapp(SOCIAL.whatsappNumber),
+    // أرقام التحويل بيكتبها صاحب المحل في إعدادات المتجر (تبويب «الإعدادات»)، وممكن تكون فاضية.
+    vodafoneCash: pick('vodafone_cash_number', ''),
+    instapay: pick('instapay_address', ''),
     // سعر التوصيل بيتحدد من صاحب المحل؛ لو مش متظبط بنقولها صريحة بدل رقم من عندنا.
     delivery: feeKnown ? fee : (demo ? STORE_FALLBACK.delivery : null),
     deliveryKnown: feeKnown || demo,

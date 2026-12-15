@@ -84,12 +84,12 @@ test('رسالة الواتساب: مقدمة ثم الاسم ثم التليف�
   assert.match(message, /طريقة الدفع: فودافون كاش/);
 });
 
-test('إنشاء الطلب: بيتحفظ بطريقة الدفع والإيصال وبينتهي في طلباتي', () => {
+test('إنشاء الطلب: بيتحفظ بطريقة الدفع والإيصال وبينتهي في طلباتي', async () => {
   seedData();
   const { document, storage } = loadPage('checkout.html');
   signedIn(storage);
   const done = [];
-  const result = submitOrder({ document, storage, onDone: (order) => done.push(order) }, 'instapay', {});
+  const result = await submitOrder({ document, storage, onDone: (order) => done.push(order) }, 'instapay');
   assert.equal(result.ok, true);
   assert.equal(done.length, 1);
   const order = done[0];
@@ -101,13 +101,13 @@ test('إنشاء الطلب: بيتحفظ بطريقة الدفع والإيصا
   assert.deepEqual(readCart(storage), [], 'السلة اتفضّت بعد الطلب');
 });
 
-test('إنشاء الطلب: الإيصال ورقم التحويل بيتحفظوا مع الطلب', () => {
+test('إنشاء الطلب: الإيصال ورقم التحويل بيتحفظوا مع الطلب', async () => {
   seedData();
   const { document, storage } = loadPage('checkout.html');
   signedIn(storage);
   const done = [];
   addToCart(storage, 'p-1', 1);
-  const result = submitOrder({ document, storage, onDone: (o) => done.push(o), receipt: { number: '01098765432', photo: 'data:image/png;base64,AAA', name: 'receipt.png' } }, 'vodafone');
+  const result = await submitOrder({ document, storage, onDone: (o) => done.push(o), receipt: { number: '01098765432', photo: 'data:image/png;base64,AAA', name: 'receipt.png' } }, 'vodafone');
   assert.equal(result.ok, true);
   const order = done[done.length - 1];
   assert.equal(order.transferNumber, '01098765432');
@@ -115,11 +115,11 @@ test('إنشاء الطلب: الإيصال ورقم التحويل بيتحفظ
   assert.equal(order.receiptName, 'receipt.png');
 });
 
-test('إنشاء الطلب: من غير تسجيل دخول مرفوض', () => {
+test('إنشاء الطلب: من غير تسجيل دخول مرفوض', async () => {
   seedData();
   const { document, storage } = loadPage('checkout.html');
   addToCart(storage, 'p-1', 1);
-  const result = submitOrder({ document, storage, onDone: () => {} }, 'cod');
+  const result = await submitOrder({ document, storage, onDone: () => {} }, 'cod');
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'auth');
 });

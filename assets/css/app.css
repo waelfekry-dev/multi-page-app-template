@@ -886,7 +886,10 @@ html, body { overscroll-behavior-y: contain; }
 .item-card.is-unavailable .card-foot { flex-wrap: wrap; row-gap: 6px; }
 
 /* رفع صورة الإيصال: الحقل الأصلي مخفي وزرار عربي بداله */
-.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+/* معاينة صورة التحويل بعد الاختيار */
+.pay-number { font-size: 26px; font-weight: 800; letter-spacing: .5px; text-align: center; margin: 10px 0 12px; color: var(--blue-1, #2f52b8); }
+.receipt-preview { display: block; max-width: 100%; margin-top: 10px; border-radius: 14px; box-shadow: 0 4px 14px rgba(18, 32, 74, .16); }
 
 /* أيقونات طرق الدفع */
 .pay-ico { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; color: #fff; flex: none; }

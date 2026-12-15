@@ -1,20 +1,8 @@
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
-import { PAY_METHODS, renderPayPage, submitOrder } from './pay-shared.js';
+import { PAY_METHODS, readReceipt, renderPayPage, submitOrder, wireCopyNumber, wireReceipt } from './pay-shared.js';
 
 const METHOD = 'instapay';
-
-// قراءة صورة الإيصال كـdata URL عشان تتحفظ مع الطلب.
-export function readReceipt(input) {
-  return new Promise((resolve) => {
-    const file = input && input.files && input.files[0];
-    if (!file) return resolve(null);
-    const reader = new FileReader();
-    reader.onload = () => resolve({ photo: String(reader.result || ''), name: file.name || '' });
-    reader.onerror = () => resolve(null);
-    reader.readAsDataURL(file);
-  });
-}
 
 export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
@@ -29,15 +17,8 @@ export async function init(env = {}) {
   if (skeleton) hideSkeleton(skeleton);
   const state = renderPayPage({ document: doc, storage, method: METHOD });
   if (!state) return null;
-  // اسم الصورة المختارة يظهر جنب الزرار بدل ما الحقل الإنجليزي يبان.
-  const receiptInput = doc.querySelector('#pay-receipt');
-  if (receiptInput) {
-    receiptInput.addEventListener('change', () => {
-      const label = doc.querySelector('#pay-receipt-name');
-      const file = receiptInput.files && receiptInput.files[0];
-      if (label) label.textContent = file ? `الصورة المختارة: ${file.name}` : 'مفيش صورة مختارة';
-    });
-  }
+  wireReceipt(doc);
+  wireCopyNumber(doc);
   doc.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-action="confirmPay"]');
     if (!button) return;
@@ -51,15 +32,13 @@ export async function init(env = {}) {
     }
     let receipt = {};
     if (info.needsReceipt) {
+      // صورة التحويل اختيارية: رفع الصور جوه تطبيق أندرويد مش مضمون، فالطلب بيكمّل برقم التحويل.
       const input = doc.querySelector('#pay-receipt');
       receipt = (await readReceipt(input)) || {};
-      if (!receipt.photo) {
-        if (err) err.textContent = 'ارفع صورة فاتورة التحويل.';
-        return;
-      }
     }
     if (err) err.textContent = '';
-    submitOrder({ document: doc, storage, navigate, receipt: { number, photo: receipt.photo, name: receipt.name } }, METHOD);
+    const result = await submitOrder({ document: doc, storage, navigate, receipt: { number, photo: receipt.photo, name: receipt.name } }, METHOD);
+    if (result && result.ok === false && err) err.textContent = '';
   });
   return state;
 }

@@ -4,7 +4,7 @@ import { boot, emptyState, escapeHtml, loadDelay, price, qtyLabel, renderBadges,
 import { prepareData } from '../data/live.js';
 import { cartLines, totals } from './cart.js';
 import { PAY_METHODS, payMethodFrom } from './pay-shared.js';
-import { PAYMENT_LABELS, isAddressConfirmed, readChosenPayment } from './checkout.js';
+import { PAYMENT_LABELS, choosePayment, isAddressConfirmed, readChosenPayment } from './checkout.js';
 
 export function renderPlaceOrder(env = {}) {
   const doc = env.document ?? globalThis.document;
@@ -96,7 +96,7 @@ export async function init(env = {}) {
   await load();
   hideSkeleton(skeleton);
   const chosen = payMethodFrom(env.search ?? (globalThis.location ? globalThis.location.search : ''));
-  if (chosen) storage.setItem(PAYMENT_KEY, chosen);
+  if (chosen) choosePayment(storage, chosen);
   const state = renderPlaceOrder({ document: doc, storage });
   doc.addEventListener('click', (event) => {
     const button = event.target.closest('[data-action]');
