@@ -279,11 +279,6 @@ export function registerServiceWorker(view) {
     nav.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((registration) => {
       if (registration && typeof registration.update === 'function') registration.update().catch(() => {});
     }).catch(() => {});
-    // امسح كاش المتصفح القديم (CacheStorage) عشان أي نسخة قديمة من الملفات تختفي.
-    const storage = view && view.caches;
-    if (storage && typeof storage.keys === 'function') {
-      storage.keys().then((keys) => Promise.all(keys.map((key) => storage.delete(key)))).catch(() => {});
-    }
     return true;
   } catch (error) {
     return false;
@@ -383,6 +378,7 @@ export function wireSocial(doc) {
 }
 
 export function boot(doc, storage, pageId, options = {}) {
+  if (doc && doc.documentElement) doc.documentElement.dataset.ready = '1';
   setActiveNav(doc, pageId);
   renderBrand(doc);
   renderStoreHeader(doc);

@@ -9,6 +9,34 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700;800&display=swap">
   <link rel="stylesheet" href="assets/css/app.css">
+  <script>
+    // حماية من الشاشة السوداء: لو الصفحة ما اشتغلتش أو حصل خطأ قبل الرسم، بتظهر رسالة عربية وزرار إعادة محاولة.
+    (function () {
+      var shown = false;
+      function show() {
+        if (shown || !document.body) return;
+        shown = true;
+        var box = document.createElement('div');
+        box.id = 'boot-error';
+        box.setAttribute('role', 'alert');
+        box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#eef2fb;padding:24px;font-family:system-ui,"Noto Sans Arabic",sans-serif;direction:rtl;text-align:center';
+        box.innerHTML = '<div style="background:#fff;border-radius:18px;padding:24px;max-width:420px;box-shadow:0 8px 20px rgba(18,32,74,.12)">'
+          + '<h1 style="font-size:19px;margin:0 0 8px;color:#12204a">تعذر تحميل المتجر</h1>'
+          + '<p style="color:#6b7a99;font-size:14px;margin:0 0 16px">اتأكد من اتصال النت وحاول تاني.</p>'
+          + '<button type="button" style="background:linear-gradient(135deg,#ffd36a,#f0a92c);color:#3a2600;font-weight:800;border:0;padding:12px 22px;border-radius:14px;font-size:15px">إعادة المحاولة</button></div>';
+        box.querySelector('button').addEventListener('click', function () { location.reload(); });
+        document.body.appendChild(box);
+      }
+      window.addEventListener('error', function (event) {
+        if (event && event.target && event.target.tagName === 'IMG') return;
+        show();
+      }, true);
+      window.addEventListener('unhandledrejection', function () { show(); });
+      setTimeout(function () {
+        if (document.documentElement.getAttribute('data-ready') !== '1') show();
+      }, 8000);
+    })();
+  </script>
 </head>
 <body data-page="delete-data">
   <div class="app">

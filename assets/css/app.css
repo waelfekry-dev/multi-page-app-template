@@ -749,7 +749,15 @@ details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
 .strip-phone:hover { background: rgba(107, 74, 0, .2); }
 
 /* الشريط الأصفر: النص ماركي بيتحرك من الشمال لليمين بسلاسة (RTL) */
-.strip-marquee { flex: 1; min-width: 0; overflow: hidden; }
+.strip-marquee {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  /* مهم: الصندوق ltr عشان المسار الأعرض من الصندوق يبدأ من الحرف الشمال،
+     وبكده الحركة السالبة بتدخل النص جوه الشاشة. من غيرها (RTL) المسار بيتثبت على اليمين
+     والنص كله بيطلع بره الصندوق فيفضل الشريط أصفر فاضي. */
+  direction: ltr;
+}
 .strip-track {
   --strip-shift: -50%;
   display: flex;

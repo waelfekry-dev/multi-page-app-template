@@ -16,3 +16,8 @@ test('حركة الشريط الأساسية موجودة', () => {
   assert.match(css, /@keyframes strip-marquee/);
   assert.match(css, /\.strip-track \{[^}]*animation: strip-marquee/);
 });
+
+test('صندوق الشريط ltr عشان النص يدخل جوه الشاشة مع الحركة السالبة', () => {
+  const rule = css.slice(css.indexOf('.strip-marquee'), css.indexOf('.strip-marquee') + 400);
+  assert.match(rule, /direction:\s*ltr/, 'من غير direction: ltr النص بيطلع بره الصندوق في RTL');
+});
