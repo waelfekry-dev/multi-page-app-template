@@ -1,5 +1,5 @@
 import { CATEGORIES } from '../data/categories.js';
-import { ITEMS } from '../data/items.js';
+import { ITEMS, findItem } from '../data/items.js';
 import { boot, escapeHtml, icon, loadDelay, railIconHtml, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
 import { liveAds, liveOffers, liveSettings, prepareData } from '../data/live.js';
 import { isActiveRow, offerScope } from '../data/sheet.js';
@@ -67,10 +67,32 @@ export function renderOfferSlides(doc, track, offers, categories = [], today = n
   active.forEach((offer) => {
     const { kind, target } = offerScope(offer);
     const category = (categories || []).find((entry) => target && (entry.id === target || entry.name === target));
+    // البانر لازم يفتح صفحة المنتج نفسه: بالكود لو موجود، وإلا بالاسم، وإلا اسم العرض نفسه.
+    const norm = (value) => String(value || '')
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/\s+/g, ' ')
+      .trim();
+    // مطابقة اسم المنتج: بالظبط الأول، وبعدها الأطول اللي اسمه جوه اسم العرض.
+    const byName = (value) => {
+      const text = norm(value);
+      if (!text) return null;
+      const exact = (ITEMS || []).find((item) => norm(item.name) === text);
+      if (exact) return exact;
+      return (ITEMS || [])
+        .filter((item) => {
+          const name = norm(item.name);
+          return name.length > 1 && (text.includes(name) || name.includes(text));
+        })
+        .sort((a, b) => String(b.name).length - String(a.name).length)[0] || null;
+    };
+    const product = (kind === 'item' && (findItem(target) || byName(target)))
+      || byName(offer.name)
+      || byName(target);
     let href = 'items.html';
     let page = 'items';
     if (kind === 'category' && category) { href = `category.html?id=${category.id}`; page = 'category'; }
-    else if (kind === 'item' && target) { href = `item.html?id=${encodeURIComponent(target)}`; page = 'item'; }
+    else if (product) { href = `item.html?id=${encodeURIComponent(product.id)}`; page = 'item'; }
     const slide = doc.createElement('a');
     slide.className = 'slide offer-slide' + (offer.photo ? ' has-img' : '');
     slide.href = href;

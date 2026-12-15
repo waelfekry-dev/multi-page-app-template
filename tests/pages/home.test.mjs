@@ -81,7 +81,7 @@ test('الرئيسية: بانرات العروض بالصورة والاسم و
   assert.equal(slides[0].getAttribute('href'), 'category.html?id=shoes', 'عرض القسم يروح لصفحة القسم');
   assert.equal(slides[1].getAttribute('href'), 'item.html?id=p-01', 'عرض الصنف يروح لصفحة الصنف');
   assert.match(slides[1].querySelector('.slide-badge').textContent, /100 ج\.م/);
-  assert.equal(slides[2].getAttribute('href'), 'items.html', 'عرض كل المتجر يروح للتشكيلة');
+  assert.equal(slides[2].getAttribute('href'), 'items.html', 'عرض كل المتجر بلا منتج مطابق يروح للتشكيلة');
   assert.match(slides[0].textContent, /اطلب دلوقتي/);
   assert.equal(document.querySelectorAll('#home-dots i').length, 3);
   assert.deepEqual([...document.querySelectorAll('#home-dots i')].map((dot) => dot.dataset.index), ['0', '1', '2'], 'الدوتس قابلة للضغط');
@@ -199,4 +199,34 @@ test('القايمة الجانبية: دايرة التصنيف بقت صورة
   const sharqi = links.find((a) => a.getAttribute('href') === 'category.html?id=4');
   assert.equal(sharqi.querySelector('.rail-ico.has-photo'), null, 'مفيش صورة للقسم اللي مفيهوش صور');
   assert.ok(sharqi.querySelector('.rail-ico svg'), 'فضلت الأيقونة');
+});
+
+test('الرئيسية: بانر العرض بيفتح صفحة المنتج نفسه مش القسم', async () => {
+  const cats = [...CATEGORIES];
+  const items = [...ITEMS];
+  applySheetData({
+    categories: [{ id: '7', name: 'التشكيله', icon: 'box', a: '#f9a8d4', b: '#ffffff' }],
+    items: [
+      { id: '72', name: 'كنافة كورنيه', category: '7', price: 100, rating: 4 },
+      { id: '31', name: 'كنافه', category: '7', price: 90, rating: 4 },
+    ],
+    offers: [
+      { id: 'a', name: 'كورنيه', kind: 'percent', value: 10, scope: 'صنف', target: '72', photo: '', status: 'مفعّل' },
+      { id: 'b', name: 'خصم الكنافه', kind: 'percent', value: 10, scope: 'كل المتجر', target: '', photo: '', status: 'مفعّل' },
+      { id: 'c', name: 'كنافه', kind: 'percent', value: 10, scope: 'كل المتجر', target: '', photo: '', status: 'مفعّل' },
+    ],
+    ads: [],
+    settings: {},
+  });
+  const { document, storage } = loadPage('index.html');
+  const result = await init({ document, storage, load: noLoad });
+  applySheetData({ categories: cats, items, ads: [], offers: [], settings: {} });
+
+  assert.equal(result.slides, 3);
+  const slides = [...document.querySelectorAll('#home-track .slide')];
+  assert.equal(slides[0].getAttribute('href'), 'item.html?id=72', 'العرض على صنف بيفتح صفحة الصنف');
+  assert.equal(slides[0].dataset.page, 'item');
+  assert.equal(slides[1].getAttribute('href'), 'item.html?id=31', 'اسم العرض جوه اسم منتج بيروح لصفحته');
+  assert.equal(slides[2].getAttribute('href'), 'item.html?id=31', 'اسم العرض بيطابق اسم منتج فيروح لصفحته');
+  assert.ok(slides[0].querySelector('.slide-cta'), 'زرار اطلب دلوقتي جوه البانر');
 });
