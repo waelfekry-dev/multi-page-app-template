@@ -17,7 +17,7 @@ export function unavailableInCart(storage) {
   return readCart(storage).filter((line) => {
     const item = findItem(line.id);
     return Boolean(item && item.unavailable);
-  });
+  }).map((line) => ({ ...line, item: findItem(line.id) }));
 }
 
 export function cartLines(storage) {
@@ -68,7 +68,8 @@ export function renderCart(env = {}) {
   const notice = doc.querySelector('#cart-unavailable');
   if (notice) {
     notice.hidden = dropped.length === 0;
-    notice.innerHTML = dropped.length === 0 ? '' : `<div class="summary" style="margin-bottom:12px"><div class="strong">أصناف بقت غير متوفرة</div><p class="muted small" style="margin:6px 0 0">${dropped.length} صنف في سلتك وقف دلوقتي واتشال من الطلب. <a href="unavailable.html" data-nav data-page="unavailable">شوف غير المتوفر</a></p></div>`;
+    const droppedNames = dropped.map((line) => line.item?.name).filter(Boolean).join('، ');
+    notice.innerHTML = dropped.length === 0 ? '' : `<div class="summary" style="margin-bottom:12px"><div class="strong">أصناف بقت غير متوفرة</div><p class="muted small" style="margin:6px 0 0">اتشال من سلتك: ${droppedNames}. باقي الأصناف زي ما هي تحت. <a href="unavailable.html" data-nav data-page="unavailable">شوف غير المتوفر</a></p></div>`;
   }
 
   if (lines.length === 0) {

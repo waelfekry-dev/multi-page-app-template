@@ -4,6 +4,7 @@ import { loadPage, click, noLoad } from '../helpers/dom.mjs';
 import { addToCart, readCart } from '../../assets/js/store.js';
 import { init, totals } from '../../assets/js/pages/cart.js';
 import { ITEMS } from '../../assets/js/data/items.js';
+import { applySheetData } from '../../assets/js/data/live.js';
 
 test('السلة: حالة فارغة عند عدم وجود عناصر', async () => {
   const { document, storage } = loadPage('cart.html');
@@ -60,4 +61,25 @@ test('السلة: صنف من غير سعر ما بيتكتبش 0.00 والتو�
   } finally {
     ITEMS.pop();
   }
+});
+
+test('السلة: التنبيه بيسمّي الصنف اللي اتشال مش بس عدده', async () => {
+  const { document, storage } = loadPage('cart.html');
+  const items = [
+    { id: 'p-a', name: 'إكلير', category: 'c-1', price: 0, photo: '', unit: 'قطعة', rating: 0, desc: '' },
+    { id: 'p-b', name: 'كحك العيد', category: 'c-1', price: 30, photo: '', unit: 'قطعة', rating: 0, desc: '' },
+  ];
+  applySheetData({ categories: [{ id: 'c-1', name: 'قسم', photo: '' }], items });
+  addToCart(storage, 'p-a', 2);
+  addToCart(storage, 'p-b', 1);
+  // الصنف وقف بعد ما كان في السلة.
+  applySheetData({ items: [items[0], { ...items[1], unavailable: true }] });
+  await init({ document, storage, load: noLoad });
+  const notice = document.querySelector('#cart-unavailable');
+  assert.equal(notice.hidden, false);
+  assert.match(notice.textContent, /كحك العيد/);
+  assert.doesNotMatch(notice.textContent, /إكلير/, 'الصنف المتوفر مذكورش في تنبيه الإزالة');
+  const names = [...document.querySelectorAll('#cart-lines .title')].map((n) => n.textContent);
+  assert.ok(!names.some((n) => /كحك العيد/.test(n)), 'الصنف غير المتوفر مابقاش في السلة');
+  assert.ok(names.some((n) => n.includes('إكلير')), 'الصنف المتوفر فضل في السلة');
 });

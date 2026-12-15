@@ -29,6 +29,15 @@ export async function init(env = {}) {
   if (skeleton) hideSkeleton(skeleton);
   const state = renderPayPage({ document: doc, storage, method: METHOD });
   if (!state) return null;
+  // اسم الصورة المختارة يظهر جنب الزرار بدل ما الحقل الإنجليزي يبان.
+  const receiptInput = doc.querySelector('#pay-receipt');
+  if (receiptInput) {
+    receiptInput.addEventListener('change', () => {
+      const label = doc.querySelector('#pay-receipt-name');
+      const file = receiptInput.files && receiptInput.files[0];
+      if (label) label.textContent = file ? `الصورة المختارة: ${file.name}` : 'مفيش صورة مختارة';
+    });
+  }
   doc.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-action="confirmPay"]');
     if (!button) return;

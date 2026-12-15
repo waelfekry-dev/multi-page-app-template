@@ -105,9 +105,9 @@
 | `notifications.html` | تعليم الكل كمقروء | إجراء داخل الصفحة | `markAllRead()` | `assets/js/pages/notifications.js` |
 | `order.html` | دخول | رابط صفحة | `login.html?next=orders.html` | `order.html` |
 | `orders.html` | دخول | رابط صفحة | `login.html?next=orders.html` | `orders.html` |
-| `payment-method.html` | ◆دفع عن طريق فودافون كاشحوّل المبلغ وارفع صورة التحويل‹ | رابط صفحة | `vodafone-cash.html?method=vodafone` | `payment-method.html` |
-| `payment-method.html` | ◆دفع عن طريق انستا بايحوّل المبلغ وارفع صورة التحويل‹ | رابط صفحة | `instapay.html?method=instapay` | `payment-method.html` |
-| `payment-method.html` | ◆الدفع عند الاستلامتدفع للمندوب لما الطلب يوصل‹ | رابط صفحة | `cod.html?method=cod` | `payment-method.html` |
+| `payment-method.html` | دفع عن طريق فودافون كاشحوّل المبلغ وارفع صورة التحويل‹ | رابط صفحة | `vodafone-cash.html?method=vodafone` | `payment-method.html` |
+| `payment-method.html` | دفع عن طريق انستا بايحوّل المبلغ وارفع صورة التحويل‹ | رابط صفحة | `instapay.html?method=instapay` | `payment-method.html` |
+| `payment-method.html` | الدفع عند الاستلامتدفع للمندوب لما الطلب يوصل‹ | رابط صفحة | `cod.html?method=cod` | `payment-method.html` |
 | `privacy.html` | حذف البيانات | رابط صفحة | `delete-data.html` | `privacy.html` |
 | `search.html` |  | رابط صفحة | `item.html` | `search.html` |
 | `search.html` | مسح | إجراء داخل الصفحة | `clearSearch()` | `assets/js/pages/search.js` |

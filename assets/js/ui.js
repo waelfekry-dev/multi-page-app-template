@@ -388,8 +388,33 @@ export function wireSocial(doc) {
   return true;
 }
 
+// عنوان الهيدر: لو مش داخل في السطر بنصغّره لحد ما يدخل، بدل ما يتقص.
+export function fitTopbarTitle(doc) {
+  const title = doc && doc.querySelector('.topbar-title');
+  if (!title || typeof doc.defaultView?.getComputedStyle !== 'function') return 0;
+  const max = 17;
+  const min = 11;
+  let size = max;
+  title.style.fontSize = `${size}px`;
+  let guard = 0;
+  while (size > min && title.scrollWidth > title.clientWidth + 1 && guard < 20) {
+    size -= 0.5;
+    title.style.fontSize = `${size}px`;
+    guard += 1;
+  }
+  return size;
+}
+
 export function boot(doc, storage, pageId, options = {}) {
   if (doc && doc.documentElement) doc.documentElement.dataset.ready = '1';
+  fitTopbarTitle(doc);
+  // الخط العربي بيوصل بعد الرسم، فبنعيد الضبط لما يجهز وكمان بعد تحميل الصفحة.
+  if (doc.fonts && doc.fonts.ready && typeof doc.fonts.ready.then === 'function') {
+    doc.fonts.ready.then(() => fitTopbarTitle(doc)).catch(() => {});
+  }
+  if (doc.defaultView && typeof doc.defaultView.addEventListener === 'function') {
+    doc.defaultView.addEventListener('load', () => fitTopbarTitle(doc));
+  }
   setActiveNav(doc, pageId);
   renderBrand(doc);
   renderStoreHeader(doc);

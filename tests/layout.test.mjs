@@ -5,6 +5,7 @@ import path from 'node:path';
 import { ROOT } from './helpers/dom.mjs';
 
 const css = readFileSync(path.join(ROOT, 'assets', 'css', 'app.css'), 'utf8');
+const ui = readFileSync(path.join(ROOT, 'assets', 'js', 'ui.js'), 'utf8');
 
 function block(selector) {
   const start = css.indexOf(`${selector} {`);
@@ -34,4 +35,13 @@ test('للجوال والكمبيوتر بُعدان مختلفان لشريط �
 
 test('العناصر المخفية بـhidden لا يظهرها CSS', () => {
   assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/, 'لا توجد قاعدة [hidden]');
+});
+
+test('عنوان الهيدر: مفيش قص بالنقط، وفي دالة بتصغّر الخط لو العنوان طويل', () => {
+  const rule = css.match(/\.topbar-title\s*\{[^}]*\}/)?.[0] || '';
+  assert.ok(rule, 'قاعدة .topbar-title موجودة');
+  assert.doesNotMatch(rule, /text-overflow:\s*ellipsis/, 'العنوان مش بيتقص بنقط');
+  assert.doesNotMatch(rule, /overflow:\s*hidden/, 'العنوان مش مخفي');
+  assert.match(ui, /export function fitTopbarTitle/, 'دالة ضبط حجم العنوان موجودة');
+  assert.match(ui, /fitTopbarTitle\(doc\)/, 'الضبط بيتنفذ مع boot');
 });

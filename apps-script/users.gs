@@ -121,7 +121,7 @@ function createOrder(params) {
         '',
         '',
         String(params.transfer_number || ''),
-        String(params.receipt_url || '')
+        String(receiptUrl || params.receipt_url || '')
       ];
     });
     // تنسيق نصي عشان رقم الموبايل يحتفظ بالصفر الأول.

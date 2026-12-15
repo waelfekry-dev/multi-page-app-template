@@ -117,7 +117,7 @@ html { scroll-padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 28px); }
   border-radius: 0 0 26px 26px;
   box-shadow: 0 10px 24px rgba(18, 32, 74, .22);
 }
-.topbar-title { flex: 1; min-width: 0; font-size: 17px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar-title { flex: 1; min-width: 0; font-size: clamp(13px, 4.3vw, 17px); color: #fff; white-space: nowrap; overflow: visible; text-overflow: clip; text-align: center; }
 .topbar-actions { display: flex; gap: 8px; }
 
 .brand {
@@ -881,4 +881,18 @@ html, body { overscroll-behavior-y: contain; }
 
 /* صنف غير متوفر: شارة واضحة بدل زرار الإضافة + عنوان صفحة أطول من المساحة */
 .item-card.is-unavailable .card-foot { flex-wrap: wrap; row-gap: 6px; }
-body[data-page="unavailable"] .topbar-title { font-size: 15px; }
+
+/* رفع صورة الإيصال: الحقل الأصلي مخفي وزرار عربي بداله */
+.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* أيقونات طرق الدفع */
+.pay-ico { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; color: #fff; flex: none; }
+.pay-ico svg { width: 20px; height: 20px; }
+.pay-ico--vf { background: linear-gradient(135deg, #e60000, #b30000); }
+.pay-ico--ip { background: linear-gradient(135deg, #2b3ea8, #5b2bb8); }
+.pay-ico--cod { background: linear-gradient(135deg, #1f8f4e, #12683a); }
+
+/* صفحات الدفع: الزرار الأخير مايتغطاش بالشريط السفلي */
+body[data-page="vodafone-cash"] main,
+body[data-page="instapay"] main,
+body[data-page="cod"] main { padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 120px); }

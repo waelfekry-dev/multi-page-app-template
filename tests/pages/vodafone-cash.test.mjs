@@ -34,7 +34,7 @@ test('فودافون كاش: بيعرض الفاتورة والعنوان وحق
   assert.match(box, /ميت الديبة/);
   assert.ok(document.querySelector('#pay-number'), 'حقل رقم التحويل');
   assert.ok(document.querySelector('#pay-receipt'), 'حقل صورة التحويل');
-  assert.match(document.querySelector('#pay-receipt').closest('.field').textContent, /وضع فاتورة التحويل/);
+  assert.match(document.querySelector('#pay-receipt').closest('.field').textContent, /صورة التحويل/);
 });
 
 test('فودافون كاش: مفيش طلب من غير رقم تحويل صح', async () => {
@@ -67,4 +67,18 @@ test('فودافون كاش: مش مسجل دخول = بوابة تسجيل ال
   const state = await init({ document, storage, load: noLoad, navigate: () => {} });
   assert.equal(state, null);
   assert.equal(document.querySelector('#pay-gate').hidden, false);
+});
+
+test('فودافون كاش: رفع الإيصال زرار عربي والحقل الإنجليزي مخفي', async () => {
+  seed();
+  const { document, storage } = loadPage('vodafone-cash.html');
+  ready(storage);
+  await init({ document, storage, load: noLoad, navigate: () => {} });
+  const field = document.querySelector('#pay-receipt').closest('.field');
+  const button = field.querySelector('label.btn[for="pay-receipt"]');
+  assert.ok(button, 'زرار رفع الإيصال موجود');
+  assert.match(button.textContent, /ارفع صورة التحويل/);
+  assert.match(field.textContent, /مفيش صورة مختارة/);
+  // الحقل الأصلي لازم يبقى مخفي عشان مايظهرش "Choose File / No file chosen" بالإنجليزي.
+  assert.match(document.querySelector('#pay-receipt').className, /file-input/);
 });

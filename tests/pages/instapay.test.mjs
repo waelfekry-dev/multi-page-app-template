@@ -31,5 +31,5 @@ test('انستا باي: الصفحة فيها رقم التحويل ورفع ا
   assert.match(box, /انستا باي/);
   assert.match(box, /تورتة/);
   assert.ok(document.querySelector('#pay-number'));
-  assert.match(document.querySelector('#pay-receipt').closest('.field').textContent, /وضع فاتورة التحويل/);
+  assert.match(document.querySelector('#pay-receipt').closest('.field').textContent, /صورة التحويل/);
 });
