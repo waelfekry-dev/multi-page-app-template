@@ -61,6 +61,39 @@ export function renderOrderWhatsapp(env = {}) {
   return { ok: true, lines: lines.length, method, complete, message };
 }
 
+// نسخ نص الرسالة: الحل اللي بيشتغل من جوه التطبيق حتى لو الويب فيو مش بيفتح واتساب.
+export function copyMessage(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const view = doc.defaultView || globalThis;
+  const box = doc.querySelector('#ow-message');
+  const text = box ? box.textContent : '';
+  const hint = doc.querySelector('#ow-copy-hint');
+  const done = () => { if (hint) hint.hidden = false; };
+  const clipboard = (env.navigator || view.navigator || {}).clipboard;
+  if (clipboard && typeof clipboard.writeText === 'function') {
+    return clipboard.writeText(text).then(() => { done(); return { ok: true, via: 'clipboard' }; }).catch(() => copyFallback(doc, text, done));
+  }
+  return Promise.resolve(copyFallback(doc, text, done));
+}
+
+function copyFallback(doc, text, done) {
+  try {
+    const field = doc.createElement('textarea');
+    field.value = text;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.top = '-1000px';
+    doc.body.appendChild(field);
+    field.select();
+    const ok = typeof doc.execCommand === 'function' && doc.execCommand('copy');
+    field.remove();
+    if (ok) done();
+    return { ok: Boolean(ok), via: 'execCommand' };
+  } catch (error) {
+    return { ok: false, via: 'none' };
+  }
+}
+
 export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
@@ -71,6 +104,11 @@ export async function init(env = {}) {
   showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
   await load();
   hideSkeleton(skeleton);
+  doc.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action]');
+    if (!button) return;
+    if (button.dataset.action === 'copyMessage') copyMessage({ document: doc, navigator: env.navigator });
+  });
   return renderOrderWhatsapp({ document: doc, storage });
 }
 
