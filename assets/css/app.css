@@ -588,7 +588,7 @@ html { scroll-padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 28px); }
 .cart-line .thumb { margin: 0; border-radius: 12px; border-width: 1px; }
 .qty { display: inline-flex; align-items: center; gap: 2px; border-radius: 999px; background: var(--surface-2); padding: 2px; }
 .qty button { width: 30px; height: 30px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font-size: 17px; font-weight: 800; cursor: pointer; }
-.qty .val { min-width: 26px; text-align: center; font-weight: 800; font-size: 14px; }
+.qty .val { min-width: 26px; text-align: center; font-weight: 800; font-size: 14px; white-space: nowrap; }
 
 .summary { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-card); padding: 16px; display: grid; gap: 10px; }
 .summary .line { display: flex; justify-content: space-between; font-size: 14px; color: var(--ink); }
