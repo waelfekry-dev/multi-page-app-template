@@ -51,11 +51,11 @@ test('الرئيسية: الشريط الأصفر بيعرض نصوص الإعل
   assert.equal(result.strip.count, 2);
   const strip = document.querySelector('#home-strip');
   assert.equal(strip.hidden, false);
-  const first = strip.querySelector('[data-field="strip-text"]').textContent;
+  const first = strip.querySelector('.strip-item').textContent;
   assert.match(first, /توصيل مجاني فوق 200 جنيه/);
   assert.match(first, /خصم على الكنافة/);
   assert.ok(first.indexOf('توصيل مجاني') < first.indexOf('خصم على الكنافة'), 'الترتيب زي الشيت');
-  assert.equal(strip.querySelectorAll('.strip-item').length, 1, 'نسخة واحدة بس من النص — مفيش تكرار ماركي');
+  assert.equal(strip.querySelectorAll('.strip-item').length, 2, 'نسختين من النص للحركة المستمرة');
 });
 
 test('الرئيسية: بانرات العروض بالصورة والاسم وقيمة الخصم وبتوصل للصنف أو القسم', async () => {

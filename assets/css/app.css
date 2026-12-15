@@ -752,6 +752,22 @@ details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
   -webkit-overflow-scrolling: touch;
 }
 .strip-marquee::-webkit-scrollbar { display: none; }
+
+/* حركة الشريط: نسختين من النص بتتحركوا بنعومة وبترجعوا لنفس النقطة. */
+.strip-track.strip-run {
+  animation: stripScroll var(--strip-dur, 18s) linear infinite;
+  will-change: transform;
+}
+@keyframes stripScroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(50%); }
+}
+/* وقفة لما المستخدم يلمس الشريط أو يقف عليه. */
+.strip:hover .strip-track.strip-run,
+.strip-marquee:active .strip-track.strip-run { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .strip-track.strip-run { animation: none !important; }
+}
 .strip-track {
   display: flex;
   width: max-content;

@@ -131,21 +131,36 @@ export function renderDots(doc, container, count) {
   return count;
 }
 
-// الشريط الأصفر ماركي: بنكرر النص كفاية عشان اللف يبقى سلس من غير قطع.
+// الشريط الأصفر ماركي: نسختين من النص ونحرّكهم بسلاسة من غير قطع، بسرعة هادية.
 export function wireMarquee(doc, strip, text) {
-  // الشريط نص ثابت في سطر واحد: نسخة واحدة بس، مفيش نسخ متكررة ولا حركة،
-  // فمفيش كلام متقطّع. الطويل بيتسحب بالإصبع أو بيتقص بنقط.
   const box = strip && strip.querySelector('.strip-marquee');
   const track = strip && strip.querySelector('[data-field="strip-track"]');
-  const first = track && track.querySelector('[data-field="strip-text"]');
-  if (!box || !track || !first) return 0;
-  first.textContent = text;
-  [...track.querySelectorAll('.strip-item')].slice(1).forEach((item) => item.remove());
-  track.style.animation = 'none';
-  track.style.transform = 'none';
+  if (!box || !track) return 0;
+  const clean = String(text == null ? '' : text).trim();
+  if (!clean) { track.innerHTML = ''; track.classList.remove('strip-run'); return 0; }
+  // نسختين بالظبط: الحركة بتبدأ من أول النص وبترجع لنفس النقطة بالظبط.
+  track.innerHTML = '';
+  for (let i = 0; i < 2; i += 1) {
+    const item = doc.createElement('span');
+    item.className = 'strip-item';
+    item.textContent = clean;
+    if (i > 0) item.setAttribute('aria-hidden', 'true');
+    track.appendChild(item);
+  }
+  const reduce = globalThis.matchMedia && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) {
+    // احترام إعداد تقليل الحركة: نص ثابت في سطر واحد.
+    track.classList.remove('strip-run');
+    track.style.removeProperty('--strip-dur');
+    return 1;
+  }
+  track.classList.add('strip-run');
+  // السرعة: 42 بكسل في الثانية — بتلف النص من غير ما يبقى سريع أو مزعج.
+  const width = (track.scrollWidth || 0) / 2;
+  const seconds = Math.max(8, Math.round(width / 42));
+  track.style.setProperty('--strip-dur', seconds + 's');
   return 1;
 }
-
 
 // البانرات: كاروسيل بيتحرك بـtransform، بانر بعد بانر، ويرجع للأول، وبيقف لما المستخدم يلمسه.
 export function wireCarousel(doc, slider, track, dots, options = {}) {
@@ -211,7 +226,9 @@ export function wireCarousel(doc, slider, track, dots, options = {}) {
     });
   }
   apply();
-  start();
+  // إعداد تقليل الحركة في النظام: مفيش تقليب تلقائي، المستخدم بيقلّب بنفسه.
+  const reduceMotion = globalThis.matchMedia && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduceMotion) start();
   return true;
 }
 
