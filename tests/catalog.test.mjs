@@ -107,3 +107,28 @@ test('الإعدادات: المتجر مربوط بكتالوج الـAPI وم�
   assert.equal(DATA.orders, undefined, 'ممنوع يفضل رابط تبويب الطلبات');
   assert.equal(DATA.products, undefined, 'المنتجات بقت من الـAPI');
 });
+
+test('الكتالوج: صور الصنف بتوصل بالترتيب وبحد أقصى ٤ صور', () => {
+  const payload = {
+    ok: true,
+    data: {
+      items: [
+        { code: '5', name: 'تورتة', category: '3', price: '100', imageUrl: 'https://img/a.jpg', images: ['https://img/a.jpg', 'https://img/b.jpg', 'https://img/c.jpg'] },
+        { code: '6', name: 'بسكويت', category: '3', price: '50', imageUrl: 'https://img/one.jpg', images: [] },
+        { code: '7', name: 'كحك', category: '3', price: '70', imageUrl: '', images: ['https://img/1.jpg', 'https://img/2.jpg', 'https://img/3.jpg', 'https://img/4.jpg', 'https://img/5.jpg'] },
+      ],
+      categories: [{ code: '3', name: 'حلويات', icon: 'box', color1: '#fde68a', color2: '#fff' }],
+      offers: [], ads: [], settings: {},
+    },
+  };
+  const data = mapCatalog(payload);
+  const cake = data.items.find((item) => item.id === '5');
+  assert.equal(cake.photo, 'https://img/a.jpg', 'الصورة الأساسية هي أول صورة');
+  assert.deepEqual(cake.photos, ['https://img/a.jpg', 'https://img/b.jpg', 'https://img/c.jpg']);
+  const biscuit = data.items.find((item) => item.id === '6');
+  assert.equal(biscuit.photo, 'https://img/one.jpg');
+  assert.equal(biscuit.photos, undefined, 'صنف بصورة واحدة زي الأول');
+  const kahk = data.items.find((item) => item.id === '7');
+  assert.equal(kahk.photos.length, 4, 'بحد أقصى ٤ صور');
+  assert.equal(kahk.photo, 'https://img/1.jpg');
+});

@@ -898,3 +898,10 @@ html, body { overscroll-behavior-y: contain; }
 body[data-page="vodafone-cash"] main,
 body[data-page="instapay"] main,
 body[data-page="cod"] main { padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 120px); }
+
+/* صور الصنف: الصف اللي تحت الصورة الكبيرة */
+.photo-row { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; }
+.photo-thumb { flex: none; width: 64px; height: 64px; padding: 0; border-radius: 14px; overflow: hidden; border: 2px solid transparent; background: rgba(0,0,0,.04); scroll-snap-align: start; cursor: pointer; }
+.photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-thumb.is-active { border-color: #d4a017; }
+.photo-thumb:focus-visible { outline: 2px solid #d4a017; outline-offset: 2px; }

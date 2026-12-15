@@ -8,6 +8,44 @@ export function readId(search) {
   return new URLSearchParams(search || '').get('id');
 }
 
+// صور الصنف: الأساسية كبيرة، والباقي صف صور تحت clinك عليها تكبّرها. صنف بصورة واحدة زي الأول بالظبط.
+export function itemPhotos(item) {
+  const photos = Array.isArray(item.photos) ? item.photos.filter(Boolean) : [];
+  if (photos.length > 0) return photos.slice(0, 4);
+  return item.photo ? [item.photo] : [];
+}
+
+export function galleryMarkup(item, category) {
+  const photos = itemPhotos(item);
+  if (photos.length === 0) {
+    return `<div class="thumb lg" style="${thumbStyle(category)}">${icon(category.icon)}</div>`;
+  }
+  const main = `<div class="thumb lg" style="${thumbStyle(category)}"><img class="thumb-img" id="item-photo" src="${escapeHtml(photos[0])}" alt="${escapeHtml(item.name)}" referrerpolicy="no-referrer" loading="eager"></div>`;
+  if (photos.length === 1) return main;
+  const thumbs = photos.map((url, index) => (
+    `<button class="photo-thumb${index === 0 ? ' is-active' : ''}" type="button" data-action="showPhoto" data-src="${escapeHtml(url)}" aria-label="صورة ${index + 1}" aria-pressed="${index === 0 ? 'true' : 'false'}">`
+    + `<img src="${escapeHtml(url)}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async"></button>`
+  )).join('');
+  return `${main}<div class="photo-row" role="group" aria-label="صور الصنف">${thumbs}</div>`;
+}
+
+// تبديل الصورة الكبيرة من الصور الصغيرة.
+export function showPhoto(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const button = env.button || (env.target && env.target.closest('[data-action="showPhoto"]'));
+  if (!button) return false;
+  const src = button.getAttribute('data-src') || '';
+  const main = doc.querySelector('#item-photo');
+  if (!src || !main) return false;
+  main.src = src;
+  doc.querySelectorAll('.photo-thumb').forEach((thumb) => {
+    const active = thumb === button;
+    thumb.classList.toggle('is-active', active);
+    thumb.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  return true;
+}
+
 export function renderItem(doc, item, category, storage) {
   const box = doc.querySelector('#item');
   // الوحدة تحدد خطوة الكمية: الأصناف بالكيلو تبدأ من نص كيلو.
@@ -18,7 +56,7 @@ export function renderItem(doc, item, category, storage) {
   const fav = isFavorite(storage, item.id);
   box.dataset.state = 'found';
   box.innerHTML = [
-    `<div class="thumb lg" style="${thumbStyle(category)}">${item.photo ? `<img class="thumb-img" src="${escapeHtml(item.photo)}" alt="${escapeHtml(item.name)}" referrerpolicy="no-referrer">` : icon(category.icon)}</div>`,
+    galleryMarkup(item, category),
     '<div class="stack-sm" style="margin-top:14px">',
     `<div class="row-between"><h2>${escapeHtml(item.name)}</h2>${stars(item.rating)}</div>`,
     `<p class="muted small">${escapeHtml(category.name)}${item.unit === 'كيلو' ? ' · الوحدة: كيلو' : ''}</p>`,
@@ -137,6 +175,7 @@ export async function init(env = {}) {
     if (action === 'decQty') decQty({ document: doc });
     if (action === 'addToCartFromDetail') addToCartFromDetail({ document: doc, storage }, button.dataset.id);
     if (action === 'toggleFavoriteFromDetail') toggleFavoriteFromDetail({ document: doc, storage }, button.dataset.id);
+    if (action === 'showPhoto') showPhoto({ document: doc, button });
   });
   return { item: item.id };
 }

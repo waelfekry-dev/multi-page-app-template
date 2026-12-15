@@ -140,6 +140,8 @@ export function photoUrl(value) {
 }
 
 export const DELIVERY_FEE = 25;
+// أقصى عدد صور للصنف الواحد في المتجر.
+export const MAX_ITEM_PHOTOS = 4;
 
 export class SheetError extends Error {
   constructor(kind, problems) {
@@ -242,6 +244,12 @@ export function mapProducts(objects, categories) {
     const oldPrice = toNumber(row.old_price, `العنصر ${row.id} السعر القديم`, 'products', problems);
     const rating = toNumber(row.rating, `العنصر ${row.id} التقييم`, 'products', problems);
     if (rating !== null && rating > 5) problems.push(`العنصر ${row.id}: التقييم أكبر من ٥`);
+    // صور الصنف: الأساسية الأول، وبعدها الباقي بلا تكرار، وبحد أقصى 4 صور.
+    const photos = [];
+    [row.photo, ...(row.images || [])].forEach((raw) => {
+      const url = photoUrl(raw);
+      if (url && !photos.includes(url) && photos.length < MAX_ITEM_PHOTOS) photos.push(url);
+    });
     return {
       id: row.id,
       name: row.name,
@@ -251,7 +259,8 @@ export function mapProducts(objects, categories) {
       rating: rating === null ? 0 : rating,
       desc: row.description || '',
       unit: unitOf(row.unit),
-      photo: photoUrl(row.photo),
+      photo: photos[0] || '',
+      ...(photos.length > 1 ? { photos } : {}),
       ...(isItemUnavailable(row) ? { unavailable: true } : {}),
     };
   });
@@ -502,6 +511,8 @@ export function catalogRows(payload) {
       description: String(row.description || ''),
       unit: String(row.unit || ''),
       photo: String(row.imageUrl || ''),
+      // صور الصنف من خدمة المنتجات: أول صورة هي الأساسية، وباقي الصور تظهر عند فتح الصنف.
+      images: Array.isArray(row.images) ? row.images.map((url) => String(url || '')) : [],
       // حالة التوفر من خدمة المنتجات: "1" متوفر، "0" غير متوفر، وفاضي = متوفر.
       available: row.available == null ? '' : String(row.available),
     };

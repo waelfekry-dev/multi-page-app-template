@@ -4,6 +4,7 @@ import { loadPage, click, noLoad } from '../helpers/dom.mjs';
 import { readCart, readFavorites } from '../../assets/js/store.js';
 import { findItem } from '../../assets/js/data/items.js';
 import { init } from '../../assets/js/pages/item.js';
+import { applySheetData } from '../../assets/js/data/live.js';
 
 test('تفاصيل العنصر: تفتح العنصر من الرابط مباشرة', async () => {
   const { document, storage } = loadPage('item.html');
@@ -42,4 +43,56 @@ test('تفاصيل العنصر: رقم غير موجود يعطي رسالة', 
   assert.equal(result.item, null);
   assert.equal(document.querySelector('#item').dataset.state, 'missing');
   assert.match(document.querySelector('#item').textContent, /العنصر غير موجود/);
+});
+
+test('تفاصيل العنصر: ٣ صور تظهر كلها والصورة الكبيرة تتغير بالضغط', async () => {
+  const { dom, document, storage } = loadPage('item.html');
+  const photos = ['https://img/a.jpg', 'https://img/b.jpg', 'https://img/c.jpg'];
+  applySheetData({
+    categories: [{ id: 'c-1', name: 'حلويات', photo: '' }],
+    items: [{ id: 'p-05', name: 'تورتة', category: 'c-1', price: 100, photo: photos[0], photos, unit: 'قطعة', rating: 0, desc: '' }],
+  });
+  await init({ document, storage, load: noLoad, search: '?id=p-05' });
+  const main = document.querySelector('#item-photo');
+  assert.ok(main, 'الصورة الكبيرة موجودة');
+  assert.equal(main.getAttribute('src'), photos[0]);
+  const thumbs = [...document.querySelectorAll('.photo-thumb')];
+  assert.equal(thumbs.length, 3, 'كل الصور ظاهرة تحت الصورة الكبيرة');
+  assert.deepEqual(thumbs.map((t) => t.querySelector('img').getAttribute('src')), photos);
+  assert.equal(thumbs[0].getAttribute('aria-pressed'), 'true');
+  click(dom, thumbs[2]);
+  assert.equal(document.querySelector('#item-photo').getAttribute('src'), photos[2], 'الصورة الكبيرة اتغيرت');
+  assert.equal(thumbs[2].getAttribute('aria-pressed'), 'true');
+  assert.equal(thumbs[0].getAttribute('aria-pressed'), 'false');
+});
+
+test('تفاصيل العنصر: صنف بصورة واحدة مايعملش صف صور', async () => {
+  const { document, storage } = loadPage('item.html');
+  applySheetData({
+    categories: [{ id: 'c-1', name: 'حلويات', photo: '' }],
+    items: [{ id: 'p-05', name: 'تورتة', category: 'c-1', price: 100, photo: 'https://img/one.jpg', unit: 'قطعة', rating: 0, desc: '' }],
+  });
+  await init({ document, storage, load: noLoad, search: '?id=p-05' });
+  assert.equal(document.querySelectorAll('.photo-thumb').length, 0);
+  assert.equal(document.querySelector('#item-photo').getAttribute('src'), 'https://img/one.jpg');
+});
+
+test('كروت الأصناف: بتعرض الصورة الأساسية بس حتى لو الصنف له ٣ صور', async () => {
+  const { document, storage } = loadPage('items.html');
+  applySheetData({
+    categories: [{ id: 'c-1', name: 'حلويات', photo: '' }],
+    items: [{
+      id: 'p-05', name: 'تورتة', category: 'c-1', price: 100,
+      photo: 'https://img/a.jpg',
+      photos: ['https://img/a.jpg', 'https://img/b.jpg', 'https://img/c.jpg'],
+      unit: 'قطعة', rating: 0, desc: '',
+    }],
+  });
+  const { init: initItems } = await import('../../assets/js/pages/items.js');
+  await initItems({ document, storage, load: noLoad });
+  const cards = [...document.querySelectorAll('#items .item-card, .item-card')];
+  assert.ok(cards.length >= 1, 'فيه كارت للصنف');
+  const images = cards.flatMap((card) => [...card.querySelectorAll('img')]);
+  assert.equal(images.length, 1, 'الكارت فيه صورة واحدة بس');
+  assert.equal(images[0].getAttribute('src'), 'https://img/a.jpg');
 });
