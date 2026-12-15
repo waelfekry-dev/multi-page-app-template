@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.content.ActivityNotFoundException;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -14,6 +15,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -43,6 +45,10 @@ public class MainActivity extends Activity {
     private TextView chip;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String versionName = "1.0.0";
+    // منتقي الملفات: من غيره <input type="file"> ما بيفتحش حاجة جوه التطبيق (رفع صورة التحويل).
+    private static final int REQUEST_FILE_CHOOSER = 4201;
+    private ValueCallback<Uri[]> fileCallback;
+    private Uri cameraOutputUri;
     private int versionCode = 1;
 
     @Override
@@ -61,7 +67,30 @@ public class MainActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setUserAgentString(settings.getUserAgentString() + " Shell/" + versionName + " (" + versionCode + ")");
         web.setWebViewClient(new WebViewClient());
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (fileCallback != null) {
+                    fileCallback.onReceiveValue(null);
+                }
+                fileCallback = callback;
+                try {
+                    Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("image/*");
+                    String[] accepted = params != null ? params.getAcceptTypes() : null;
+                    if (accepted != null && accepted.length > 0 && accepted[0] != null && accepted[0].contains("image")) {
+                        intent.setType("image/*");
+                    }
+                    startActivityForResult(Intent.createChooser(intent, "اختار صورة التحويل"), REQUEST_FILE_CHOOSER);
+                    return true;
+                } catch (ActivityNotFoundException error) {
+                    fileCallback = null;
+                    toast("مفيش تطبيق بيفتح الصور على الجهاز");
+                    return false;
+                }
+            }
+        });
         web.loadUrl(START_URL);
         root.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -253,6 +282,30 @@ public class MainActivity extends Activity {
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
         toast("تثبيت الإصدار " + remoteName);
         startActivity(intent);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQUEST_FILE_CHOOSER) {
+            Uri[] result = null;
+            if (resultCode == RESULT_OK && data != null) {
+                if (data.getData() != null) {
+                    result = new Uri[] { data.getData() };
+                } else if (data.getClipData() != null) {
+                    int count = data.getClipData().getItemCount();
+                    result = new Uri[count];
+                    for (int i = 0; i < count; i += 1) {
+                        result[i] = data.getClipData().getItemAt(i).getUri();
+                    }
+                }
+            }
+            if (fileCallback != null) {
+                fileCallback.onReceiveValue(result);
+                fileCallback = null;
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     @Override

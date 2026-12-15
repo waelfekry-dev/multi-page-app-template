@@ -1,6 +1,6 @@
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
-import { PAY_METHODS, readReceipt, renderPayPage, submitOrder, wireCopyNumber, wireReceipt } from './pay-shared.js';
+import { PAY_METHODS, readReceipt, receiptOf, renderPayPage, submitOrder, wireCopyNumber, wireReceipt } from './pay-shared.js';
 
 const METHOD = 'vodafone';
 
@@ -33,8 +33,16 @@ export async function init(env = {}) {
     let receipt = {};
     if (info.needsReceipt) {
       // صورة التحويل اختيارية: رفع الصور جوه تطبيق أندرويد مش مضمون، فالطلب بيكمّل برقم التحويل.
-      const input = doc.querySelector('#pay-receipt');
-      receipt = (await readReceipt(input)) || {};
+      const state = receiptOf(doc);
+      if (state && state.status === 'preparing') {
+        if (err) err.textContent = 'استنى لحظة، الصورة بتتجهز.';
+        return;
+      }
+      if (state && state.status === 'ready' && state.photo) {
+        receipt = { photo: state.photo, name: state.name };
+      } else {
+        receipt = (await readReceipt(doc.querySelector('#pay-receipt'))) || {};
+      }
     }
     if (err) err.textContent = '';
     const result = await submitOrder({ document: doc, storage, navigate, receipt: { number, photo: receipt.photo, name: receipt.name } }, METHOD);

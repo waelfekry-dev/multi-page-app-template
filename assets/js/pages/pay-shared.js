@@ -255,17 +255,39 @@ export function pickReceipt(doc) {
   try { input.click(); return true; } catch (error) { return false; }
 }
 
-// اسم الصورة + معاينتها بعد الاختيار.
+// اسم الصورة + معاينتها + حالة واضحة (بتتجهز / جاهزة / فشلت) بعد الاختيار.
 export function wireReceipt(doc, env = {}) {
   const input = doc.querySelector('#pay-receipt');
   if (!input) return false;
-  input.addEventListener('change', () => {
+  const setState = (status, text) => {
+    input.__receipt = { status, ...(input.__receipt || {}) };
+    const box = doc.querySelector('#pay-receipt-state');
+    if (box) {
+      box.hidden = !text;
+      box.textContent = text || '';
+    }
+  };
+  input.addEventListener('change', async () => {
     const file = input.files && input.files[0];
     const nameBox = doc.querySelector('#pay-receipt-name');
     const preview = doc.querySelector('#pay-receipt-preview');
-    if (nameBox) nameBox.textContent = file ? `الصورة المختارة: ${file.name}` : 'مفيش صورة مختارة';
+    if (!file) {
+      setState('empty', '');
+      if (nameBox) nameBox.textContent = 'مفيش صورة مختارة — تقدر تكمّل من غيرها';
+      if (preview) { preview.hidden = true; preview.removeAttribute('src'); }
+      return;
+    }
+    setState('preparing', 'جاري تجهيز الصورة…');
+    if (nameBox) nameBox.textContent = `الصورة المختارة: ${file.name}`;
+    const result = await compressImage(file, { env: doc.defaultView || globalThis });
+    if (!result || !result.photo) {
+      setState('failed', 'تعذر قراءة الصورة دي. جرّب صورة تانية، أو ابعت التحويل على واتساب المحل.');
+      if (preview) { preview.hidden = true; preview.removeAttribute('src'); }
+      return;
+    }
+    input.__receipt = { status: 'ready', photo: result.photo, name: result.name };
+    setState('ready', 'الصورة جاهزة وهتتبعت مع الطلب.');
     if (preview) {
-      if (!file) { preview.hidden = true; preview.removeAttribute('src'); return; }
       try {
         const view = doc.defaultView || globalThis;
         const url = view.URL && view.URL.createObjectURL ? view.URL.createObjectURL(file) : '';
@@ -275,9 +297,16 @@ export function wireReceipt(doc, env = {}) {
   });
   doc.addEventListener('click', (event) => {
     const button = event.target.closest('[data-action="pickReceipt"]');
-    if (button) pickReceipt(doc);
+    if (!button) return;
+    if (!pickReceipt(doc)) setState('failed', 'متصفح التطبيق مش بيفتح الصور. ابعت صورة التحويل على واتساب المحل، أو كمّل من غيرها.');
   });
   return true;
+}
+
+// حالة الصورة الجاهزة (لو المستخدم اختار صورة قبل كده).
+export function receiptOf(doc) {
+  const input = doc.querySelector('#pay-receipt');
+  return input && input.__receipt ? input.__receipt : null;
 }
 
 // رقم التحويل اللي العميل بيحوّل عليه: من إعدادات المتجر، ولو مش متسجل بنقولها بلطف.
@@ -389,6 +418,8 @@ export function renderPayPage(env = {}) {
       '<button class="btn btn-ghost btn-block" type="button" data-action="pickReceipt">ارفع صورة التحويل (اختياري)</button>',
       '<span class="muted small" id="pay-receipt-name">مفيش صورة مختارة — تقدر تكمّل من غيرها</span>',
       '<img id="pay-receipt-preview" class="receipt-preview" alt="صورة التحويل" hidden>',
+      '<p class="muted small" id="pay-receipt-state" hidden></p>',
+      `<a class="muted small" id="pay-receipt-alt" href="${escapeHtml(whatsappOrderUrl(storage, method))}" target="_blank" rel="noopener" style="display:block;margin-top:6px">الزرار مش بيفتح الصور؟ ابعت صورة التحويل على واتساب المحل</a>`,
       '</div>',
     ].join('') : '',
     '<span class="error-text" id="pay-err"></span>',

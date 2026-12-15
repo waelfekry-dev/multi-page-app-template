@@ -134,3 +134,21 @@ test('فودافون كاش: من غير رقم مسجل بيقولها بلطف
   assert.match(document.querySelector('#pay').textContent, /كلّم المحل/);
   assert.match(document.querySelector('#pay a[target="_blank"]').getAttribute('href'), /wa\.me/);
 });
+
+test('فودافون كاش: اختيار صورة بيقول «جاهزة» وفيه بديل واتساب لو الزرار مش بيفتح', async () => {
+  seed();
+  const { document, storage } = loadPage('vodafone-cash.html');
+  ready(storage);
+  await init({ document, storage, load: noLoad, navigate: () => {} });
+  const input = document.querySelector('#pay-receipt');
+  const file = new document.defaultView.File(['x'], 'تحويل.jpg', { type: 'image/jpeg' });
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  input.dispatchEvent(new document.defaultView.Event('change', { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 30));
+  const state = document.querySelector('#pay-receipt-state');
+  assert.equal(state.hidden, false, 'فيه رسالة حالة');
+  assert.match(state.textContent, /الصورة جاهزة|جاري تجهيز/);
+  const alt = document.querySelector('#pay-receipt-alt');
+  assert.ok(alt, 'فيه لينك بديل لواتساب المحل');
+  assert.match(alt.getAttribute('href'), /wa\.me/);
+});
