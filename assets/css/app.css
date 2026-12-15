@@ -63,7 +63,8 @@
 
 /* العنصر المخفي بـhidden يبقى مخفياً حتى لو كان له display في CSS */
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; background: #eef2fb; }
+:root[data-theme="dark"] { background: #0b1224; }
 
 body {
   margin: 0;
@@ -914,3 +915,6 @@ body[data-page="cod"] main { padding-bottom: calc(var(--nav-h) + var(--nav-offse
   .topbar .brand { width: 38px; height: 38px; }
   .topbar-title { font-size: clamp(11px, 4.1vw, 16px); letter-spacing: -0.2px; }
 }
+
+/* لمعان هيكل التحميل الأول */
+@keyframes bootShine { from { background-position: 200% 0; } to { background-position: -200% 0; } }

@@ -28,6 +28,36 @@
         box.querySelector('button').addEventListener('click', function () { location.reload(); });
         document.body.appendChild(box);
       }
+      // هيكل تحميل فوري: الشاشة ما تبقاش فاضية (أو سودا) وإحنا بنجيب البيانات.
+      (function () {
+        function paint() {
+          if (!document.body || document.getElementById('boot-skeleton')) return;
+          if (document.documentElement.getAttribute('data-ready') === '1') return;
+          var box = document.createElement('div');
+          box.id = 'boot-skeleton';
+          box.setAttribute('aria-hidden', 'true');
+          box.style.cssText = 'position:fixed;inset:0;z-index:900;background:#eef2fb;padding:96px 16px 0;display:flex;flex-direction:column;gap:12px;pointer-events:none';
+          var blocks = ['height:120px', 'height:88px', 'height:88px', 'height:88px'];
+          blocks.forEach(function (style) {
+            var bar = document.createElement('div');
+            bar.style.cssText = 'border-radius:18px;background:linear-gradient(100deg,#e4e9f6 30%,#f2f5fc 50%,#e4e9f6 70%);background-size:200% 100%;animation:bootShine 1.2s linear infinite;' + style;
+            box.appendChild(bar);
+          });
+          document.body.appendChild(box);
+        }
+        function clear() {
+          var box = document.getElementById('boot-skeleton');
+          if (box) box.remove();
+        }
+        function watch() {
+          if (document.documentElement.getAttribute('data-ready') === '1') { clear(); return; }
+          if (document.querySelector('main .list-row, main .item-card, main .slide, #item[data-state="found"], .skeleton-wrap .skeleton')) { clear(); }
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint);
+        else paint();
+        var timer = setInterval(watch, 200);
+        setTimeout(function () { clearInterval(timer); clear(); }, 20000);
+      })();
       window.addEventListener('error', function (event) {
         if (event && event.target && event.target.tagName === 'IMG') return;
         show();
