@@ -37,5 +37,6 @@ test('الدفع عند الاستلام: بيعرض الفاتورة وزرار
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(readOrders(storage).length, 1, 'الطلب اتسجل');
   assert.equal(readOrders(storage)[0].payment, 'cod');
-  assert.deepEqual(doneUrls, ['orders.html'], 'بينتهي في طلباتي');
+  // بعد الدفع بيظهر تأكيد الطلب برقمه، ومنه يدخل على الطلب أو طلباتي.
+  assert.match(doneUrls[0], /^order-confirmation\.html\?order=/, 'بينتهي في تأكيد الطلب');
 });

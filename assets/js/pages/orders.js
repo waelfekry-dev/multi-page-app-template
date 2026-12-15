@@ -1,6 +1,6 @@
 import { loadCustomerOrders, readOrders, readSession } from '../store.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton } from '../ui.js';
-import { applySheetData, prepareData } from '../data/live.js';
+import { applySheetData, liveSettings, prepareData } from '../data/live.js';
 
 const STATUS = {
   new: { label: 'جديد', cls: 'ok' },
@@ -72,7 +72,7 @@ export async function init(env = {}) {
   await load();
   hideSkeleton(skeleton);
   const online = await loadCustomerOrders(storage, { fetchImpl: env.fetchImpl });
-  if (online.ok && online.driverPhone) applySheetData({ settings: { driver_phone: online.driverPhone } });
+  if (online.ok && online.driverPhone) applySheetData({ settings: { ...liveSettings(), driver_phone: online.driverPhone } });
   return renderOrders({ document: doc, storage, orders: online.ok ? online.orders : undefined });
 }
 

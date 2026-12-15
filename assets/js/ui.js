@@ -394,6 +394,7 @@ export function fitTopbarTitle(doc) {
   if (!title || typeof doc.defaultView?.getComputedStyle !== 'function') return 0;
   const max = 17;
   const min = 11;
+  title.classList.remove('is-tight');
   let size = max;
   title.style.fontSize = `${size}px`;
   let guard = 0;
@@ -401,6 +402,20 @@ export function fitTopbarTitle(doc) {
     size -= 0.5;
     title.style.fontSize = `${size}px`;
     guard += 1;
+  }
+  // لسه مش داخل بأصغر حجم؟ العنوان بيتقسم سطرين بحجم مقروء بدل ما يتقص على الزراير.
+  if (title.scrollWidth > title.clientWidth + 1) {
+    title.classList.add('is-tight');
+    const view = doc.defaultView;
+    const fitsTwoLines = () => {
+      const line = parseFloat(view.getComputedStyle(title).lineHeight) || 16;
+      return title.scrollHeight <= line * 2 + 1;
+    };
+    for (const candidate of [13, 12, 11]) {
+      size = candidate;
+      title.style.fontSize = `${candidate}px`;
+      if (fitsTwoLines()) break;
+    }
   }
   return size;
 }

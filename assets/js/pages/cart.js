@@ -9,7 +9,7 @@ export const DELIVERY = 25;
 
 export function deliveryFee() {
   const fee = Number(storeInfo().delivery);
-  return Number.isFinite(fee) && fee > 0 ? fee : DELIVERY;
+  return Number.isFinite(fee) && fee > 0 ? fee : null;
 }
 
 // أصناف بقت «غير متوفر حاليًا» بعد ما كانت في السلة: مش بتتحسب ومش بتتطلب.
@@ -36,8 +36,18 @@ export function totals(storage) {
   const lines = cartLines(storage);
   const subtotal = lines.filter((line) => line.priced).reduce((sum, line) => sum + line.total, 0);
   const unpriced = lines.filter((line) => !line.priced).length;
-  const delivery = lines.length ? deliveryFee() : 0;
-  return { subtotal, delivery, total: subtotal + delivery, unpriced };
+  const fee = deliveryFee();
+  const deliveryKnown = fee !== null;
+  const delivery = lines.length && deliveryKnown ? fee : 0;
+  return {
+    subtotal,
+    delivery,
+    deliveryKnown,
+    unpriced,
+    total: subtotal + delivery,
+    // الإجمالي بيتكتب رقم بس لو السعر والتوصيل معروفين؛ غير كده «عند التأكيد».
+    known: unpriced === 0 && deliveryKnown,
+  };
 }
 
 export function renderCart(env = {}) {
@@ -113,8 +123,8 @@ export function renderCart(env = {}) {
 
   const sums = totals(storage);
   doc.querySelector('#sum-subtotal').textContent = price(sums.subtotal);
-  doc.querySelector('#sum-delivery').textContent = price(sums.delivery);
-  doc.querySelector('#sum-total').textContent = price(sums.total);
+  doc.querySelector('#sum-delivery').textContent = sums.deliveryKnown ? price(sums.delivery) : 'بيتحدد عند التأكيد';
+  doc.querySelector('#sum-total').textContent = sums.known ? price(sums.total) : 'عند التأكيد';
   noteUnpriced(doc, sums.unpriced, '#cart-body .summary');
   renderBadges(doc, storage);
   return lines.length;
@@ -163,7 +173,7 @@ export function decLine(env, id) {
   if (!line) return renderCart(env);
   const step = stepOf(id);
   if (round(line.qty - step) <= 0) removeFromCart(storage, id);
-  else setLineQty(storage, id, line.qty - 1);
+  else setLineQty(storage, id, round(line.qty - step));
   return renderCart(env);
 }
 

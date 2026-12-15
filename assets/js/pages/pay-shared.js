@@ -29,7 +29,15 @@ export function invoiceLines(storage) {
 export function orderTotals(storage) {
   const lines = cartLines(storage);
   const t = totals(storage);
-  return { lines: lines.length, subtotal: t.subtotal, delivery: lines.length ? deliveryFee() : 0, total: t.subtotal + (lines.length ? deliveryFee() : 0), unpriced: t.unpriced };
+  return {
+    lines: lines.length,
+    subtotal: t.subtotal,
+    delivery: t.delivery,
+    deliveryKnown: t.deliveryKnown,
+    total: t.subtotal + t.delivery,
+    unpriced: t.unpriced,
+    known: t.known,
+  };
 }
 
 // رسالة الواتساب بالترتيب المطلوب: مقدمة، الاسم، التليفون، العنوان، ثم الفاتورة.
@@ -49,7 +57,9 @@ export function whatsappOrderMessage(storage, method, extra = {}) {
   items.forEach((line) => {
     lines.push(`• ${line.name} × ${line.unit} — ${line.total}`);
   });
-  lines.push(`الإجمالي: ${price(money.total)} (التوصيل ${price(money.delivery)})`);
+  lines.push(money.known
+    ? `الإجمالي: ${price(money.total)} (التوصيل ${price(money.delivery)})`
+    : `الإجمالي: عند التأكيد (التوصيل ${money.deliveryKnown ? price(money.delivery) : 'بيتحدد على حسب المكان'})`);
   if (method && PAY_METHODS[method]) lines.push(`طريقة الدفع: ${PAY_METHODS[method].short}`);
   return lines.join('\n');
 }
@@ -93,7 +103,7 @@ export function submitOrder(env, method) {
     items: items.map((line) => ({ id: line.id, name: line.item.name, price: line.item.price, qty: line.qty })),
     subtotal: money.subtotal,
     delivery: money.delivery,
-    total: money.total,
+    total: money.known ? money.total : null,
     address: { name: delivery.name, phone: delivery.phone, city: delivery.city, address: delivery.address, notes: '' },
     payment: method,
     paymentLabel: PAY_METHODS[method].label,
@@ -131,7 +141,7 @@ export function submitOrder(env, method) {
   }
   toast(doc, 'تم إرسال طلبك');
   if (env.onDone) env.onDone(order);
-  else navigate('orders.html');
+  else navigate(`order-confirmation.html?order=${encodeURIComponent(order.id)}`);
   return { ok: true, order };
 }
 
@@ -158,8 +168,8 @@ export function renderPayPage(env = {}) {
   box.innerHTML = [
     `<div class="summary"><div class="strong">${escapeHtml(info.label)}</div>`,
     items.map((line) => `<div class="line"><span>${escapeHtml(line.name)} × ${escapeHtml(line.unit)}</span><span>${escapeHtml(line.total)}</span></div>`).join(''),
-    `<div class="line"><span>التوصيل</span><span>${price(money.delivery)}</span></div>`,
-    `<div class="total"><span>الإجمالي</span><span>${price(money.total)}</span></div></div>`,
+    `<div class="line"><span>التوصيل</span><span>${money.deliveryKnown ? price(money.delivery) : 'بيتحدد عند التأكيد'}</span></div>`,
+    `<div class="total"><span>الإجمالي</span><span>${money.known ? price(money.total) : 'عند التأكيد'}</span></div></div>`,
     '<div class="summary" style="margin-top:12px"><div class="strong">عنوان التوصيل</div>',
     `<div class="line"><span>الاسم</span><span>${escapeHtml(delivery.name)}</span></div>`,
     `<div class="line"><span>الهاتف</span><span dir="ltr">${escapeHtml(delivery.phone)}</span></div>`,

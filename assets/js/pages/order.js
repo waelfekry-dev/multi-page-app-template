@@ -57,9 +57,9 @@ export function renderOrder(env = {}) {
   box.innerHTML = [
     `<div class="row-between"><h2>${escapeHtml(order.id)}</h2><span class="pill ok">${STEPS[activeIndex].label}</span></div>`,
     '<div class="summary" style="margin-top:14px">',
-    ...order.items.map((item) => `<div class="line"><span>${escapeHtml(item.name)} × ${item.qty}</span><span>${price(item.price * item.qty)}</span></div>`),
-    `<div class="line"><span>التوصيل</span><span>${price(order.delivery)}</span></div>`,
-    `<div class="total"><span>الإجمالي</span><span>${price(order.total)}</span></div>`,
+    ...order.items.map((item) => `<div class="line"><span>${escapeHtml(item.name)} × ${item.qty}</span><span>${Number(item.price) > 0 ? price(item.price * item.qty) : 'عند الطلب'}</span></div>`),
+    `<div class="line"><span>التوصيل</span><span>${Number(order.delivery) > 0 ? price(order.delivery) : 'بيتحدد عند التأكيد'}</span></div>`,
+    `<div class="total"><span>الإجمالي</span><span>${Number(order.total) > 0 ? price(order.total) : 'عند التأكيد'}</span></div>`,
     '</div>',
     '<div class="summary" style="margin-top:14px">',
     `<div class="line"><span>الاسم</span><span>${escapeHtml(order.address.name)}</span></div>`,
@@ -107,4 +107,5 @@ export async function init(env = {}) {
   return order ? order.id : null;
 }
 
-if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) init();
+if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__
+  && window.document.body && window.document.body.dataset.page === 'order') init();

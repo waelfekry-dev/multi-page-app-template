@@ -66,7 +66,7 @@ test('تدفق الشراء: إضافة من القائمة ← السلة ← �
   assert.equal(orders[0].total, 1465);
   assert.equal(orders[0].payment, 'cod');
   assert.equal(readCart(cod.storage).length, 0);
-  assert.deepEqual(payNav, ['orders.html']);
+  assert.match(payNav[0], /^order-confirmation\.html\?order=/);
 });
 
 test('تدفق الدخول: تسجيل الدخول ثم ظهور الحساب والطلبات', async () => {

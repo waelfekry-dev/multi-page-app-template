@@ -56,7 +56,8 @@ test('السلة: صنف من غير سعر ما بيتكتبش 0.00 والتو�
     assert.match(document.querySelector('#cart-lines [data-field="price"]').textContent, /عند الطلب/);
     assert.equal(document.querySelector('#sum-subtotal').textContent, '0.00 ج.م');
     assert.equal(document.querySelector('#sum-delivery').textContent, '25.00 ج.م');
-    assert.equal(document.querySelector('#sum-total').textContent, '25.00 ج.م');
+    // صنف من غير سعر: الإجمالي ما يتكتبش رقم وهمي، بيقول «عند التأكيد».
+    assert.equal(document.querySelector('#sum-total').textContent, 'عند التأكيد');
     assert.match(document.querySelector('#unpriced-note').textContent, /بيتحدد عند تأكيد الطلب/);
   } finally {
     ITEMS.pop();

@@ -92,7 +92,10 @@ export function storeInfo() {
   const pick = (key, fallback) => (Object.prototype.hasOwnProperty.call(settings, key)
     ? String(settings[key] == null ? '' : settings[key]).trim()
     : fallback);
-  const fee = Number(String(pick('delivery_fee', '')).replace(/[^0-9.]/g, ''));
+  const rawFee = pick('delivery_fee', '');
+  const fee = Number(String(rawFee).replace(/[^0-9.]/g, ''));
+  const feeKnown = rawFee !== '' && Number.isFinite(fee) && fee > 0;
+  const demo = state.status === 'demo';
   const digits = normalizeWhatsapp(pick('order_whatsapp', SOCIAL.whatsappNumber));
   return {
     name: pick('shop_name', STORE_FALLBACK.name),
@@ -100,7 +103,9 @@ export function storeInfo() {
     logo: pick('shop_logo', STORE_FALLBACK.logo),
     address: pick('shop_address', STORE_FALLBACK.address),
     whatsapp: digits || normalizeWhatsapp(SOCIAL.whatsappNumber),
-    delivery: Number.isFinite(fee) && fee > 0 ? fee : STORE_FALLBACK.delivery,
+    // سعر التوصيل بيتحدد من صاحب المحل؛ لو مش متظبط بنقولها صريحة بدل رقم من عندنا.
+    delivery: feeKnown ? fee : (demo ? STORE_FALLBACK.delivery : null),
+    deliveryKnown: feeKnown || demo,
     facebook: pick('facebook', STORE_FALLBACK.facebook),
     instagram: pick('instagram', STORE_FALLBACK.instagram),
     tiktok: pick('tiktok', STORE_FALLBACK.tiktok),

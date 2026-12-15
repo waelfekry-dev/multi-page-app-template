@@ -119,6 +119,8 @@ html { scroll-padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 28px); }
 }
 .topbar-title { flex: 1; min-width: 0; font-size: clamp(13px, 4.3vw, 17px); color: #fff; white-space: nowrap; overflow: visible; text-overflow: clip; text-align: center; }
 .topbar-actions { display: flex; gap: 8px; }
+/* عنوان طويل على شاشة ضيقة: سطرين بدل قص */
+.topbar-title.is-tight { white-space: normal; line-height: 1.15; }
 
 .brand {
   flex: 0 0 auto;

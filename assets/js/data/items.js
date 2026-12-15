@@ -34,8 +34,22 @@ export function itemsByCategory(categoryId) {
   return ITEMS.filter((item) => item.category === categoryId);
 }
 
+// البحث بيتجاهل التشكيل والهمزات والتاء المربوطة والياء، فـ«كنافه» تلاقي «كنافة».
+export function normalizeArabic(value) {
+  return String(value == null ? '' : value)
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
 export function searchItems(query, items = ITEMS) {
-  const text = (query || '').trim().toLowerCase();
+  const text = normalizeArabic(query);
   if (!text) return items.slice();
-  return items.filter((item) => `${item.name} ${item.desc}`.toLowerCase().includes(text));
+  return items.filter((item) => normalizeArabic(`${item.name} ${item.desc}`).includes(text));
 }

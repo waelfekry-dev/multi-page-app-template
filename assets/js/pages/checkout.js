@@ -82,11 +82,10 @@ export function renderCheckout(env = {}) {
     itemsBox.innerHTML = lines.map((line) => `<div class="row-between"><span>${escapeHtml(line.item.name)} × ${line.item.unit === 'كيلو' ? qtyLabel(line.qty, 'كيلو') : line.qty}</span><span>${line.priced ? price(line.total) : 'السعر عند الطلب'}</span></div>`).join('');
   }
   const money = totals(storage);
-  const delivery = lines.length ? deliveryFee() : 0;
   const set = (id, value) => { const el = doc.querySelector(id); if (el) el.textContent = value; };
   set('#sum-subtotal', price(money.subtotal));
-  set('#sum-delivery', price(delivery));
-  set('#sum-total', price(money.subtotal + delivery));
+  set('#sum-delivery', money.deliveryKnown ? price(money.delivery) : 'بيتحدد عند التأكيد');
+  set('#sum-total', money.known ? price(money.subtotal + money.delivery) : 'عند التأكيد');
 
   // العنوان المحفوظ في الحساب بيظهر هنا للتأكيد قبل الطلب.
   const address = readDelivery(storage);

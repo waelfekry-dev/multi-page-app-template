@@ -2,7 +2,7 @@
 
 هذا الملف مُولَّد آلياً بأمر `npm run build` من ملفات الصفحات نفسها. لا تعدّله بيدك: أي تعديل يدوي سيمسحه البناء التالي، والاختبار `tests/docs.test.mjs` سيفشل إذا كان الملف غير مطابق.
 
-عدد الصفحات: 30 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 67
+عدد الصفحات: 30 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 66
 
 ## الصفحات
 
@@ -62,7 +62,6 @@
 | `index.html` | مشاركة | إجراء داخل الصفحة | `shareStore()` | `assets/js/ui.js` |
 | `index.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
 | `index.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
-| `about.html` | المساعدة والأسئلة الشائعة‹ | رابط صفحة | `help.html` | `about.html` |
 | `account.html` | تسجيل الدخول | رابط صفحة | `login.html?next=account.html` | `account.html` |
 | `account.html` | مشاركة | إجراء داخل الصفحة | `shareStore()` | `assets/js/ui.js` |
 | `cart.html` | إتمام الطلب | رابط صفحة | `checkout.html` | `cart.html` |

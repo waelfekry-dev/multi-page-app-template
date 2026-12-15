@@ -38,7 +38,7 @@ export function renderConfirmation(env = {}) {
     `<div class="line"><span>طريقة الدفع</span><span>${PAYMENT_LABELS[order.payment] || order.payment}</span></div>`,
     `<div class="line"><span>الاسم</span><span>${escapeHtml(order.address.name)}</span></div>`,
     `<div class="line"><span>العنوان</span><span>${escapeHtml(order.address.address)}</span></div>`,
-    `<div class="total"><span>الإجمالي</span><span>${price(order.total)}</span></div>`,
+    `<div class="total"><span>الإجمالي</span><span>${Number(order.total) > 0 ? price(order.total) : 'عند التأكيد'}</span></div>`,
     '</div>',
     '<div class="row" style="margin-top:16px">',
     `<a class="btn btn-primary btn-block" href="order.html?id=${order.id}" data-nav data-page="order">تفاصيل الطلب</a>`,

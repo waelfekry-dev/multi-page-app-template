@@ -1,6 +1,6 @@
 import { CATEGORIES } from '../data/categories.js';
 import { ITEMS, findItem } from '../data/items.js';
-import { boot, escapeHtml, icon, loadDelay, railIconHtml, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
+import { boot, emptyState, escapeHtml, icon, loadDelay, railIconHtml, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
 import { liveAds, liveOffers, liveSettings, prepareData } from '../data/live.js';
 import { isActiveRow, offerScope } from '../data/sheet.js';
 
@@ -304,6 +304,16 @@ export async function init(env = {}) {
   const takkila = CATEGORIES.find((category) => /تشكيل/.test(String(category.name || '')));
   const list = takkila ? ITEMS.filter((item) => item.category === takkila.id) : ITEMS;
   const cards = renderItemGrid(doc, grid, list.slice(0, 8), CATEGORIES, storage);
+  if (cards === 0) {
+    grid.appendChild(emptyState(doc, {
+      ico: 'box',
+      title: 'مفيش أصناف معروضة دلوقتي',
+      text: 'جرّب تحديث الصفحة بعد شوية، أو كلّم المحل على واتساب.',
+      actionLabel: 'إعادة المحاولة',
+      actionHref: 'index.html',
+      actionPage: 'home',
+    }));
+  }
   const viewAll = doc.querySelector('#home-view-all');
   if (viewAll) {
     viewAll.href = takkila ? `category.html?id=${takkila.id}` : 'items.html';
