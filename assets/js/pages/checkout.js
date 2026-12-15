@@ -118,7 +118,9 @@ export function renderSummary(env = {}) {
     row.dataset.itemId = line.id;
     const art = row.querySelector('[data-field="art"]');
     art.setAttribute('style', thumbStyle(category));
-    art.innerHTML = icon(category.icon);
+    art.innerHTML = line.item.photo
+      ? `<img class="thumb-img" src="${escapeHtml(line.item.photo)}" alt="${escapeHtml(line.item.name)}" referrerpolicy="no-referrer">`
+      : icon(category.icon);
     row.querySelector('[data-field="name"]').textContent = line.item.name;
     row.querySelector('[data-field="qty"]').textContent = `الكمية: ${line.qty}`;
     row.querySelector('[data-field="total"]').textContent = line.priced ? price(line.total) : 'عند الطلب';

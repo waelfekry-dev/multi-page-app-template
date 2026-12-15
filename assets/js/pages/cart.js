@@ -63,11 +63,13 @@ export function renderCart(env = {}) {
     row.dataset.itemId = line.id;
     const art = row.querySelector('[data-field="art"]');
     art.setAttribute('style', thumbStyle(category));
-    art.innerHTML = icon(category.icon);
+    art.innerHTML = line.item.photo
+      ? `<img class="thumb-img" src="${escapeHtml(line.item.photo)}" alt="${escapeHtml(line.item.name)}" referrerpolicy="no-referrer">`
+      : icon(category.icon);
     row.querySelector('[data-field="name"]').textContent = line.item.name;
     row.querySelector('[data-field="price"]').textContent = line.priced ? price(line.item.price) : 'السعر عند الطلب';
     row.querySelector('[data-field="qty"]').textContent = qtyLabel(line.qty, line.item.unit);
-    row.querySelector('[data-field="total"]').textContent = line.priced ? price(line.total) : '—';
+    row.querySelector('[data-field="total"]').textContent = line.priced ? price(line.total) : 'عند الطلب';
     row.querySelectorAll('[data-action]').forEach((button) => { button.dataset.id = line.id; });
     list.appendChild(row);
   });
