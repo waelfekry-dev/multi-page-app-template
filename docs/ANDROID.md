@@ -13,7 +13,7 @@
 | `build-apk.sh` | البناء الكامل: aapt2 ثم javac ثم d8 ثم zipalign ثم apksigner |
 | `version.json` | آخر إصدار منشور: `versionCode` و`versionName` ورابط الـAPK |
 | `app.apk` | آخر ملف مبني وجاهز للتنزيل |
-| `keystore/release.jks` | مفتاح التوقيع (كلمة السر `shellapp`) — لازم يفضل نفسه لكل تحديث |
+| `keystore/release.jks` | مفتاح التوقيع — لازم يفضل نفسه لكل تحديث. كلمة السر مش بتتكتب في أي ملف في الريبو (بتتقرا من Secrets وقت البناء) |
 
 ## بناء نسخة جديدة
 
