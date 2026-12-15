@@ -764,8 +764,9 @@ details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
   to { transform: translate3d(0, 0, 0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  /* الشريط بيفضل بيتحرك حتى لو الجهاز بيقلل الحركة، بس أبطأ */
-  .strip-track { animation-duration: 60s !important; }
+  /* الشريط بيفضل بيتحرك حتى لو الجهاز بيقلل الحركة، بس أبطأ.
+     لازم نرجّع اسم الحركة كمان لأن القاعدة العامة فوق بتلغيها بـ animation: none !important. */
+  .strip-track { animation-name: strip-marquee !important; animation-duration: 60s !important; }
   /* البانر لازم يفضل بيتقلب بانزلاق سلس حتى لو الجهاز بيقلل الحركة */
   .slider-track { transition: transform .45s cubic-bezier(.4, 0, .2, 1) !important; }
 }
