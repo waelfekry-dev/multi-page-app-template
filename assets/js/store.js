@@ -281,8 +281,17 @@ export function readOrders(storage) {
   return orders;
 }
 
-export function nextOrderId(storage) {
-  return `DEMO-${1001 + readOrders(storage).length}`;
+// كود الطلب لازم يبقى فريد لكل عميل: R- + وقت بصيغة 36 + 3 أرقام عشوائية،
+// ولو اتكرر (نادر) بنحاول تاني لحد ما يبقى جديد.
+export function nextOrderId(storage, now = Date.now(), rand = Math.random) {
+  const taken = new Set(readOrders(storage).map((order) => order && order.id));
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const stamp = Math.floor(now).toString(36).toUpperCase();
+    const tail = String(Math.floor(rand() * 1000)).padStart(3, '0');
+    const id = `R-${stamp}${tail}`;
+    if (!taken.has(id)) return id;
+  }
+  return `R-${Math.floor(now).toString(36).toUpperCase()}${String(now % 1000).padStart(3, '0')}`;
 }
 
 export function addOrder(storage, order) {
