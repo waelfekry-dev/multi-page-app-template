@@ -509,20 +509,7 @@ html { scroll-padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 28px); }
 .row-between { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 
 /* ===== شرائح ===== */
-.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
-.chips::-webkit-scrollbar { display: none; }
-.chip {
-  flex: 0 0 auto;
-  padding: 8px 15px;
-  border-radius: 999px;
-  background: var(--surface);
-  box-shadow: var(--shadow-soft);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.chip.is-active { background: linear-gradient(180deg, var(--blue-1), var(--blue-2)); color: #fff; box-shadow: var(--shadow-card); }
+
 
 /* ===== نماذج ===== */
 .form { display: grid; gap: 14px; }
