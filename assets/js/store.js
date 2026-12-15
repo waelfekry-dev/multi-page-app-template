@@ -115,7 +115,7 @@ export function writeSettings(storage, settings) {
 /* ===== الجلسة ===== */
 import { DEFAULT_USERS } from './data/users.js';
 
-export const ROLES = ['customer'];
+export const ROLES = ['customer', 'owner'];
 
 export const ROLE_HOME = {
   customer: 'account.html',

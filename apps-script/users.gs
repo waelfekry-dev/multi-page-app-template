@@ -35,6 +35,7 @@ function handle(e, params) {
     else if (action === 'createFeedback') result = createFeedback(params);
     else if (action === 'setupFeedback' || action === 'setup.feedback') result = setupFeedback(params);
     else if (action === 'listFeedback') result = listFeedback(params);
+    else if (action === 'session.whoami') result = sessionWhoami(params);
     else result = { ok: false, error: 'action غير معروف' };
   } catch (err) {
     result = { ok: false, error: 'خطأ في الخدمة: ' + err };
@@ -293,8 +294,35 @@ function checkOwnerPinHash(params) {
   return { ok: false, error: 'رمز المالك غير صحيح.' };
 }
 
-function listUsers(params) {
+// أرقام المالك: تقدر تدخل برمز المالك، أو بتوكن جلسة اتعمل بتسجيل دخول رقم المالك
+// (نفس الحساب اللي بيدخل بيه المتجر) — عشان ما يحتاجش يكتب رمز تاني.
+var OWNER_PHONES = ['01027478579'];
+
+function isOwnerPhone(phone) {
+  var clean = normalizePhone(phone);
+  if (!clean) return false;
+  var extra = PropertiesService.getScriptProperties().getProperty('OWNER_PHONES') || '';
+  var list = extra ? extra.split(',') : OWNER_PHONES;
+  for (var i = 0; i < list.length; i += 1) {
+    if (normalizePhone(list[i]) === clean) return true;
+  }
+  return false;
+}
+
+// بوابة المالك: رمز المالك (pinHash) أو توكن جلسة صاحبه رقم من أرقام المالك.
+function ownerGate(params) {
+  var token = String(params.token || '').trim();
+  if (token) {
+    var phone = phoneFromToken(token);
+    if (phone && isOwnerPhone(phone)) return { ok: true, via: 'token' };
+  }
   var gate = checkOwnerPinHash(params);
+  if (gate.ok) return { ok: true, via: 'pin' };
+  return { ok: false, error: gate.error || 'رمز المالك غير صحيح.' };
+}
+
+function listUsers(params) {
+  var gate = ownerGate(params);
   if (!gate.ok) return { ok: false, error: gate.error };
   return { ok: true, users: rows().map(function (u) {
     return { phone: u.phone, name: u.name, role: u.role, created_at: u.created_at, status: u.status };
@@ -324,6 +352,15 @@ function phoneFromToken(token) {
   if (!clean) return '';
   var phone = CacheService.getScriptCache().get('tok:' + clean);
   return phone ? String(phone) : '';
+}
+
+// مين صاحب التوكن ده: بيرجع بيانات المستخدم الحقيقية من تبويب «المستخدمين» (الدور والحالة).
+function sessionWhoami(params) {
+  var phone = phoneFromToken(params.token);
+  if (!phone) return { ok: false, error: 'الجلسة انتهت. سجّل الدخول تاني.' };
+  var user = findUser(phone);
+  if (!user) return { ok: false, error: 'الجلسة انتهت. سجّل الدخول تاني.' };
+  return { ok: true, user: { phone: user.phone, name: user.name, role: user.role, status: user.status } };
 }
 
 function bookOf() {
@@ -481,7 +518,7 @@ function setupFeedback(params) {
 
 // قراءة الشكاوى لباب المالك بنفس تحقق رمز المالك (pinHash) اللي listUsers بيستخدمه. الأحدث الأول.
 function listFeedback(params) {
-  var gate = checkOwnerPinHash(params);
+  var gate = ownerGate(params);
   if (!gate.ok) return { ok: false, error: gate.error };
   var tab = bookOf().getSheetByName(FEEDBACK_SHEET);
   if (!tab || tab.getLastRow() < 2) return { ok: true, count: 0, feedback: [] };

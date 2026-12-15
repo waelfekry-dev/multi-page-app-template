@@ -170,3 +170,60 @@ test('الحساب: زرار تسجيل الخروج واضح فوق قبل ال
   assert.ok(document.querySelector('#profile [data-action="signOut"]'), 'بيطلب تأكيد قبل الخروج');
   assert.equal(readSession(storage) === null, false, 'لسه ما خرجش');
 });
+
+test('الحساب: المالك بيشوف زرار «تطبيق المالك»', async () => {
+  const { document, storage } = loadPage('account.html');
+  signIn(storage, { phone: '01027478579', role: 'owner', name: 'وائل' });
+  await init({ document, storage, load: noLoad, fetchImpl: null });
+  const btn = document.querySelector('#owner-app-btn');
+  assert.ok(btn, 'الزرار لازم يظهر للمالك');
+  assert.match(btn.textContent, /تطبيق المالك/);
+  assert.equal(btn.dataset.action, 'openOwnerApp');
+  assert.match(btn.getAttribute('href'), /^(intent:\/\/|roseowner:\/\/)/);
+});
+
+test('الحساب: العميل العادي مفيش عنده زرار تطبيق المالك خالص', async () => {
+  const { document, storage } = loadPage('account.html');
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
+  await init({ document, storage, load: noLoad, fetchImpl: null });
+  assert.equal(document.querySelector('#owner-app-btn'), null, 'الزرار مش موجود أصلًا');
+  assert.equal(/تطبيق المالك/.test(document.querySelector('#profile').textContent), false);
+});
+
+test('تطبيق المالك: لينك intent على أندرويد لما الحزمة والـAPK معروفين', async () => {
+  const { ownerAppHref } = await import('../../assets/js/owner-app.js');
+  const href = ownerAppHref({ scheme: 'roseowner', deepLink: 'roseowner://open', packageName: 'com.rose.owner', apkUrl: 'https://example.test/owner.apk' });
+  assert.match(href, /^intent:\/\/open#Intent;scheme=roseowner;package=com\.rose\.owner;/);
+  assert.match(href, /browser_fallback_url=https%3A%2F%2Fexample\.test%2Fowner\.apk/);
+  const plain = ownerAppHref({ scheme: 'roseowner', deepLink: 'roseowner://open', packageName: '', apkUrl: '' });
+  assert.equal(plain, 'roseowner://open');
+});
+
+test('تطبيق المالك: لو التطبيق مش متثبت بيقول له بدل ما يفضل ساكت', async () => {
+  const { openOwnerApp } = await import('../../assets/js/owner-app.js');
+  const notes = [];
+  const opened = [];
+  openOwnerApp({
+    config: { scheme: 'roseowner', deepLink: 'roseowner://open', packageName: '', apkUrl: '' },
+    window: {}, open: (href) => opened.push(href), notify: (m) => notes.push(m),
+  });
+  await new Promise((resolve) => setTimeout(resolve, 1700));
+  assert.deepEqual(opened, ['roseowner://open']);
+  assert.equal(notes.length, 1);
+  assert.match(notes[0], /مش متثبت/);
+});
+
+test('تطبيق المالك: لو فيه رابط APK بينزل عليه بدل الرسالة', async () => {
+  const { openOwnerApp } = await import('../../assets/js/owner-app.js');
+  const opened = [];
+  const notes = [];
+  openOwnerApp({
+    config: { scheme: 'roseowner', deepLink: 'roseowner://open', packageName: 'com.rose.owner', apkUrl: 'https://example.test/owner.apk' },
+    window: {}, open: (href) => opened.push(href), notify: (m) => notes.push(m),
+  });
+  await new Promise((resolve) => setTimeout(resolve, 1700));
+  assert.equal(opened.length, 2);
+  assert.match(opened[0], /^intent:\/\/open#Intent;scheme=roseowner;package=com\.rose\.owner;/);
+  assert.equal(opened[1], 'https://example.test/owner.apk');
+  assert.equal(notes.length, 0);
+});

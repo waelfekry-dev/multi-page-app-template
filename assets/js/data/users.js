@@ -4,4 +4,4 @@ export const DEFAULT_USERS = [
   { phone: '01000000001', name: 'عميل تجريبي', role: 'customer', password: '1234' },
 ];
 
-export const ROLE_LABEL = { customer: 'عميل' };
+export const ROLE_LABEL = { customer: 'عميل', owner: 'مالك' };
