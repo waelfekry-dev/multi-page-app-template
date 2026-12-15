@@ -66,7 +66,20 @@ public class MainActivity extends Activity {
         settings.setUseWideViewPort(true);
         settings.setSupportZoom(false);
         settings.setUserAgentString(settings.getUserAgentString() + " Shell/" + versionName + " (" + versionCode + ")");
-        web.setWebViewClient(new WebViewClient());
+        // الكاش العادي، بس بيتفضّى أول ما إصدار الموقع يتغير عشان ملفات زي pay-shared.js ما تعلقش على نسخة قديمة.
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        // الروابط اللي برّه الموقع (واتساب، تليفون، ميل) بتتفتح برّه، ولو مفيش تطبيق بيفتحها مايحصلش كراش.
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleExternalUrl(url);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                return request != null && handleExternalUrl(request.getUrl() != null ? request.getUrl().toString() : "");
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -85,13 +98,21 @@ public class MainActivity extends Activity {
                     startActivityForResult(Intent.createChooser(intent, "اختار صورة التحويل"), REQUEST_FILE_CHOOSER);
                     return true;
                 } catch (ActivityNotFoundException error) {
+                    // من غير onReceiveValue(null) الحقل بيفضل معلّق وزرار الصورة بيموت لحد ما التطبيق يتقفل.
                     fileCallback = null;
+                    callback.onReceiveValue(null);
                     toast("مفيش تطبيق بيفتح الصور على الجهاز");
+                    return false;
+                } catch (Exception error) {
+                    fileCallback = null;
+                    callback.onReceiveValue(null);
+                    toast("تعذر فتح اختيار الصور. جرّب تاني");
                     return false;
                 }
             }
         });
         web.loadUrl(START_URL);
+        syncWebCache();
         root.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -282,6 +303,80 @@ public class MainActivity extends Activity {
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
         toast("تثبيت الإصدار " + remoteName);
         startActivity(intent);
+    }
+
+    // رابط برّه الموقع؟ بنفتحه برّه في try/catch ونرجّع true، وإلا يتحمّل جوه الـWebView.
+    private boolean handleExternalUrl(String url) {
+        if (url == null || url.isEmpty()) return false;
+        String lower = url.toLowerCase();
+        boolean external = lower.startsWith("whatsapp:") || lower.startsWith("tel:") || lower.startsWith("mailto:")
+                || lower.startsWith("sms:") || lower.startsWith("intent:") || lower.startsWith("market:")
+                || lower.startsWith("upi:") || lower.contains("wa.me/") || lower.contains("api.whatsapp.com");
+        if (!external) return false;
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+            return true;
+        } catch (ActivityNotFoundException missing) {
+            return openInBrowser(url);
+        } catch (Exception error) {
+            return openInBrowser(url);
+        }
+    }
+
+    private boolean openInBrowser(String url) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+            return true;
+        } catch (Exception error) {
+            toast("مفيش تطبيق يفتح الرابط ده على الجهاز");
+            return true;
+        }
+    }
+
+    // إصدار الموقع اتغير؟ بنمسح كاش الـWebView مرة واحدة عشان التحديث يوصل فورًا.
+    private void syncWebCache() {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                HttpURLConnection connection = null;
+                try {
+                    connection = (HttpURLConnection) new URL(START_URL + "version.json").openConnection();
+                    connection.setConnectTimeout(15000);
+                    connection.setReadTimeout(15000);
+                    connection.setRequestProperty("Cache-Control", "no-cache");
+                    InputStream in = connection.getInputStream();
+                    StringBuilder body = new StringBuilder();
+                    byte[] buffer = new byte[2048];
+                    int read;
+                    while ((read = in.read(buffer)) > 0) body.append(new String(buffer, 0, read, "UTF-8"));
+                    in.close();
+                    JSONObject json = new JSONObject(body.toString());
+                    final String webVersion = json.optString("version", json.optString("versionName", ""));
+                    if (webVersion.isEmpty()) return;
+                    String seen = getSharedPreferences("shell", MODE_PRIVATE).getString("webVersion", "");
+                    if (webVersion.equals(seen)) return;
+                    getSharedPreferences("shell", MODE_PRIVATE).edit().putString("webVersion", webVersion).apply();
+                    if (seen.isEmpty()) return;
+                    ui.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (web == null) return;
+                            web.clearCache(true);
+                            web.clearHistory();
+                            web.loadUrl(START_URL);
+                        }
+                    });
+                } catch (Exception ignored) {
+                    // الفحص اختياري: لو فشل بنكمل بالكاش العادي.
+                } finally {
+                    if (connection != null) connection.disconnect();
+                }
+            }
+        }).start();
     }
 
     @Override
