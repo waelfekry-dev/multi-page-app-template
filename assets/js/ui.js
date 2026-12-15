@@ -437,6 +437,10 @@ export function wirePasswordToggles(doc) {
     button.setAttribute('aria-label', 'إظهار كلمة السر');
     button.setAttribute('aria-pressed', 'false');
     button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      togglePassword(doc, button);
+    });
     field.classList.add('has-eye');
     field.appendChild(button);
     count += 1;
@@ -509,12 +513,6 @@ export function boot(doc, storage, pageId, options = {}) {
   registerServiceWorker(doc.defaultView);
   wirePullToRefresh(doc);
   doc.addEventListener('click', (event) => {
-    const eye = event.target.closest('[data-action="togglePassword"]');
-    if (eye) {
-      event.preventDefault();
-      togglePassword(doc, eye);
-      return;
-    }
     const share = event.target.closest('[data-action="shareStore"]');
     if (share) {
       event.preventDefault();
@@ -634,4 +632,14 @@ export function guardRole(doc, storage, role, roleLabel) {
     }
   }
   return { session, allowed };
+}
+
+// عين كلمة السر والتمرير مع الكيبورد بيتظبطوا فوراً مع أول رسم، مش بعد تحميل بيانات المتجر.
+if (typeof window !== 'undefined' && window.document && !globalThis.__APP_TEST__) {
+  const wireFormUx = () => {
+    wirePasswordToggles(window.document);
+    wireKeyboardScroll(window.document);
+  };
+  if (window.document.readyState === 'loading') window.document.addEventListener('DOMContentLoaded', wireFormUx);
+  else wireFormUx();
 }
