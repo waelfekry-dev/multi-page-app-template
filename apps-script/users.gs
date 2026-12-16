@@ -1623,16 +1623,42 @@ function headerMediaUrl_(value) {
 }
 
 // توحيد القيم الجاية من المحرر قبل ما تتكتب في الشيت.
+// اسم خط جاي من التطبيق: بنقبل المفتاح أو اسم العائلة أو صيغة شائعة، وبيرجع null لو مش معروف.
+function headerFontKey_(value) {
+  var raw = String(value == null ? '' : value).trim().toLowerCase();
+  if (!raw) return null;
+  var clean = raw.replace(/["']/g, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  var families = {
+    cairo: 'cairo', 'noto sans arabic': 'cairo', 'noto kufi arabic': 'cairo',
+    tajawal: 'tajawal', tajawwal: 'tajawal',
+    almarai: 'almarai', 'el messiri': 'almarai',
+    changa: 'changa',
+    'reem kufi': 'reemkufi', reemkufi: 'reemkufi',
+    lalezar: 'lalezar',
+    amiri: 'amiri'
+  };
+  if (HEADER_FONTS.indexOf(clean) >= 0) return clean;
+  if (families[clean]) return families[clean];
+  return null;
+}
+
 function headerValues_(params) {
-  var font = String(params.header_font == null ? '' : params.header_font).trim().toLowerCase();
-  if (HEADER_FONTS.indexOf(font) < 0) font = 'cairo';
+  var fontRaw = String(params.header_font == null ? '' : params.header_font).trim();
+  var font = headerFontKey_(fontRaw);
+  var warnings = [];
+  if (!font) {
+    if (fontRaw) {
+      warnings.push({ field: 'header_font', error: 'الخط «' + fontRaw + '» مش مدعوم. المتاح: ' + HEADER_FONTS.join(', ') + '.' });
+    }
+    font = 'cairo';
+  }
   var stickers = [];
   var rawStickers = String(params.header_stickers == null ? '' : params.header_stickers).split(',');
   for (var i = 0; i < rawStickers.length && stickers.length < 6; i += 1) {
     var sticker = rawStickers[i].trim().toLowerCase();
     if (HEADER_STICKERS.indexOf(sticker) >= 0 && stickers.indexOf(sticker) < 0) stickers.push(sticker);
   }
-  return {
+  var values = {
     header_line1: headerLine_(params.header_line1),
     header_line2: headerLine_(params.header_line2),
     header_line3: headerLine_(params.header_line3),
@@ -1750,6 +1776,9 @@ function headerValues_(params) {
     header_particles_size: String(headerNumber_(params.header_particles_size, 8, 24, 14)),
     header_particles_color: headerHex_(params.header_particles_color, '')
   };
+  // تحذيرات الحفظ (زي خط غير مدعوم): بترجع للمالك مع ok:true بدل ما تتجاهل بصمت.
+  values.__warnings = warnings;
+  return values;
 }
 
 /** قراءة إعدادات الهيدر: نصوص وألوان المتجر بس — مفيش أي بيانات عملاء، عشان كده مفتوحة. */
@@ -1772,6 +1801,11 @@ function headerImageSave(params) {
 }
 
 var HEADER_VIDEO_TYPES = { 'video/mp4': true, 'video/webm': true };
+// سقف الفيديو: ٢٥ ميجا. السبب في السقف مش اختياري: Apps Script بيرفض أي طلب أكبر من ٥٠ ميجا،
+// والـData URL بيتحوّل base64 (يزيد ~٣٣٪)، ف٢٥ ميجا ملف = ~٣٣ ميجا طلب، وده آمن.
+var HEADER_VIDEO_MAX_BYTES = 25 * 1024 * 1024;
+var HEADER_VIDEO_MAX_PAYLOAD = Math.ceil(HEADER_VIDEO_MAX_BYTES * 4 / 3) + 4096;
+var HEADER_VIDEO_LIMIT_TEXT = '٢٥ ميجا';
 
 // فحص إن الملف فيديو فعلاً من أول بايتاته: MP4 فيه ftyp عند البايت ٤، وWEBM بيبدأ بـ1A45DFA3.
 function videoMagicOk(bytes, mime) {
@@ -1803,7 +1837,7 @@ function headerVideoSave(params) {
 function headerVideoSave_(params) {
   var raw = String(params.video == null ? '' : params.video);
   if (!raw) return { error: 'مفيش فيديو مرفوع.' };
-  if (raw.length > RECEIPT_MAX_PAYLOAD) return { error: 'الفيديو كبير (الحد ٢ ميجا). قصّره وجرّب تاني.' };
+  if (raw.length > HEADER_VIDEO_MAX_PAYLOAD) return { error: 'الفيديو كبير (الحد ' + HEADER_VIDEO_LIMIT_TEXT + '). قصّره وجرّب تاني.' };
   var match = raw.match(/^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/);
   if (!match) return { error: 'صيغة الفيديو غير مدعومة.' };
   var mime = String(match[1] || '').toLowerCase();
@@ -1811,7 +1845,7 @@ function headerVideoSave_(params) {
   var bytes = null;
   try { bytes = Utilities.base64Decode(match[2].replace(/\s/g, '')); } catch (err) { bytes = null; }
   if (!bytes || !bytes.length) return { error: 'مش عارفين نقرا الفيديو ده. جرّب فيديو تاني.' };
-  if (bytes.length > RECEIPT_MAX_BYTES) return { error: 'الفيديو كبير (الحد ٢ ميجا).' };
+  if (bytes.length > HEADER_VIDEO_MAX_BYTES) return { error: 'الفيديو كبير (الحد ' + HEADER_VIDEO_LIMIT_TEXT + ').' };
   if (!videoMagicOk(bytes, mime)) return { error: 'الملف ده مش فيديو فعلي.' };
   var lock = LockService.getScriptLock();
   try { lock.waitLock(15000); } catch (err) { return { error: 'الشيت مشغول، حاول تاني.' }; }
@@ -1937,7 +1971,9 @@ function headerSave(params) {
       range.setValues([[cellText(name), cellText(value)]]);
     }
     SpreadsheetApp.flush();
-    return { ok: true, header: headerRead_() };
+    var saved = { ok: true, header: headerRead_() };
+    if (values.__warnings && values.__warnings.length) saved.warnings = values.__warnings;
+    return saved;
   } finally { lock.releaseLock(); }
 }
 

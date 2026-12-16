@@ -1450,3 +1450,32 @@ test('مسح اللوجو من إعدادات المتجر: قيمة فاضية 
   assert.equal(cleared.ok, true, cleared.error);
   assert.equal(cleared.settings['لوجو المتجر'], '', 'اللوجو اتمسح');
 });
+
+/* ===== سقف الفيديو والخط ===== */
+
+test('سقف فيديو الهيدر بقى ٢٥ ميجا مش ٢ ميجا', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  // ملف ٦ ميجا (أكبر من القديم وأصغر من الجديد): لازم يعدي
+  const head = Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6D, 0x70, 0x34, 0x32, 0x00, 0x00, 0x00, 0x00]);
+  const sixMb = Buffer.concat([head, Buffer.alloc(6 * 1024 * 1024, 1)]).toString('base64');
+  const ok = service.run('headerVideoSave', { token, video: `data:video/mp4;base64,${sixMb}` });
+  assert.equal(ok.ok, true, ok.error);
+  assert.match(ok.video.url, /^https:\/\/drive\.google\.com/);
+});
+
+test('الخط: أسماء شائعة بتتقبل، والخط الغريب بيرجع تحذير واضح مش تحويل صامت', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const named = service.run('headerSave', { token, header_line1: 'روز', header_font: 'Reem Kufi' });
+  assert.equal(named.header.header_font, 'reemkufi', 'اسم العائلة بيتقبل');
+  const noto = service.run('headerSave', { token, header_line1: 'روز', header_font: 'Noto Sans Arabic' });
+  assert.equal(noto.header.header_font, 'cairo', 'Noto Sans Arabic معروف ومتقبل');
+  assert.equal(noto.warnings, undefined, 'مفيش تحذير لأنه معروف');
+  const bad = service.run('headerSave', { token, header_line1: 'روز', header_font: 'Comic Sans' });
+  assert.equal(bad.ok, true, 'الحفظ بيتم');
+  assert.equal(bad.header.header_font, 'cairo');
+  assert.equal(bad.warnings.length, 1);
+  assert.match(bad.warnings[0].error, /Comic Sans/);
+  assert.match(bad.warnings[0].error, /المتاح/);
+});
