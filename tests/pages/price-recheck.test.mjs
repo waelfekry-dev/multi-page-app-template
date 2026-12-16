@@ -118,3 +118,50 @@ test('تأكيد الطلب والنت واقف: الطلب بيتحفظ «مش 
   assert.match(document.querySelector('#toast').textContent, /مش متبعت/);
   assert.equal(JSON.parse(storage.getItem('demo-app:cart')).length, 0, 'السلة اتحولت لطلب محفوظ');
 });
+
+test('تأكيد الطلب والنت شغال بس الكتالوج بيرد بخطأ: مفيش إرسال ورسالة واضحة', async () => {
+  seed(100);
+  const { dom, document, storage } = loadPage('cod.html');
+  ready(storage);
+  writeSessionToken(storage, 'tok-test-0123456789abcdef');
+  let posts = 0;
+  const fetchImpl = async (url) => {
+    if (String(url).includes('action=public.catalog')) {
+      // الكتالوج رد لكن بخطأ (مش مشكلة نت): مفيش دليل على السعر.
+      return { ok: true, json: async () => ({ ok: false, error: 'الكتالوج مش متاح دلوقتي' }) };
+    }
+    posts += 1;
+    return { ok: true, json: async () => ({ ok: true, id: 'R-X', subtotal: 100, total: 125 }) };
+  };
+  await init({ document, storage, load: noLoad, navigate: () => {}, fetchImpl });
+  click(dom, document.querySelector('[data-action="confirmPay"]'));
+  await flush();
+  assert.equal(posts, 0, 'مفيش إرسال من غير تأكيد السعر');
+  assert.equal(readOrders(storage).length, 0);
+  assert.equal(readOutbox(storage).length, 0, 'ولا اتخزن كطلب متبعت');
+  const box = document.querySelector('#pay-change');
+  assert.ok(box, 'مفيش رسالة توضيح');
+  assert.match(box.textContent, /مش قادر أتأكد من السعر/);
+});
+
+test('تأكيد الطلب والنت مقطوع فعلاً: الطلب بيتخزن من غير أي فحص سعر', async () => {
+  seed(100);
+  const { dom, document, storage } = loadPage('cod.html');
+  ready(storage);
+  writeSessionToken(storage, 'tok-test-0123456789abcdef');
+  let posts = 0;
+  const fetchImpl = async (url) => {
+    // محاولة قراءة الكتالوج بتفشل (نت مقطوع) — المهم إن مفيش محاولة تسجيل طلب.
+    if (String(url).includes('action=public.catalog')) throw new Error('offline');
+    posts += 1;
+    throw new Error('offline');
+  };
+  await init({ document, storage, load: noLoad, navigate: () => {}, fetchImpl, online: false });
+  click(dom, document.querySelector('[data-action="confirmPay"]'));
+  await flush();
+  assert.equal(posts, 0, 'مفيش محاولة تسجيل طلب والنت مقطوع');
+  assert.equal(readOrders(storage).length, 0);
+  const queued = readOutbox(storage);
+  assert.equal(queued.length, 1, 'الطلب اتخزن في الصندوق الصادر');
+  assert.equal(queued[0].status, 'pending');
+});

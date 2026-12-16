@@ -52,6 +52,7 @@
     "assets/js/data/sheet.js",
     "assets/js/data/users-api.js",
     "assets/js/data/users.js",
+    "assets/js/fx.js",
     "assets/js/i18n.js",
     "assets/js/pages/about.js",
     "assets/js/pages/account.js",

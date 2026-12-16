@@ -131,34 +131,71 @@ async function main() {
     })`);
     report.steps.push({ step: 'offline-page-open', page });
 
-    // ٤) طلب متخزن «مش متبعت» لازم يظهر في «طلباتي» ومفيش إرسال لوحده.
-    const order = {
-      id: 'R-OFFLINE001',
-      items: [{ id: 'p-1', name: 'تورتة', price: 100, qty: 1 }],
-      subtotal: 100,
-      delivery: 25,
-      total: 125,
-      payment: 'cod',
-      address: { name: 'وائل', phone: '01027478579', city: 'ميت الديبة', address: 'بجوار المستشفى' },
-    };
-    const payload = { id: order.id, items: JSON.stringify(order.items), idempotency_key: 'offline-key-0001', payment: 'cod' };
-    await evaluate(`(() => {
-      const entry = [{ key: 'offline-key-0001', orderId: '${order.id}', order: ${JSON.stringify(order)}, payload: ${JSON.stringify(payload)}, status: 'pending', attempts: 0, at: new Date().toISOString(), error: '', changes: [] }];
-      localStorage.setItem('demo-app:outbox', JSON.stringify(entry));
+    // ٤) طلب حقيقي من صفحة الدفع والنت مقطوع: لازم يتخزن «مش متبعت» من غير أي إرسال.
+    // بنجهّز الجلسة والعنوان قبل القطع، وبنحط صنف في السلة من الواجهة نفسها.
+    await goto(`${BASE}/items.html`);
+    const seeded = await evaluate(`(() => {
       localStorage.setItem('demo-app:session', JSON.stringify({ phone: '01027478579', role: 'customer', name: 'وائل' }));
       localStorage.setItem('demo-app:token', JSON.stringify({ token: 'tok-offline-test-0123456789', exp: Date.now() + 86400000 }));
-      return true;
+      localStorage.setItem('demo-app:delivery', JSON.stringify({ name: 'وائل', phone: '01027478579', city: 'ميت الديبة', address: 'بجوار المستشفى' }));
+      // بنختار صنف له سعر فعلي (مش «السعر عند الطلب») عشان الطلب يبقى كامل.
+      const buttons = [...document.querySelectorAll('[data-action="addToCartFromCard"]')];
+      const priced = buttons.find((button) => {
+        const card = button.closest('.card, article, li, .item-card') || button.parentElement;
+        return card && !/عند الطلب/.test(card.textContent);
+      });
+      if (!priced) return { ok: false, why: 'مفيش صنف بسعر' };
+      priced.click();
+      return { ok: true, id: priced.dataset.id };
     })()`);
+    const cartSize = await evaluate(`JSON.parse(localStorage.getItem('demo-app:cart') || '[]').length`);
+    report.steps.push({ step: 'cart-seeded', seeded, cartSize });
+
+    await goto(`${BASE}/cod.html`);
+    // الصفحة بتركّب الزرار بعد ما تجهّز بياناتها، فبنستنى الجاهزية مش مجرد وجود الزرار.
+    const payReady = await waitFor(() => evaluate(`Boolean(document.querySelector('[data-action="confirmPay"]')) && document.documentElement.dataset.ready === '1'`), { label: 'تجهيز صفحة الدفع', timeout: 30000 });
+    await sleep(800);
+    await evaluate(`window.__fxErrors = []; window.addEventListener('error', (e) => window.__fxErrors.push(String(e.message))); document.querySelector('[data-action="confirmPay"]').click()`);
+    await sleep(1500);
+    report.steps.push({
+      step: 'after-confirm-click',
+      err: await evaluate(`(document.querySelector('#pay-err') || {}).textContent || ''`),
+      toast: await evaluate(`(document.querySelector('#toast') || {}).textContent || ''`),
+      href: await evaluate('location.pathname'),
+      cart: await evaluate(`JSON.parse(localStorage.getItem('demo-app:cart') || '[]').length`),
+      errors: await evaluate('window.__fxErrors || []'),
+    });
+    const queued = await waitFor(async () => {
+      const raw = await evaluate(`localStorage.getItem('demo-app:outbox') || '[]'`);
+      const list = JSON.parse(raw);
+      return list.length ? list : false;
+    }, { label: 'تخزين الطلب من غير نت', timeout: 40000, interval: 500 });
+    report.steps.push({
+      step: 'offline-order-created',
+      payReady,
+      queued: queued.map((entry) => ({ id: entry.orderId, status: entry.status, attempts: entry.attempts, hasToken: Boolean(entry.payload && entry.payload.token) })),
+      toast: await evaluate(`(document.querySelector('#toast') || {}).textContent || ''`),
+      cartAfter: await evaluate(`JSON.parse(localStorage.getItem('demo-app:cart') || '[]').length`),
+    });
+
+    // ٥) الطلب المتخزن بيظهر في «طلباتي» وزرار الإرسال بيوقف والنت واقف.
     await goto(`${BASE}/orders.html`);
     const outbox = await evaluate(`({
       rows: document.querySelectorAll('#outbox-list .outbox-row').length,
       text: (document.querySelector('#outbox-list') || {}).textContent || '',
       button: (document.querySelector('[data-outbox-send]') || {}).textContent || '',
-      banner: Boolean(document.querySelector('#outbox-banner'))
+      banner: Boolean(document.querySelector('#outbox-banner')),
+      titleOneLine: (() => {
+        const el = document.querySelector('.outbox-row .title');
+        if (!el) return null;
+        const style = getComputedStyle(el);
+        return Math.round(el.getBoundingClientRect().height) <= Math.round(parseFloat(style.fontSize) * 1.9);
+      })(),
+      headerTop: Math.round((document.querySelector('header') || { getBoundingClientRect: () => ({ top: -1 }) }).getBoundingClientRect().top)
     })`);
     report.steps.push({ step: 'outbox-visible', outbox });
 
-    // ٥) دوسة الإرسال والنت واقف: مفيش إرسال، والحالة تفضل «مش متبعت».
+    // ٦) دوسة الإرسال والنت واقف: مفيش إرسال، والحالة تفضل «مش متبعت».
     await evaluate(`document.querySelector('[data-outbox-send]').click()`);
     // الإرسال بيحاول يجيب الكتالوج الأول وبعدها يقف على سقف المهلة: بنستنى النتيجة الحقيقية.
     await waitFor(async () => {
@@ -172,7 +209,7 @@ async function main() {
     })`);
     report.steps.push({ step: 'send-while-offline', afterClick });
 
-    // ٦) النت رجع: الشريط بيتشال، ومفيش إرسال تلقائي.
+    // ٧) النت رجع: مفيش إرسال تلقائي، والطلب لسه مستني دوسة العميل.
     await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     await sleep(3000);
     const afterOnline = await evaluate(`({
@@ -188,21 +225,28 @@ async function main() {
       offlineConfirmed: report.steps[1].probe === 'offline',
       offlinePageOpened: Boolean(report.steps[2].page.ready) && report.steps[2].page.heading.length > 0,
       offlineBanner: report.steps[2].page.banner === true,
-      outboxListed: report.steps[3].outbox.rows === 1 && /مش متبعت/.test(report.steps[3].outbox.text),
-      outboxButton: /إرسال الطلب/.test(report.steps[3].outbox.button),
+      offlineOrderCreated: report.steps[3].queued.length === 1 && report.steps[3].queued[0].status === 'pending',
+      noTokenStored: report.steps[3].queued[0].hasToken === false,
+      outboxListed: report.steps[4].outbox.rows === 1 && /مش متبعت/.test(report.steps[4].outbox.text),
+      outboxButton: /إرسال الطلب/.test(report.steps[4].outbox.button),
+      layoutOneLine: report.steps[4].outbox.titleOneLine === true && report.steps[4].outbox.headerTop >= 0 && report.steps[4].outbox.headerTop < 60,
       // والنت واقف الإرسال بيوقف قبل أي محاولة (حماية السعر)، والطلب بيفضل متخزن.
-      sendBlocked: /مفيش نت|مش قادر أتأكد من السعر/.test(report.steps[4].afterClick.note)
-        && report.steps[4].afterClick.stored[0].status === 'pending'
-        && report.steps[4].afterClick.stored[0].attempts === 0,
-      noAutoSend: report.steps[5].afterOnline.stored[0] === 'pending' && report.steps[5].afterOnline.rows === 1,
+      sendBlocked: /مفيش نت|مش قادر أتأكد من السعر/.test(report.steps[5].afterClick.note)
+        && report.steps[5].afterClick.stored[0].status === 'pending'
+        && report.steps[5].afterClick.stored[0].attempts === 0,
+      noAutoSend: report.steps[6].afterOnline.stored[0] === 'pending' && report.steps[6].afterOnline.rows === 1,
     };
     report.checks = checks;
     report.ok = Object.values(checks).every(Boolean);
     browser.close();
+  } catch (error) {
+    report.error = error.message;
+    throw error;
   } finally {
     cleanup();
+    // بنطبع اللي اتشاف لحد آخر خطوة حتى لو الاختبار فشل.
+    console.log(JSON.stringify(report, null, 2));
   }
-  console.log(JSON.stringify(report, null, 2));
   if (!report.ok) process.exitCode = 1;
 }
 

@@ -1,12 +1,13 @@
 import { addToCart, cartCount, favoriteCount, readSettings, readSession, isFavorite, toggleFavorite, unreadNotifications } from './store.js';
 import { unavailableItems } from './data/availability.js';
-import { DATA } from './config.js';
+import { APP, DATA } from './config.js';
 import { t } from './i18n.js';
 import { CATEGORIES } from './data/categories.js';
 import { ITEMS, findItem, itemsByCategory } from './data/items.js';
 import { dataSourceState, isDemoItem, prepareData, renderDataSourceBanner, storeInfo, whatsappLink } from './data/live.js';
 import { refreshOutboxView } from './pages/outbox-view.js';
 import { refreshNow, wirePullToRefresh } from './refresh.js';
+import { celebrate } from './fx.js';
 
 // صفحات مش بتقرا الكتالوج بنفسها: ريلها بيتصلح بعد ما الكتالوج يتحمّل.
 const RAIL_REFRESH_PAGES = new Set([
@@ -445,8 +446,17 @@ export function renderStoreHeader(doc) {
   }
   const box = existing || doc.createElement('div');
   box.id = 'store-line';
-  box.className = 'store-line';
-  box.innerHTML = `${info.name ? `<span class="store-name">${escapeHtml(info.name)}</span>` : ''}${info.desc ? `<span class="store-desc">${escapeHtml(info.desc)}</span>` : ''}`;
+  // الاسم بيتاخد من إعدادات المتجر (الشيت) — مفيش اسم ثابت في الكود.
+  box.className = info.name ? 'store-line store-line--festive' : 'store-line';
+  const season = String(APP.seasonGreeting || '').trim();
+  const sparks = info.name
+    ? [[12, 22], [78, 16], [88, 68], [22, 74], [52, 8]]
+      .map(([left, top], index) => `<span class="brand-spark" style="left:${left}%;top:${top}%;animation-delay:${index * 0.6}s"></span>`)
+      .join('')
+    : '';
+  box.innerHTML = `${sparks}${info.name ? `<span class="store-title"><span class="orn" aria-hidden="true">✦</span><span class="store-name">${escapeHtml(info.name)}</span><span class="orn" aria-hidden="true">✦</span></span>` : ''}`
+    + `${season && info.name ? `<span class="season-line">${escapeHtml(season)}</span>` : ''}`
+    + `${info.desc ? `<span class="store-desc">${escapeHtml(info.desc)}</span>` : ''}`;
   if (!existing) main.insertBefore(box, main.firstChild);
   return true;
 }
@@ -674,6 +684,7 @@ export function boot(doc, storage, pageId, options = {}) {
   wirePasswordToggles(doc);
   wireKeyboardScroll(doc);
   registerServiceWorker(doc.defaultView);
+  if (pageId === 'home') celebrate(doc);
   wirePullToRefresh(doc);
   // صورة منتج أو قسم فشلت تتحمّل: بنعلّمها عشان تختفي وتظهر الأيقونة اللي تحتها.
   doc.addEventListener('error', (event) => {

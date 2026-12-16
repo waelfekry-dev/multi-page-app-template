@@ -44,15 +44,20 @@ export function priceChangeLines(check) {
   return lines;
 }
 
-// قراءة حديثة + مقارنة. لو الكتالوج مش متاح بنرجع ok:false وبنكمّل عادي،
-// لأن السيرفر نفسه بيراجع السعر والتوفر قبل ما يسجّل أي طلب.
+// قراءة حديثة + مقارنة. بيرجّع reason:
+// - 'network': الكتالوج ما اتوصلناش أصلاً (نت مقطوع أو مهلة) — مش دليل على حاجة، بنكمّل والتخزين بيمسك.
+// - 'catalog': الكتالوج رد لكن بخطأ أو رد غير مفهوم — هنا بنوقف الإرسال لحد ما نتأكد من السعر.
 export async function recheckPrices(storage, env = {}) {
   let fresh = null;
+  let failure = null;
   try {
     fresh = await freshCatalogItems({ fetch: env.fetchImpl, wait: env.wait });
   } catch (error) {
-    fresh = null;
+    failure = error;
   }
-  if (!fresh) return { ok: false, reason: 'catalog', changed: [], blocked: [] };
+  if (!fresh) {
+    const kind = failure && failure.name === 'SheetError' ? 'catalog' : 'network';
+    return { ok: false, reason: kind, changed: [], blocked: [] };
+  }
   return { ok: true, fresh, ...compareCartWithCatalog(readCart(storage), fresh) };
 }

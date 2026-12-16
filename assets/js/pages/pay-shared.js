@@ -438,12 +438,16 @@ export function wireConfirmPay(env = {}) {
     // الكتالوج ما اتقراش: مفيش إرسال من غير ما نتأكد من السعر، إلا لو المتجر مش مضبوط
     // على كتالوج أصلاً (ساعتها السيرفر هو اللي بيراجع السعر بنفسه).
     if (!priceCheck.ok && catalogConfigured()) {
+      // انقطاع أو فشل شبكة: مفيش دليل إن السعر اتغير، وبنكمّل عادي عشان الطلب يتخزن
+      // في الصندوق الصادر (الفحص الحقيقي بيحصل وقت الإرسال في sendEntry).
       const offline = inner.online === false
-        || (inner.online === undefined && globalThis.navigator && globalThis.navigator.onLine === false);
-      renderPriceUnknownBox(doc, offline
-        ? 'مفيش نت دلوقتي، فمش قادرين نتأكد من السعر. وصّل النت وأكد الطلب تاني — سلة الطلب زي ما هي.'
-        : 'مش قادر أتأكد من السعر دلوقتي. جرّب تأكد الطلب تاني بعد لحظة.');
-      return;
+        || (inner.online === undefined && globalThis.navigator && globalThis.navigator.onLine === false)
+        || priceCheck.reason === 'network';
+      if (!offline) {
+        // فيه نت والكتالوج رد بخطأ: «مش عارف» مش «مفيش نت» — بنوقف الإرسال.
+        renderPriceUnknownBox(doc, 'مش قادر أتأكد من السعر دلوقتي. جرّب تأكد الطلب تاني بعد لحظة.');
+        return;
+      }
     }
     if (priceCheck.ok && priceCheck.blocked.length) {
       renderPriceChangeBox(doc, priceCheck, { blocked: true });

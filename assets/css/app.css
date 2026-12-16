@@ -1065,3 +1065,34 @@ html.viewer-open body {
 .pill.muted-pill { background: var(--surface-2); color: var(--muted); }
 .ok-text { color: var(--green); }
 .warn-text { color: #a32328; }
+
+/* اسم المتجر المزخرف في الهيدر: ذهبي على أزرق، توهج خفيف، حركة تموّج ناعمة، وبريق حواليه.
+   كله CSS بس — مفيش صور ولا خطوط خارجية، فمفيش أي وزن زيادة على النت الضعيف. */
+.store-line--festive { position: relative; overflow: hidden; padding: 12px 14px; border-radius: 18px;
+  background: linear-gradient(160deg, #12204a 0%, #1b2f66 55%, #16265a 100%);
+  box-shadow: 0 10px 24px rgba(18, 32, 74, .18); }
+.store-line--festive .store-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.store-line--festive .orn { color: #ffd36a; font-size: 13px; opacity: .85; text-shadow: 0 0 8px rgba(255, 211, 106, .7); animation: brandTwinkle 4s ease-in-out infinite; }
+.store-line--festive .store-name { display: inline-block; font-weight: 900; font-size: 21px; line-height: 1.45; letter-spacing: .2px;
+  background: linear-gradient(100deg, #ffe9a8 0%, #ffd36a 22%, #fff8dc 42%, #f0a92c 62%, #ffe9a8 100%);
+  background-size: 240% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 1px 5px rgba(255, 211, 106, .45));
+  animation: brandSheen 7s linear infinite, brandWave 4.5s ease-in-out infinite; }
+.store-line--festive .season-line { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 800;
+  color: #ffd36a; letter-spacing: .3px; }
+.store-line--festive .store-desc { color: #dbe4ff; }
+.brand-spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, #fff 0%, rgba(255, 211, 106, .9) 45%, rgba(255, 211, 106, 0) 70%);
+  animation: brandTwinkle 3s ease-in-out infinite; }
+@keyframes brandSheen { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
+@keyframes brandWave { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-2.5px) rotate(-.4deg); } }
+@keyframes brandTwinkle { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.2); } }
+.fx-confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; }
+@media (max-width: 420px) {
+  .store-line--festive .store-name { font-size: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .store-line--festive .store-name { animation: none; background-position: 30% 50%; }
+  .brand-spark, .store-line--festive .orn { animation: none; opacity: .55; }
+  .fx-confetti { display: none; }
+}
