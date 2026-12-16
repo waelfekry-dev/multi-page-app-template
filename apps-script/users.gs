@@ -1977,6 +1977,19 @@ function headerSave(params) {
     SpreadsheetApp.flush();
     var saved = { ok: true, header: headerRead_() };
     if (values.__warnings && values.__warnings.length) saved.warnings = values.__warnings;
+    // تشخيص الاختلاف: التطبيق بيبعت قيمة وبعد الحفظ بيقارن اللي رجع بيها. لما الخدمة بتنضّف
+    // (trim أو ضم المسافات أو قص عند ٤٠ حرف) اللي رجع مش زي اللي اتبعت، فيطلع إنذار «قيمة مختلفة»
+    // ومش بيبان السبب. هنا بنرجّع بالحرف اللي اتبعت واللي اتحفظ لكل حقل اتغيّر، عشان الرسالة تبقى واضحة.
+    var changed = [];
+    for (var c = 0; c < HEADER_KEYS.length; c += 1) {
+      var ck = HEADER_KEYS[c];
+      if (ck === 'header_updated') continue;
+      if (!Object.prototype.hasOwnProperty.call(params, ck)) continue;
+      var sentText = String(params[ck] == null ? '' : params[ck]);
+      var savedText = String(saved.header[ck] == null ? '' : saved.header[ck]);
+      if (sentText !== savedText) changed.push({ field: ck, sent: sentText, saved: savedText });
+    }
+    if (changed.length) saved.changed = changed;
     return saved;
   } finally { lock.releaseLock(); }
 }

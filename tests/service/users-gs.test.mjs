@@ -1530,3 +1530,25 @@ test('القيمة الغلط (مش فاضية) لسه بترجع للافترا
   assert.equal(saved.header.header_bg_media_type, 'image', 'نوع غريب بيرجع image');
   assert.equal(saved.header.header_bubble, 'none', 'فقاعة غريبة بترجع none');
 });
+
+/* ===== تشخيص الاختلاف بعد الحفظ ===== */
+
+test('headerSave بيرجع changed بس للحقول اللي الخدمة نضّفتها، وبالقيمة الحرفية قبل وبعد', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const clean = service.run('headerSave', { token, header_line1: 'Rose Sweets' });
+  assert.equal(clean.ok, true);
+  assert.equal(clean.header.header_line1, 'Rose Sweets');
+  assert.equal(clean.changed, undefined, 'حقل اتحفظ زي ما اتبعت مفيش تغيير');
+
+  const spaced = service.run('headerSave', { token, header_line1: '  Rose   Sweets  ' });
+  assert.equal(spaced.header.header_line1, 'Rose Sweets');
+  assert.deepEqual(JSON.parse(JSON.stringify(spaced.changed)), [{ field: 'header_line1', sent: '  Rose   Sweets  ', saved: 'Rose Sweets' }]);
+
+  const long = service.run('headerSave', { token, header_line2: 'Rose Sweets 12345678901234567890123456789012345678' });
+  assert.equal(long.header.header_line2.length, 40);
+  assert.equal(long.changed.length, 1);
+  assert.equal(long.changed[0].field, 'header_line2');
+  assert.ok(long.changed[0].sent.length > 40);
+  assert.equal(long.changed[0].saved, long.header.header_line2);
+});
