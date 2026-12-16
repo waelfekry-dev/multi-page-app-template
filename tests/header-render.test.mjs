@@ -350,7 +350,7 @@ test('خمس سطور بتترسم بالترتيب تحت بعض بنفس ال�
   renderStoreHeader(document, storage);
   const box = document.querySelector('#store-line');
   const lines = [...box.querySelectorAll('.hdr-line2, .hdr-line3, .hdr-line4, .hdr-line5')];
-  assert.deepEqual(lines.map((line) => line.className), ['hdr-line2', 'hdr-line3', 'hdr-line4', 'hdr-line5']);
+  assert.deepEqual(lines.map((line) => line.classList[0]), ['hdr-line2', 'hdr-line3', 'hdr-line4', 'hdr-line5']);
   const wordsOf = (line) => [...line.querySelectorAll('span')].map((word) => word.textContent).join(' ');
   assert.equal(wordsOf(lines[1]), 'توصيل لكل المناطق');
   assert.equal(wordsOf(lines[3]), 'الدفع كاش أو فودافون كاش');
@@ -463,4 +463,41 @@ test('الصورة الزيادة لو بقت فيديو بتتعرض video، و
   extra = document.querySelector('#store-line .hdr-extra');
   assert.equal(extra.tagName.toLowerCase(), 'img');
   assert.equal(extra.getAttribute('src'), 'https://x.test/logo.gif');
+});
+
+/* ===== اتجاه النص: الكلام اللاتيني ما يتقلبش ===== */
+
+test('سطر لاتيني بياخد dir=ltr فترتيب كلماته يفضل صح جوه هيدر rtl', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, {
+    header_line1: 'Rose sweets',
+    header_line2: 'Happy New Year',
+    header_direction: 'rtl',
+  });
+  renderStoreHeader(document, storage);
+  const box = document.querySelector('#store-line');
+  assert.equal(box.getAttribute('dir'), null, 'الكارت نفسه rtl زي ما هو');
+  const title = box.querySelector('.store-title');
+  assert.equal(title.getAttribute('dir'), 'ltr', 'السطر الأول اللاتيني شمال-يمين');
+  const line2 = box.querySelector('.hdr-line2');
+  assert.equal(line2.getAttribute('dir'), 'ltr');
+  // ترتيب الكلمات في الـDOM هو ترتيب الكتابة، والاتجاه هو اللي بيحكم العرض.
+  assert.deepEqual([...title.querySelectorAll('.w')].map((w) => w.textContent), ['Rose', 'sweets']);
+  assert.deepEqual([...line2.querySelectorAll('.w2')].map((w) => w.textContent), ['Happy', 'New', 'Year']);
+});
+
+test('سطر عربي بياخد dir=rtl، والسطر المختلط بيتبع العربي', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { header_line1: 'حلويات روز', header_line3: 'روز Rose' });
+  renderStoreHeader(document, storage);
+  const box = document.querySelector('#store-line');
+  assert.equal(box.querySelector('.store-title').getAttribute('dir'), 'rtl');
+  assert.equal(box.querySelector('.hdr-line3').getAttribute('dir'), 'rtl');
+});
+
+test('حقل اتجاه السطر بيكسب على الكشف التلقائي', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { header_line1: 'Rose sweets', header_line1_dir: 'rtl' });
+  renderStoreHeader(document, storage);
+  assert.equal(document.querySelector('#store-line .store-title').getAttribute('dir'), 'rtl');
 });

@@ -66,6 +66,11 @@ export const HEADER_KEYS = {
   line3Colors: 'header_line3_colors',
   line4Colors: 'header_line4_colors',
   line5Colors: 'header_line5_colors',
+  line1Dir: 'header_line1_dir',
+  line2Dir: 'header_line2_dir',
+  line3Dir: 'header_line3_dir',
+  line4Dir: 'header_line4_dir',
+  line5Dir: 'header_line5_dir',
   weight: 'header_weight',
   italic: 'header_italic',
   letterSpacing: 'header_letter_spacing',
@@ -398,6 +403,30 @@ export function safeStickerUrl(value) {
   return safeMediaUrl(raw);
 }
 
+// اتجاه السطر من لغته: لاتيني بحت = شمال لليمين، وفيه عربي = يمين لشمال.
+// السطور في المتجر كلمات منفصلة (spans)، فلو الحاوية rtl الكلمات اللاتينية بتتقلب،
+// وده اللي كان بيخلي «Rose sweets» تظهر «SWEETS ROSE».
+export function dirOf(value) {
+  const raw = String(value == null ? '' : value).trim().toLowerCase();
+  return raw === 'rtl' || raw === 'ltr' ? raw : 'auto';
+}
+
+export function detectDirection(text) {
+  const value = String(text == null ? '' : text);
+  const arabic = (value.match(/[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF]/g) || []).length;
+  const latin = (value.match(/[A-Za-z]/g) || []).length;
+  if (latin && !arabic) return 'ltr';
+  if (arabic) return 'rtl';
+  return '';
+}
+
+// اتجاه السطر النهائي: إعداد المالك (rtl/ltr) بيكسب، وإلا «auto» = حسب لغة النص.
+export function lineDirection(setting, text) {
+  const raw = String(setting == null ? '' : setting).trim().toLowerCase();
+  if (raw === 'rtl' || raw === 'ltr') return raw;
+  return detectDirection(text);
+}
+
 // نوع الوسائط المسموح للهيدر: صورة ثابتة أو GIF أو فيديو.
 export function mediaTypeOf(value, fallback = 'image') {
   const raw = String(value == null ? '' : value).trim().toLowerCase();
@@ -455,6 +484,11 @@ export function normalizeHeader(raw = {}) {
     line3Colors: colorList(read('header_line3_colors', 'line3Colors')),
     line4Colors: colorList(read('header_line4_colors', 'line4Colors')),
     line5Colors: colorList(read('header_line5_colors', 'line5Colors')),
+    line1Dir: dirOf(read('header_line1_dir', 'line1Dir')),
+    line2Dir: dirOf(read('header_line2_dir', 'line2Dir')),
+    line3Dir: dirOf(read('header_line3_dir', 'line3Dir')),
+    line4Dir: dirOf(read('header_line4_dir', 'line4Dir')),
+    line5Dir: dirOf(read('header_line5_dir', 'line5Dir')),
     weight: headerWeight(read('header_weight', 'weight')).key,
     italic: boolOf(read('header_italic', 'italic'), HEADER_DEFAULTS.italic),
     letterSpacing: intOf(read('header_letter_spacing', 'letterSpacing'), HEADER_LIMITS.letterSpacing, HEADER_DEFAULTS.letterSpacing),
@@ -564,6 +598,11 @@ export function headerPayload(config = {}) {
     [HEADER_KEYS.line3Colors]: value.line3Colors.join(','),
     [HEADER_KEYS.line4Colors]: value.line4Colors.join(','),
     [HEADER_KEYS.line5Colors]: value.line5Colors.join(','),
+    [HEADER_KEYS.line1Dir]: value.line1Dir,
+    [HEADER_KEYS.line2Dir]: value.line2Dir,
+    [HEADER_KEYS.line3Dir]: value.line3Dir,
+    [HEADER_KEYS.line4Dir]: value.line4Dir,
+    [HEADER_KEYS.line5Dir]: value.line5Dir,
     [HEADER_KEYS.weight]: value.weight,
     [HEADER_KEYS.italic]: onOff(value.italic),
     [HEADER_KEYS.letterSpacing]: String(value.letterSpacing),

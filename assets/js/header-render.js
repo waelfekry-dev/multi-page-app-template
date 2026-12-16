@@ -9,10 +9,21 @@ import {
   headerFontLink,
   headerSticker,
   headerWeight,
+  lineDirection,
   normalizeHeader,
   splitWords,
   wordTimings,
 } from './header-config.js';
+
+// اتجاه السطر: لاتيني بيتعرض شمال-يمين من غير قلب ترتيب الكلمات، وعربي يمين-شمال.
+// ده بيحل مشكلة «Rose sweets» اللي كانت بتظهر «SWEETS ROSE» جوه هيدر rtl.
+function applyDirection(element, setting, text) {
+  const dir = lineDirection(setting, text);
+  if (!dir) return element;
+  element.setAttribute('dir', dir);
+  element.classList.add(dir === 'ltr' ? 'is-ltr' : 'is-rtl');
+  return element;
+}
 
 const FONT_LINK_ID = 'store-header-font';
 const SPARK_POSITIONS = [[12, 22], [78, 16], [88, 68], [22, 74], [52, 8]];
@@ -352,6 +363,7 @@ export function renderHeaderCard(doc, rawConfig = {}) {
     const title = doc.createElement('span');
     title.className = 'store-title';
     if (config.ornament) title.appendChild(ornament(doc));
+    applyDirection(title, config.line1Dir, config.line1);
     const name = doc.createElement('span');
     name.className = 'store-name hdr-line1';
     wordsOf(doc, config.line1, config.line1Colors, config.line1Color, config, 'w', true)
@@ -363,15 +375,16 @@ export function renderHeaderCard(doc, rawConfig = {}) {
 
   // السطور من التاني للخامس: ثابتة (من غير حركة) عشان تفضل مقروءة، وبس ألوانها ومقاسها بيتغيروا.
   const extraLines = [
-    [config.line2, config.line2Colors, config.line2Color, 'hdr-line2', 'w2'],
-    [config.line3, config.line3Colors, config.line3Color, 'hdr-line3', 'w3'],
-    [config.line4, config.line4Colors, config.line4Color, 'hdr-line4', 'w4'],
-    [config.line5, config.line5Colors, config.line5Color, 'hdr-line5', 'w5'],
+    [config.line2, config.line2Colors, config.line2Color, 'hdr-line2', 'w2', config.line2Dir],
+    [config.line3, config.line3Colors, config.line3Color, 'hdr-line3', 'w3', config.line3Dir],
+    [config.line4, config.line4Colors, config.line4Color, 'hdr-line4', 'w4', config.line4Dir],
+    [config.line5, config.line5Colors, config.line5Color, 'hdr-line5', 'w5', config.line5Dir],
   ];
-  extraLines.forEach(([text, colors, color, className, wordClass]) => {
+  extraLines.forEach(([text, colors, color, className, wordClass, dir]) => {
     if (!text) return;
     const line = doc.createElement('span');
     line.className = className;
+    applyDirection(line, dir, text);
     wordsOf(doc, text, colors, color, config, wordClass, false).forEach((span) => line.appendChild(span));
     textBox.appendChild(line);
   });

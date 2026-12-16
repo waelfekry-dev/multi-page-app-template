@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   HEADER_DEFAULTS,
   HEADER_FONTS,
+  detectDirection,
+  lineDirection,
   colorForWord,
   headerFontLink,
   headerPayload,
@@ -244,4 +246,32 @@ test('الحمولة فيها أسماء حقول الملصقات والوسا�
   assert.equal(payload.header_bg_media_type, 'video');
   assert.equal(payload.header_extra_media, 'https://x.test/b.gif');
   assert.equal(payload.header_extra_media_type, 'gif');
+});
+
+/* ===== اتجاه كل سطر (عكس الكلام اللاتيني) ===== */
+
+test('اتجاه السطر بيتحدد من لغته: لاتيني = ltr، عربي = rtl، أرقام بس = حسب الحاوية', () => {
+  assert.equal(detectDirection('Rose sweets'), 'ltr');
+  assert.equal(detectDirection('Happy New Year'), 'ltr');
+  assert.equal(detectDirection('حلويات روز'), 'rtl');
+  assert.equal(detectDirection('روز Rose'), 'rtl', 'أي عربي في السطر بيخليه rtl');
+  assert.equal(detectDirection('٢٠٢٧'), '');
+  assert.equal(detectDirection(''), '');
+});
+
+test('إعداد اتجاه السطر بيكسب على الكشف التلقائي، والافتراضي auto', () => {
+  assert.equal(normalizeHeader({}).line1Dir, 'auto');
+  assert.equal(normalizeHeader({ header_line1_dir: 'ltr' }).line1Dir, 'ltr');
+  assert.equal(normalizeHeader({ header_line2_dir: 'rtl' }).line2Dir, 'rtl');
+  assert.equal(normalizeHeader({ header_line3_dir: 'بالعكس' }).line3Dir, 'auto', 'قيمة غريبة = auto');
+  assert.equal(lineDirection('auto', 'Rose sweets'), 'ltr');
+  assert.equal(lineDirection('rtl', 'Rose sweets'), 'rtl', 'إعداد المالك بيكسب');
+  assert.equal(lineDirection('auto', 'حلويات'), 'rtl');
+});
+
+test('الحمولة فيها اتجاه كل سطر', () => {
+  const payload = headerPayload({ line1: 'Rose sweets', line1Dir: 'auto', line2Dir: 'ltr' });
+  assert.equal(payload.header_line1_dir, 'auto');
+  assert.equal(payload.header_line2_dir, 'ltr');
+  assert.equal(payload.header_line5_dir, 'auto');
 });

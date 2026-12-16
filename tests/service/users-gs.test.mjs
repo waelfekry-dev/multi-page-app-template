@@ -1046,3 +1046,12 @@ test('header.save بيحفظ وسائط الخلفية والصورة الزيا
   assert.equal(bad.header.header_bg_media, '', 'الرابط الغلط بيتمسح');
   assert.equal(bad.header.header_bg_media_type, 'image');
 });
+
+test('header.save بيحفظ اتجاه كل سطر، والافتراضي auto', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('headerSave', { token, header_line1: 'Rose sweets', header_line1_dir: 'ltr', header_line2_dir: 'عكسي' });
+  assert.equal(saved.header.header_line1_dir, 'ltr');
+  assert.equal(saved.header.header_line2_dir, 'auto', 'قيمة غريبة = auto');
+  assert.equal(saved.header.header_line5_dir, 'auto');
+});

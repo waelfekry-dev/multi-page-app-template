@@ -1162,6 +1162,10 @@ html.viewer-open body {
 .hdr .hdr-line5 { font-size: var(--hdr-size5, calc(var(--hdr-size, 24px) * .42)); color: var(--hdr-c5, #fff3c4); }
 .hdr .hdr-line2 .w2, .hdr .hdr-line3 .w3, .hdr .hdr-line4 .w4, .hdr .hdr-line5 .w5 {
   display: inline-block; margin-inline-start: 5px; color: var(--wc, #fff3c4); letter-spacing: var(--hdr-ls, 0); }
+/* كل كلمة معزولة اتجاهيًا: الكلمة اللاتينية جوه سطر عربي تفضل مقروءة صح،
+   والسطر اللاتيني كله بياخد dir=ltr فترتيب كلماته ما بيتقلبش. */
+.hdr .w, .hdr .w2, .hdr .w3, .hdr .w4, .hdr .w5 { unicode-bidi: isolate; }
+.hdr .store-title[dir="ltr"] .w { unicode-bidi: normal; }
 .hdr .hdr-line2 .w2:first-child, .hdr .hdr-line3 .w3:first-child,
 .hdr .hdr-line4 .w4:first-child, .hdr .hdr-line5 .w5:first-child { margin-inline-start: 0; }
 /* الزخارف (النجمتين والإطار الذهبي) بتتقفل من الإعدادات */

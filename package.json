@@ -1,6 +1,6 @@
 {
   "name": "multi-page-app-template",
-  "version": "2.0.11",
+  "version": "2.0.12",
   "private": true,
   "type": "module",
   "description": "قالب تطبيق متجر بصفحات مستقلة: كل شاشة صفحة بمسارها، مع اختبارات سلوكية وبناء تلقائي",
