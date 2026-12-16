@@ -1117,6 +1117,8 @@ html.viewer-open body {
 .hdr.has-bgcolor { background: var(--hdr-bg-color, transparent); }
 /* صورة الخلفية بترجع لعرض الكارت زي الأصل (contain) — النص بيتقرأ بالظل. */
 .hdr.has-bg { background-size: var(--hdr-bg-fit, contain); background-position: center; }
+/* الكارت بياخد نسبة الصورة نفسها، فالصورة تظهر كاملة من غير قص (حتى مع cover) */
+.hdr.has-bg, .hdr.has-bg-media { aspect-ratio: var(--hdr-bg-ar, auto); }
 /* فوق صورة: ظل مزدوج (غامق + هالة فاتحة) عشان أي لون نص يتقرأ على أي صورة */
 .hdr.hdr-solid-l1 .hdr-body, .hdr.hdr-solid-l1 .hdr-body * {
   /* ظل واحد نضيف من غير هالة: النص يفضل حاد. التقوية من حدود رفيعة مش من blur. */

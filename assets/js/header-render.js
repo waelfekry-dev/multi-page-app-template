@@ -47,6 +47,7 @@ function applyDirection(element, setting, text) {
 }
 
 const FONT_LINK_ID = 'store-header-font';
+const BG_RATIO_KEY = 'demo-app:hdr-bg-ratio';
 const SPARK_POSITIONS = [[12, 22], [78, 16], [88, 68], [22, 74], [52, 8]];
 const STICKER_POSITIONS = [[6, 16], [86, 10], [90, 72], [8, 76], [44, 2], [68, 88]];
 
@@ -90,7 +91,9 @@ export function headerStyleText(config) {
     `--hdr-pt-color: ${value.particlesColor || 'currentColor'}`,
     `--hdr-stk-size: ${value.stickerCustomSize}px`,
     `--hdr-text-x: ${value.textX}px`,
-    `--hdr-bg-fit: cover`,
+    // ملاءمة الصورة من إعداد المالك نفسه: cover يغطي، contain يظهر الصورة كاملة.
+    // زمان كانت مثبتة cover هنا، فالإعداد في المحرر ما كانش بيفرق حاجة.
+    `--hdr-bg-fit: ${value.bgFit === 'cover' ? 'cover' : 'contain'}`,
   ];
   if (value.bgImage) parts.push(`--hdr-bg-img: url("${value.bgImage}")`);
   // خلفية وسائط (صورة/GIF): بتتحط كخلفية CSS، والفيديو ليه عنصر <video> في الكارت.
@@ -212,7 +215,11 @@ export function playSequence(element, steps) {
     // بنكمل حتى لو الكارت لسه ما اتضافش للصفحة، وبنسكت بس لما يتشال منها.
     if (element.isConnected) everConnected = true;
     else if (everConnected) { stopped = true; return; }
-    const step = steps[index % steps.length];
+    // التسلسل بيلعب مرة واحدة ويثبت على آخر خطوة. زمان كان بيلف على نفسه
+    // (index % length)، فخطوة دخول واحدة زي slide_up:150 كانت بتتعاد كل ١٩٠ مللي
+    // والنص يفضل بيرف طول الوقت بدل ما يظهر ويستقر.
+    const step = steps[index];
+    if (!step) { stopped = true; return; }
     index += 1;
     const frames = sequenceKeyframes(step.name);
     if (!frames) { timer = schedule(run, 0); return; }
@@ -330,6 +337,33 @@ function backgroundVideo(doc, config) {
   return video;
 }
 
+// نسبة صورة الخلفية: الكارت بياخد نفس نسبة الصورة، فالصورة تظهر كاملة من غير أي قص
+// حتى لو ملاءمتها cover. النسبة بتتحفظ على الجهاز عشان التحميل الجاي يرسم من أول لحظة.
+function fitCardToBanner(doc, config, box) {
+  const url = config.bgMedia && config.bgMediaType !== 'video' ? config.bgMedia : config.bgImage;
+  if (!url) return;
+  let storage = null;
+  try { storage = (doc.defaultView && doc.defaultView.localStorage) || null; } catch (error) { storage = null; }
+  const apply = (ratio) => {
+    if (!(ratio > 0)) return;
+    box.style.setProperty('--hdr-bg-ar', String(ratio));
+  };
+  let cached = null;
+  try { cached = storage ? JSON.parse(storage.getItem(BG_RATIO_KEY) || 'null') : null; } catch (error) { cached = null; }
+  if (cached && cached.url === url && Number(cached.ratio) > 0) apply(Number(cached.ratio));
+  const view = doc.defaultView;
+  if (!view || typeof view.Image !== 'function') return;
+  const probe = new view.Image();
+  probe.setAttribute('referrerpolicy', 'no-referrer');
+  probe.onload = () => {
+    const ratio = probe.naturalWidth / probe.naturalHeight;
+    if (!(ratio > 0)) return;
+    apply(ratio);
+    try { if (storage) storage.setItem(BG_RATIO_KEY, JSON.stringify({ url, ratio })); } catch (error) { /* الكاش اختياري */ }
+  };
+  probe.src = url;
+}
+
 // كارت الهيدر: السطر الأول (اسم المتجر) بكلمات ملوّنة، وتحته السطر التاني.
 export function renderHeaderCard(doc, rawConfig = {}) {
   const config = normalizeHeader(rawConfig);
@@ -353,6 +387,7 @@ export function renderHeaderCard(doc, rawConfig = {}) {
   if (config.extraMedia) box.classList.add(`extra-${config.extraWhere}`);
   box.classList.add(`align-${config.align}`);
   box.setAttribute('style', headerStyleText(config));
+  if (config.bgImage || (config.bgMedia && config.bgMediaType !== 'video')) fitCardToBanner(doc, config, box);
   // إزاحة الكلام بقت حشو على الكارت نفسه (مش top/left على النص): الحشو بيكبّر الكارت
   // وبيزوّد المساحة في الاتجاه اللي الكلام بيتحرك ناحيته، فالنص ما يتقطعش من أي حد.
   const basePad = { top: 12, bottom: 12, inline: 14 };

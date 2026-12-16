@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { loadPage } from './helpers/dom.mjs';
 import { renderStoreHeader } from '../assets/js/ui.js';
 import { writeHeaderCache, readHeaderCache, headerConfig } from '../assets/js/data/header.js';
-import { renderHeaderCard, ensureHeaderFont } from '../assets/js/header-render.js';
+import { renderHeaderCard, ensureHeaderFont, playSequence } from '../assets/js/header-render.js';
 
 const HEADER = {
   header_line1: 'حلويات روز ميت الديبه',
@@ -562,19 +562,34 @@ test('تسلسل الحركات بيشتغل بالترتيب، ولو موجو�
 
 /* ===== ملاءمة صورة الخلفية: الصورة كاملة مش مقصوصة ===== */
 
-test('صورة الخلفية بتتعرض cover (خيار contain مش مدعوم في المحرر لسه)', () => {
+test('صورة الخلفية بتتبع إعداد المالك، والكارت بياخد نسبة الصورة عشان تظهر كاملة', () => {
   const { document, storage } = loadPage('index.html');
-  writeHeaderCache(storage, { ...HEADER, header_bg_image: 'https://drive.google.com/thumbnail?id=bg&sz=w1200' });
+  const url = 'https://drive.google.com/thumbnail?id=bg&sz=w1200';
+  writeHeaderCache(storage, { ...HEADER, header_bg_image: url, header_bg_fit: 'cover' });
   renderStoreHeader(document, storage);
   let box = document.querySelector('#store-line');
-  assert.match(box.getAttribute('style'), /--hdr-bg-fit: cover/);
-  writeHeaderCache(storage, { ...HEADER, header_bg_image: 'https://drive.google.com/thumbnail?id=bg&sz=w1200', header_bg_fit: 'contain' });
+  assert.match(box.getAttribute('style'), /--hdr-bg-fit: cover/, 'cover من الإعداد');
+  writeHeaderCache(storage, { ...HEADER, header_bg_image: url, header_bg_fit: 'contain' });
   renderStoreHeader(document, storage);
   box = document.querySelector('#store-line');
-  assert.match(box.getAttribute('style'), /--hdr-bg-fit: cover/, 'القيمة القديمة contain بتتجاهل');
+  assert.match(box.getAttribute('style'), /--hdr-bg-fit: contain/, 'contain من الإعداد مش مثبتة cover');
+  // النسبة بتيجي من الصورة نفسها، والكارت بيستخدمها في الستايل
   const css = readFileSync(new URL('../assets/css/app.css', import.meta.url), 'utf8');
   assert.match(css, /background-size: var\(--hdr-bg-fit, contain\)/);
+  assert.match(css, /\.hdr\.has-bg[^{]*\{[^}]*aspect-ratio: var\(--hdr-bg-ar, auto\)/);
   assert.match(css, /\.hdr \.hdr-bg-video \{[^}]*object-fit: var\(--hdr-bg-fit, contain\)/);
+});
+
+test('نسبة البانر بتتحفظ على الجهاز وبتترسم فورًا في التحميل اللي بعده', async () => {
+  const { document, storage } = loadPage('index.html');
+  const url = 'https://drive.google.com/thumbnail?id=bg&sz=w1200';
+  // الصورة في بيئة الاختبار ما بتتحملش، فبنسجل النسبة كأنها اتحملت قبل كده.
+  storage.setItem('demo-app:hdr-bg-ratio', JSON.stringify({ url, ratio: 1.9169 }));
+  const box = renderHeaderCard(document, { ...HEADER, header_bg_image: url });
+  assert.equal(box.style.getPropertyValue('--hdr-bg-ar'), '1.9169');
+  // نسبة صورة تانية ما بتستخدمش
+  const other = renderHeaderCard(document, { ...HEADER, header_bg_image: 'https://drive.google.com/thumbnail?id=other&sz=w1200' });
+  assert.equal(other.style.getPropertyValue('--hdr-bg-ar'), '');
 });
 
 /* ===== إزاحة وتكبير كل سطر في الرسم ===== */
@@ -643,4 +658,22 @@ test('text_x بيتحول لحشو أفقي على الكارت', () => {
   renderStoreHeader(document, storage);
   box = document.querySelector('#store-line');
   assert.equal(box.style.paddingInlineEnd, '74px');
+});
+
+/* ===== تسلسل الحركات: بيلعب مرة واحدة وبعدها النص يستقر ===== */
+
+test('تسلسل الحركات ما بيلفش على نفسه: بيلعب مرة ويثبت على آخر خطوة', async () => {
+  const { document } = loadPage('index.html');
+  const element = document.createElement('span');
+  document.body.appendChild(element);
+  const stop = playSequence(element, [
+    { name: 'fade', ms: 30, delay: 0 },
+    { name: 'zoom_in', ms: 30, delay: 0 },
+  ]);
+  await new Promise((r) => setTimeout(r, 250));
+  const settled = element.style.animation;
+  assert.match(settled, /hdrIn-zoom_in/, 'آخر خطوة هي اللي ثابتة');
+  await new Promise((r) => setTimeout(r, 250));
+  assert.equal(element.style.animation, settled, 'ما فيش إعادة تشغيل بعد نهاية التسلسل');
+  stop();
 });
