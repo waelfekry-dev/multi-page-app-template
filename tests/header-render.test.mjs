@@ -558,3 +558,45 @@ test('تسلسل الحركات بيشتغل بالترتيب، ولو موجو�
   assert.match(body.style.animation, /hdrIn-fade 600ms/);
   assert.doesNotMatch(body.style.animation, /hdrMarquee/, 'التسلسل بيغلب الماركي');
 });
+
+/* ===== ملاءمة صورة الخلفية: الصورة كاملة مش مقصوصة ===== */
+
+test('صورة الخلفية بتتعرض كاملة (contain) افتراضيًا، وcover باختيار المالك', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_bg_image: 'https://drive.google.com/thumbnail?id=bg&sz=w1200' });
+  renderStoreHeader(document, storage);
+  let box = document.querySelector('#store-line');
+  assert.match(box.getAttribute('style'), /--hdr-bg-fit: contain/);
+  assert.equal(box.classList.contains('bg-fit-cover'), false);
+
+  writeHeaderCache(storage, { ...HEADER, header_bg_image: 'https://drive.google.com/thumbnail?id=bg&sz=w1200', header_bg_fit: 'cover' });
+  renderStoreHeader(document, storage);
+  box = document.querySelector('#store-line');
+  assert.match(box.getAttribute('style'), /--hdr-bg-fit: cover/);
+  assert.ok(box.classList.contains('bg-fit-cover'));
+  const css = readFileSync(new URL('../assets/css/app.css', import.meta.url), 'utf8');
+  assert.match(css, /background-size: var\(--hdr-bg-fit, contain\)/);
+  assert.match(css, /\.hdr \.hdr-bg-video \{[^}]*object-fit: var\(--hdr-bg-fit, contain\)/);
+});
+
+/* ===== إزاحة وتكبير كل سطر في الرسم ===== */
+
+test('إزاحة/تكبير السطر بتتطبق كـtransform على السطر نفسه', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, {
+    ...HEADER,
+    header_line3: 'سطر تالت',
+    header_line1_x: '-40',
+    header_line1_scale: '150',
+    header_line3_y: '20',
+  });
+  renderStoreHeader(document, storage);
+  const box = document.querySelector('#store-line');
+  const title = box.querySelector('.store-title');
+  assert.equal(title.style.transform, 'translate(-40px, 0px) scale(1.500)');
+  assert.equal(title.style.transformOrigin, 'center center');
+  const line3 = box.querySelector('.hdr-line3');
+  assert.equal(line3.style.transform, 'translate(0px, 20px)');
+  const line2 = box.querySelector('.hdr-line2');
+  assert.equal(line2.style.transform, '', 'السطر من غير إعدادات ما بيتلمسش');
+});

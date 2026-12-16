@@ -1116,13 +1116,13 @@ html.viewer-open body {
 /* صورة خلفية اختيارية: صورة المالك + طبقة تعتيم بنسبة من الإعدادات */
 .hdr.has-bgcolor { background: var(--hdr-bg-color, transparent); }
 .hdr.has-bg { background-image: linear-gradient(rgba(18, 32, 74, var(--hdr-ov, .35)), rgba(18, 32, 74, var(--hdr-ov, .35))), var(--hdr-bg-img);
-  background-size: cover; background-position: center; }
+  background-size: var(--hdr-bg-fit, contain); background-position: center; background-repeat: no-repeat; }
 /* خلفية وسائط: صورة أو GIF متحرك (الحركة من الملف نفسه) */
 .hdr.has-bg-media { background-image: linear-gradient(rgba(18, 32, 74, var(--hdr-ov, .35)), rgba(18, 32, 74, var(--hdr-ov, .35))), var(--hdr-bg-media);
-  background-size: cover; background-position: center; }
+  background-size: var(--hdr-bg-fit, contain); background-position: center; background-repeat: no-repeat; }
 /* خلفية فيديو: عنصر video ساكت بيلف لوحده جوه الكارت، وطبقة تعتيم فوقه */
 .hdr.has-bg-video { overflow: hidden; }
-.hdr .hdr-bg-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+.hdr .hdr-bg-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: var(--hdr-bg-fit, contain);
   z-index: 0; pointer-events: none; border-radius: inherit; }
 .hdr .hdr-bg-veil { position: absolute; inset: 0; z-index: 0; pointer-events: none;
   background: rgba(18, 32, 74, var(--hdr-ov, .35)); }

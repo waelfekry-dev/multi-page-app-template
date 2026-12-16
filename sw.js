@@ -3,7 +3,7 @@
 // - التنقل بين الصفحات: النسخة المحفوظة فوراً، والتحديث في الخلفية.
 // - الصور: كاش مع تحديث في الخلفية.
 // - مفيش نسخة محفوظة للصفحة: صفحة عربية فيها زرار إعادة محاولة.
-const BUILD = 'v2.0.13-20';
+const BUILD = 'v2.0.14-21';
 const CACHE = `store-${BUILD}`;
 const MANIFEST_URL = './assets/sw-manifest.json';
 const CORE = ['./', './index.html', './assets/css/app.css', './assets/js/app.js', './assets/favicon.svg'];
@@ -82,6 +82,32 @@ async function putCopy(request, response) {
 }
 
 // النسخة المحفوظة فوراً + تحديث في الخلفية (يفتح بسرعة، وبيتجدد لوحده).
+// شبكة أولًا بحد زمني: بنجيب أحدث نسخة من النت، ولو النت بطيء/فاصل بنعرض الكاش.
+// السبب: الملفات من غير بصمة في الاسم، فلما ننشر إصلاح الكاش القديم كان بيفضل يخدم
+// نسخة قديمة لفتحة كاملة، واللي شافه المالك إن المتجر «مش بياخد التغيير».
+const NETWORK_FIRST_MS = 4000;
+
+async function networkFirst(event, request, fallbackUrl) {
+  const network = fetch(request)
+    .then((response) => {
+      if (response && response.ok) putCopy(request, response);
+      return response;
+    })
+    .catch(() => null);
+  const timeout = new Promise((resolve) => {
+    const handle = setTimeout(() => resolve(null), NETWORK_FIRST_MS);
+    if (handle && typeof handle.unref === 'function') handle.unref();
+  });
+  const fresh = await Promise.race([network, timeout]);
+  if (fresh && fresh.ok) return fresh;
+  const hit = await cached(request, fallbackUrl);
+  if (hit) {
+    event.waitUntil(network);
+    return hit;
+  }
+  return await network;
+}
+
 async function staleWhileRevalidate(event, request, fallbackUrl) {
   const hit = await cached(request, fallbackUrl);
   const network = fetch(request)
@@ -110,7 +136,7 @@ self.addEventListener('fetch', (event) => {
   const isPage = request.mode === 'navigate' || /\.html$/i.test(url.pathname) || url.pathname.endsWith('/');
   if (isPage) {
     event.respondWith((async () => {
-      const page = await staleWhileRevalidate(event, request, './index.html');
+      const page = await networkFirst(event, request, './index.html');
       if (page) return page;
       return offlineResponse();
     })());
@@ -119,7 +145,7 @@ self.addEventListener('fetch', (event) => {
 
   if (/\.(js|mjs|css|json|webmanifest|svg)$/i.test(url.pathname)) {
     event.respondWith((async () => {
-      const hit = await staleWhileRevalidate(event, request);
+      const hit = await networkFirst(event, request);
       if (hit) return hit;
       return new Response('', { status: 503, statusText: 'offline' });
     })());

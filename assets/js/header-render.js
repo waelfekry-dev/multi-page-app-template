@@ -18,6 +18,22 @@ import {
   wordTimings,
 } from './header-config.js';
 
+// إزاحة وتكبير كل سطر لوحده: transform على السطر نفسه (مش إعادة تخطيط)،
+// والفاضي معناه مكانه الطبيعي و١٠٠٪. القيمة اللي بيحددها المالك بتتحول لبكسل/نسبة.
+function applyLineBox(element, index, config) {
+  const x = config.lineX[index];
+  const y = config.lineY[index];
+  const scale = config.lineScale[index];
+  if (x == null && y == null && scale == null) return element;
+  const parts = [];
+  if (x != null || y != null) parts.push(`translate(${x == null ? 0 : x}px, ${y == null ? 0 : y}px)`);
+  if (scale != null) parts.push(`scale(${(scale / 100).toFixed(3)})`);
+  element.style.transform = parts.join(' ');
+  element.style.transformOrigin = 'center center';
+  element.classList.add('hdr-line-moved');
+  return element;
+}
+
 // اتجاه السطر: لاتيني بيتعرض شمال-يمين من غير قلب ترتيب الكلمات، وعربي يمين-شمال.
 // ده بيحل مشكلة «Rose sweets» اللي كانت بتظهر «SWEETS ROSE» جوه هيدر rtl.
 function applyDirection(element, setting, text) {
@@ -72,6 +88,7 @@ export function headerStyleText(config) {
     `--hdr-pt-color: ${value.particlesColor || 'currentColor'}`,
     `--hdr-stk-size: ${value.stickerCustomSize}px`,
     `--hdr-text-x: ${value.textX}px`,
+    `--hdr-bg-fit: ${value.bgFit}`,
   ];
   if (value.bgImage) parts.push(`--hdr-bg-img: url("${value.bgImage}")`);
   // خلفية وسائط (صورة/GIF): بتتحط كخلفية CSS، والفيديو ليه عنصر <video> في الكارت.
@@ -322,6 +339,7 @@ export function renderHeaderCard(doc, rawConfig = {}) {
   box.classList.toggle('is-wave', config.wave);
   box.classList.toggle('is-plain', !config.ornament);
   box.classList.toggle('has-bg', Boolean(config.bgImage) && !config.bgMedia);
+  box.classList.toggle('bg-fit-cover', config.bgFit === 'cover');
   box.classList.toggle('has-bg-media', Boolean(config.bgMedia) && config.bgMediaType !== 'video');
   box.classList.toggle('has-bg-video', Boolean(config.bgMedia) && config.bgMediaType === 'video');
   box.classList.toggle('has-bgcolor', Boolean(config.bgColor) && !config.bgImage && !config.bgMedia);
@@ -420,6 +438,7 @@ export function renderHeaderCard(doc, rawConfig = {}) {
     title.className = 'store-title';
     if (config.ornament) title.appendChild(ornament(doc));
     applyDirection(title, config.line1Dir, config.line1);
+    applyLineBox(title, 0, config);
     const name = doc.createElement('span');
     name.className = 'store-name hdr-line1';
     wordsOf(doc, config.line1, config.line1Colors, config.line1Color, config, 'w', true)
@@ -431,16 +450,17 @@ export function renderHeaderCard(doc, rawConfig = {}) {
 
   // السطور من التاني للخامس: ثابتة (من غير حركة) عشان تفضل مقروءة، وبس ألوانها ومقاسها بيتغيروا.
   const extraLines = [
-    [config.line2, config.line2Colors, config.line2Color, 'hdr-line2', 'w2', config.line2Dir],
-    [config.line3, config.line3Colors, config.line3Color, 'hdr-line3', 'w3', config.line3Dir],
-    [config.line4, config.line4Colors, config.line4Color, 'hdr-line4', 'w4', config.line4Dir],
-    [config.line5, config.line5Colors, config.line5Color, 'hdr-line5', 'w5', config.line5Dir],
+    [config.line2, config.line2Colors, config.line2Color, 'hdr-line2', 'w2', config.line2Dir, 1],
+    [config.line3, config.line3Colors, config.line3Color, 'hdr-line3', 'w3', config.line3Dir, 2],
+    [config.line4, config.line4Colors, config.line4Color, 'hdr-line4', 'w4', config.line4Dir, 3],
+    [config.line5, config.line5Colors, config.line5Color, 'hdr-line5', 'w5', config.line5Dir, 4],
   ];
-  extraLines.forEach(([text, colors, color, className, wordClass, dir]) => {
+  extraLines.forEach(([text, colors, color, className, wordClass, dir, lineIndex]) => {
     if (!text) return;
     const line = doc.createElement('span');
     line.className = className;
     applyDirection(line, dir, text);
+    applyLineBox(line, lineIndex, config);
     wordsOf(doc, text, colors, color, config, wordClass, false).forEach((span) => line.appendChild(span));
     textBox.appendChild(line);
   });

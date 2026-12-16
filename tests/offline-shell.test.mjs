@@ -47,3 +47,17 @@ test('ملف إصدار الـAPK فيه رابط التطبيق وبصمته', 
   assert.match(apk.sha256, /^[a-f0-9]{64}$/);
   assert.ok(Number(apk.versionCode) >= 1);
 });
+
+/* ===== الـservice worker: لازم يجيب النسخة الجديدة بدل ما يخدم كاش قديم ===== */
+
+test('الصفحات وملفات الكود بتتجاب من الشبكة أولًا والكاش احتياطي', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /async function networkFirst\(/, 'فيه استراتيجية شبكة أولًا');
+  assert.match(sw, /const NETWORK_FIRST_MS = \d+;/, 'فيها حد زمني للشبكة');
+  assert.match(sw, /const page = await networkFirst\(event, request, '\.\/index\.html'\)/, 'الصفحات شبكة أولًا');
+  assert.match(sw, /const hit = await networkFirst\(event, request\);/, 'ملفات js/css شبكة أولًا');
+  assert.match(sw, /self\.skipWaiting\(\)/, 'التحديث بياخد مكان فورًا');
+  assert.match(sw, /self\.clients\.claim\(\)/, 'بيتحكم في الصفحات المفتوحة');
+  assert.match(sw, /caches\.delete\(key\)/, 'الكاشات القديمة بتتشال');
+});

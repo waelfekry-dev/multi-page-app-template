@@ -1177,3 +1177,30 @@ test('settings.save بيقبل أسماء camelCase اللي تطبيق الما
   assert.equal(saved.settings.shop_phone, '01013983753');
   assert.equal(saved.settings.delivery_fee, '25');
 });
+
+test('header.save بيحفظ ملاءمة صورة الخلفية', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('headerSave', { token, header_line1: 'روز', header_bg_fit: 'cover' });
+  assert.equal(saved.header.header_bg_fit, 'cover');
+  const fallback = service.run('headerSave', { token, header_line1: 'روز', header_bg_fit: 'stretch' });
+  assert.equal(fallback.header.header_bg_fit, 'contain');
+});
+
+test('header.save بيحفظ إزاحة وتكبير كل سطر لوحده', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('headerSave', {
+    token,
+    header_line1: 'روز',
+    header_line1_x: '-40',
+    header_line2_scale: '150',
+    header_line3_y: '300',
+    header_line4_scale: '10',
+  });
+  assert.equal(saved.header.header_line1_x, '-40');
+  assert.equal(saved.header.header_line2_scale, '150');
+  assert.equal(saved.header.header_line3_y, '120', 'أقصى إزاحة ١٢٠');
+  assert.equal(saved.header.header_line4_scale, '50', 'أقل تكبير ٥٠٪');
+  assert.equal(saved.header.header_line5_x, '', 'غير المحدد بيفضل فاضي');
+});

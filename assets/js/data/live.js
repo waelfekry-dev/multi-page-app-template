@@ -13,6 +13,7 @@ function escapeHtml(value) {
 
 // مفتاح كاش جديد بإصدار: أي كاش قديم من نسخة بيانات القالب ما بيتقريش خالص.
 import { applyOffers } from './offers.js';
+import { clearHeaderCache } from './header.js';
 
 const CACHE_KEY = 'demo-app:catalog-cache:v2';
 const CACHE_VERSION = 2;
@@ -283,6 +284,10 @@ function writeCache(data) {
 
 export function clearCache() {
   const store = sessionStore();
+  // كاش الهيدر كمان: زرار «تحديث» والسحب لتحت لازم يجيبوا الهيدر الجديد من الخدمة.
+  // كاش الهيدر بيتخزن في localStorage، فبنمسحه من مكانه الأصلي كمان مش من كاش الكتالوج بس.
+  try { clearHeaderCache(); } catch (error) { /* لو التخزين مقفول نكمل */ }
+  try { if (store) clearHeaderCache(store); } catch (error) { /* نفس الحكاية */ }
   if (!store) return false;
   store.removeItem(CACHE_KEY);
   return true;

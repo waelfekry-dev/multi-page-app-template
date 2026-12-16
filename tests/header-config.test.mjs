@@ -316,3 +316,30 @@ test('تسلسل الحركات: بيتقرأ بالترتيب، والخطوا�
   const payload = headerPayload({ line1: 'روز', animSequence: [{ name: 'fade', ms: 600, delay: 0 }] });
   assert.equal(payload.header_anim_sequence, 'fade:600:0');
 });
+
+test('ملاءمة صورة الخلفية: contain افتراضي وcover مسموح، وأي حاجة تانية contain', () => {
+  assert.equal(normalizeHeader({}).bgFit, 'contain');
+  assert.equal(normalizeHeader({ header_bg_fit: 'cover' }).bgFit, 'cover');
+  assert.equal(normalizeHeader({ header_bg_fit: 'stretch' }).bgFit, 'contain');
+  assert.equal(headerPayload({ line1: 'روز', bgFit: 'cover' }).header_bg_fit, 'cover');
+});
+
+/* ===== إزاحة وتكبير كل سطر لوحده ===== */
+
+test('كل سطر له إزاحة وتكبير خاص: من -١٢٠ لـ١٢٠ و٥٠–٢٠٠٪، والفاضي = طبيعي', () => {
+  const value = normalizeHeader({
+    header_line1_x: '-40', header_line1_y: '25', header_line1_scale: '150',
+    header_line3_scale: '300', header_line5_x: '-999',
+  });
+  assert.equal(value.lineX[0], -40);
+  assert.equal(value.lineY[0], 25);
+  assert.equal(value.lineScale[0], 150);
+  assert.equal(value.lineScale[2], 200, 'أقصى تكبير ٢٠٠');
+  assert.equal(value.lineX[4], -120, 'أقصى إزاحة -١٢٠');
+  assert.equal(value.lineX[1], null, 'السطر التاني من غير إعداد = مكانه الطبيعي');
+  assert.equal(value.lineScale[4], null);
+  const payload = headerPayload({ line1: 'روز', line1X: -40, line2Scale: 120 });
+  assert.equal(payload.header_line1_x, '-40');
+  assert.equal(payload.header_line2_scale, '120');
+  assert.equal(payload.header_line3_y, '');
+});

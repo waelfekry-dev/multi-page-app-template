@@ -79,12 +79,13 @@ export async function fetchHeader(options = {}) {
 }
 
 // تحديث الكاش: بنسيب النسخة القديمة شغالة لحد ما الجديدة توصل.
+// ملاحظة مهمة: ما فيش «فترة سماح» بتمنع السؤال. زمان كان فيه تخطي للشبكة لمدة ١٠ دقايق
+// لو الكاش جديد، وده اللي كان بيخلي حفظ الهيدر ما يظهرش على المتجر إلا بعد ١٠ دقايق
+// (أو ما يظهرش خالص لو الصفحة اتعملها refresh في الفترة دي). دلوقتي كل نداء بيسأل الخدمة،
+// والكاش بقى للعرض الفوري وقت التحميل وللرجوع ليه لو النت قطع.
 export async function refreshHeader(options = {}) {
   const storage = store(options.storage);
-  if (!options.force && headerCacheFresh(storage)) {
-    return { ok: true, cached: true, config: headerConfig(storage) };
-  }
-  const result = await fetchHeader(options);
+  const result = await fetchHeader({ ...options, cacheBust: true });
   if (!result.ok) {
     return { ok: false, error: result.error, cached: Boolean(readHeaderCache(storage)), config: headerConfig(storage) };
   }

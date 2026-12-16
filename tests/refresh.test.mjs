@@ -95,3 +95,50 @@ test('التحديث: زرار «تحديث» في الهيدر موجود في 
   assert.equal(button.getAttribute('aria-label'), 'تحديث');
   assert.equal(document.querySelectorAll('.topbar-actions [data-action="refreshPage"]').length, 1, 'مش مكرر');
 });
+
+/* ===== كاش الهيدر: التحديث لازم يجيب نسخة جديدة من الخدمة ===== */
+
+test('زرار/سحب التحديث بيمسح كاش الهيدر كمان مش كاش الكتالوج بس', async () => {
+  const { clearCache } = await import('../assets/js/data/live.js');
+  const { writeHeaderCache, readHeaderCache, HEADER_CACHE_KEY } = await import('../assets/js/data/header.js');
+  const store = new Map();
+  const storage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => { store.set(key, String(value)); },
+    removeItem: (key) => { store.delete(key); },
+  };
+  globalThis.localStorage = storage;
+  writeHeaderCache(storage, { header_line1: 'ROSE SWEETS' });
+  assert.ok(readHeaderCache(storage), 'الكاش مكتوب');
+  clearCache();
+  assert.equal(storage.getItem(HEADER_CACHE_KEY), null, 'كاش الهيدر اتمسح');
+  delete globalThis.localStorage;
+});
+
+test('قراءة الهيدر بتروح للخدمة حتى لو الكاش لسه جديد (سبب تأخر ظهور الحفظ)', async () => {
+  const { refreshHeader, writeHeaderCache, HEADER_CACHE_KEY } = await import('../assets/js/data/header.js');
+  const store = new Map();
+  const storage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => { store.set(key, String(value)); },
+    removeItem: (key) => { store.delete(key); },
+  };
+  // كاش عمره صفر (جديد) وفيه قيمة قديمة — زمان ده كان بيمنع السؤال ١٠ دقايق.
+  writeHeaderCache(storage, { header_line1: 'ROSE SWEETS' });
+  let calls = 0;
+  let seenBody = '';
+  const fetchImpl = async (url, options) => {
+    calls += 1;
+    seenBody = String(options && options.body ? options.body : '');
+    return new Response(JSON.stringify({ ok: true, header: { header_line1: 'ROSE SWEETS', header_line2: 'Happy New Year', header_line3: 'جديد' } }), {
+      status: 200, headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  const result = await refreshHeader({ storage, fetchImpl, url: 'https://example.test/exec' });
+  assert.equal(calls, 1, 'الخدمة اتسألت حتى والكاش جديد');
+  assert.equal(result.ok, true);
+  assert.equal(result.cached, false);
+  assert.equal(result.config.line3, 'جديد');
+  assert.match(seenBody, /_t=\d+/, 'فيه cache-buster على الطلب');
+  assert.equal(storage.getItem(HEADER_CACHE_KEY).includes('جديد'), true, 'الكاش اتحدّث بالقيمة الجديدة');
+});

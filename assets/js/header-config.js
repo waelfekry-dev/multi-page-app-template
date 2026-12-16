@@ -71,6 +71,11 @@ export const HEADER_KEYS = {
   line3Dir: 'header_line3_dir',
   line4Dir: 'header_line4_dir',
   line5Dir: 'header_line5_dir',
+  line1X: 'header_line1_x', line1Y: 'header_line1_y', line1Scale: 'header_line1_scale',
+  line2X: 'header_line2_x', line2Y: 'header_line2_y', line2Scale: 'header_line2_scale',
+  line3X: 'header_line3_x', line3Y: 'header_line3_y', line3Scale: 'header_line3_scale',
+  line4X: 'header_line4_x', line4Y: 'header_line4_y', line4Scale: 'header_line4_scale',
+  line5X: 'header_line5_x', line5Y: 'header_line5_y', line5Scale: 'header_line5_scale',
   weight: 'header_weight',
   italic: 'header_italic',
   letterSpacing: 'header_letter_spacing',
@@ -118,6 +123,7 @@ export const HEADER_KEYS = {
   extraX: 'header_extra_x',
   extraY: 'header_extra_y',
   textX: 'header_text_x',
+  bgFit: 'header_bg_fit',
   animIn: 'header_anim_in',
   animInMs: 'header_anim_in_ms',
   animInDelay: 'header_anim_in_delay',
@@ -164,6 +170,7 @@ export const HEADER_LIMITS = {
   vOffset: [-40, 80], // تحريك كتلة الكلام فوق أو تحت بالبكسل
   freePos: [-120, 120], // مواضع بالسحب: النص أفقيًا والصورة الزيادة في أي اتجاه
   sequence: 8, // أقصى عدد خطوات في تسلسل الحركات
+  lineScale: [50, 200], // معامل تكبير كل سطر بالنسبة المئوية
   speed: [30, 200], // مللي ثانية لكل حرف (الكتابة)
   effectSpeed: [300, 6000], // مدة الحركة بالمللي ثانية (موج/لمعة/ظهور/اهتزاز/تلاشي)
   letterSpacing: [-2, 8],
@@ -235,6 +242,8 @@ export const HEADER_DEFAULTS = {
   bgImage: '',
   bgOverlay: 35,
   bgColor: '',
+  // ملاءمة صورة الخلفية: contain = الصورة كاملة من غير قص (الافتراضي)، cover = تملّي الكارت بالقص.
+  bgFit: 'contain',
   extraImage: '',
   extraWhere: 'above',
   extraSize: 28,
@@ -451,6 +460,17 @@ export function animSequenceOf(value) {
   return out;
 }
 
+// قيم كل سطر (إزاحة/تكبير): مفاتيح الشيت أولًا، وبعدها مصفوفة موحّدة سابقة.
+function lineBoxValues(read, axis, range) {
+  const list = read(axis === 'x' ? 'lineX' : axis === 'y' ? 'lineY' : 'lineScale');
+  return [0, 1, 2, 3, 4].map((index) => {
+    const n = index + 1;
+    const direct = read(`header_line${n}_${axis}`, `line${n}${axis.charAt(0).toUpperCase()}${axis.slice(1)}`);
+    if (direct !== undefined) return optionalSizeOf(direct, range);
+    return Array.isArray(list) ? optionalSizeOf(list[index], range) : null;
+  });
+}
+
 export function dirOf(value) {
   const raw = String(value == null ? '' : value).trim().toLowerCase();
   return raw === 'rtl' || raw === 'ltr' ? raw : 'auto';
@@ -534,6 +554,11 @@ export function normalizeHeader(raw = {}) {
     line3Dir: dirOf(read('header_line3_dir', 'line3Dir')),
     line4Dir: dirOf(read('header_line4_dir', 'line4Dir')),
     line5Dir: dirOf(read('header_line5_dir', 'line5Dir')),
+    // الإزاحة والتكبير: بتتقري من مفاتيح الشيت، أو من المصفوفة اللي خرجت من توحيد سابق
+    // (التوحيد بيحصل أكتر من مرة: كاش ← رسم)، عشان القيم ما تضيعش في الطريق.
+    lineX: lineBoxValues(read, 'x', HEADER_LIMITS.freePos),
+    lineY: lineBoxValues(read, 'y', HEADER_LIMITS.freePos),
+    lineScale: lineBoxValues(read, 'scale', HEADER_LIMITS.lineScale),
     weight: headerWeight(read('header_weight', 'weight')).key,
     italic: boolOf(read('header_italic', 'italic'), HEADER_DEFAULTS.italic),
     letterSpacing: intOf(read('header_letter_spacing', 'letterSpacing'), HEADER_LIMITS.letterSpacing, HEADER_DEFAULTS.letterSpacing),
@@ -579,6 +604,7 @@ export function normalizeHeader(raw = {}) {
     bgOverlay: intOf(read('header_bg_overlay', 'bgOverlay'), HEADER_LIMITS.bgOverlay, HEADER_DEFAULTS.bgOverlay),
     // لون خلفية الهيدر: فاضي = التدرّج الأزرق الافتراضي.
     bgColor: isHexColor(read('header_bg_color', 'bgColor')) ? String(read('header_bg_color', 'bgColor')).toLowerCase() : '',
+    bgFit: String(read('header_bg_fit', 'bgFit') || '').trim().toLowerCase() === 'cover' ? 'cover' : 'contain',
     // صورة زيادة (لوجو أو صورة صنف) فوق النص أو جنبه.
     extraImage: safeImageUrl(read('header_extra_image', 'extraImage')),
     extraWhere: String(read('header_extra_where', 'extraWhere') || '').trim().toLowerCase() === 'beside' ? 'beside' : 'above',
@@ -652,6 +678,11 @@ export function headerPayload(config = {}) {
     [HEADER_KEYS.line3Dir]: value.line3Dir,
     [HEADER_KEYS.line4Dir]: value.line4Dir,
     [HEADER_KEYS.line5Dir]: value.line5Dir,
+    ...Object.fromEntries([1, 2, 3, 4, 5].flatMap((n) => [
+      [HEADER_KEYS[`line${n}X`], value.lineX[n - 1] == null ? '' : String(value.lineX[n - 1])],
+      [HEADER_KEYS[`line${n}Y`], value.lineY[n - 1] == null ? '' : String(value.lineY[n - 1])],
+      [HEADER_KEYS[`line${n}Scale`], value.lineScale[n - 1] == null ? '' : String(value.lineScale[n - 1])],
+    ])),
     [HEADER_KEYS.weight]: value.weight,
     [HEADER_KEYS.italic]: onOff(value.italic),
     [HEADER_KEYS.letterSpacing]: String(value.letterSpacing),
@@ -689,6 +720,7 @@ export function headerPayload(config = {}) {
     [HEADER_KEYS.bgImage]: value.bgImage,
     [HEADER_KEYS.bgOverlay]: String(value.bgOverlay),
     [HEADER_KEYS.bgColor]: value.bgColor,
+    [HEADER_KEYS.bgFit]: value.bgFit,
     [HEADER_KEYS.extraImage]: value.extraImage,
     [HEADER_KEYS.extraWhere]: value.extraWhere,
     [HEADER_KEYS.extraSize]: String(value.extraSize),

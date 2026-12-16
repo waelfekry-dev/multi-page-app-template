@@ -24,12 +24,20 @@ export async function callUsers(action, payload = {}, options = {}) {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   if (!url) return { ok: false, code: 'config', error: 'خدمة المستخدمين غير مضبوطة.' };
   if (typeof fetchImpl !== 'function') return { ok: false, code: 'network', error: 'لا يمكن الاتصال بالخدمة الآن.' };
+  // منع أي كاش على طلبات الخدمة: كل نداء لازم يوصل للسيرفر بنسخة جديدة.
+  const body = encodeBody({ action, ...payload });
+  if (options.cacheBust) body.set('_t', String(Date.now()));
   let response;
   try {
     response = await fetchWithTimeout(fetchImpl, url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-      body: encodeBody({ action, ...payload }).toString(),
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+        Pragma: 'no-cache',
+      },
+      body: body.toString(),
     });
   } catch (error) {
     return { ok: false, code: 'network', error: 'تعذر الاتصال بخدمة المستخدمين. راجع الإنترنت وحاول تاني.' };
