@@ -1341,3 +1341,50 @@ test('بوابة المالك بتقبل أسماء التوكن البديلة 
     assert.equal(saved.ok, true, `${field}: ${saved.error}`);
   }
 });
+
+/* ===== الباتش: مفتاح اللوجو بيتفحص قبل الرفع، والكتابة بعد توثيق واحد ===== */
+
+test('settings.image.save: مفتاح غلط بيترفض قبل رفع أي ملف، ومن غير key بيرفع بس', () => {
+  const service = serviceWith({ settings: { 'لوجو المتجر': 'https://drive.google.com/thumbnail?id=original' } });
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const png = pngDataUrl();
+  const failed = service.run('settingsImageSave', { token, key: 'unknown', image: png });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.field, 'key');
+  assert.equal(service.createdFiles.length, 0, 'مفيش ملف اترفع');
+  const uploaded = service.run('settingsImageSave', { token, image: png });
+  assert.equal(uploaded.ok, true, uploaded.error);
+  assert.equal(service.run('settingsMap')['لوجو المتجر'], 'https://drive.google.com/thumbnail?id=original',
+    'من غير key الإعداد ما بيتغيرش');
+});
+
+test('settings.image.save بيشتغل بمسار pinHash من غير إعادة فحص دخول', () => {
+  const service = serviceWith();
+  const pinHash = 'b'.repeat(64);
+  service.properties.set('OWNER_PIN_HASH', pinHash);
+  const png = pngDataUrl();
+  for (const key of ['logo', 'logoUrl', 'shopLogo', 'shop_logo']) {
+    const result = JSON.parse(service.context.doPost({
+      postData: { contents: JSON.stringify({ action: 'settings.image.save', pinHash, key, image: png }) },
+    }).getContent());
+    assert.equal(result.ok, true, `${key}: ${result.error}`);
+    assert.equal(result.settings['لوجو المتجر'], result.image.url);
+  }
+});
+
+test('قيم الهيدر بتفضل زي ما هي حتى لو الشيت خزّن الصفر كرقم', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const fields = {
+    header_letter_spacing: '0', header_frame_width: '0', header_shadow_offset: '0',
+    header_anim_out_delay: '0', header_bg_overlay: '0', header_opacity: '100',
+  };
+  const saved = service.run('headerSave', { token, ...fields });
+  assert.equal(saved.ok, true, saved.error);
+  for (const [key, value] of Object.entries(fields)) assert.equal(saved.header[key], value, key);
+  const tab = service.book.getSheetByName('الإعدادات');
+  for (const row of tab.data) if (row[1] === '0') row[1] = 0;
+  const read = JSON.parse(service.context.doGet({ parameter: { action: 'header.get' } }).getContent());
+  assert.equal(read.ok, true, read.error);
+  for (const [key, value] of Object.entries(fields)) assert.equal(read.header[key], value, key);
+});

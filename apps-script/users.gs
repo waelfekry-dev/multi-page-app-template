@@ -1928,9 +1928,11 @@ function headerSave(params) {
         if ((isText || isAsset) && !clearAll && clearList.indexOf(name) < 0) continue;
       }
       if (value === undefined) continue;
-      var row = at[name];
-      if (row) tab.getRange(row, 1, 1, 2).setValues([[cellText(name), cellText(value)]]);
-      else tab.appendRow([cellText(name), cellText(value)]);
+      var row = at[name] || ++last;
+      var range = tab.getRange(row, 1, 1, 2);
+      // نص صريح: عشان القيم زي ٠ و٣٠٠٠ تفضل نص وما تتخزنش كأرقام (اللي كانت بترجع مختلفة).
+      range.setNumberFormat('@');
+      range.setValues([[cellText(name), cellText(value)]]);
     }
     SpreadsheetApp.flush();
     return { ok: true, header: headerRead_() };
@@ -1992,6 +1994,11 @@ function settingsSave(params) {
     if (incoming.indexOf(target) < 0) incoming.push(target);
   }
   if (!incoming.length) return { ok: false, error: 'مفيش أي إعداد جاي للحفظ.' };
+  return writeStoreSettings_(params, incoming);
+}
+
+// الكتابة نفسها من غير بوابة: الأكشن بيتحقق من المالك مرة واحدة قبل ما يناديها.
+function writeStoreSettings_(params, incoming) {
   var lock = LockService.getScriptLock();
   try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
   try {
@@ -2028,22 +2035,20 @@ function settingsSave(params) {
 function settingsImageSave(params) {
   var gate = ownerGate(params);
   if (!gate.ok) return { ok: false, error: gate.error };
-  var saved = headerImageSave_({ image: params.image, suffix: 'logo' });
-  if (saved.error) return { ok: false, field: 'image', error: saved.error };
+  // المفتاح بيتفحص قبل رفع أي ملف: مفتاح غلط = رفض من غير رفع.
   var key = String(params.key == null ? '' : params.key).trim();
   if (key && STORE_SETTING_KEYS.indexOf(key) < 0) {
-    // key ممكن يجي logo / logoUrl / shopLogo — كلها معناها «لوجو المتجر».
     var mapped = STORE_SETTING_ALIASES[key] || STORE_SETTING_ALIASES[key.toLowerCase()] || '';
     if (mapped) key = mapped;
   }
+  if (key && STORE_SETTING_KEYS.indexOf(key) < 0) return { ok: false, field: 'key', error: 'الإعداد ده مش قابل للحفظ.' };
+  var saved = headerImageSave_({ image: params.image, suffix: 'logo' });
+  if (saved.error) return { ok: false, field: 'image', error: saved.error };
   if (key) {
-    if (STORE_SETTING_KEYS.indexOf(key) < 0) return { ok: false, field: 'key', error: 'الإعداد ده مش قابل للحفظ.' };
-    var payload = {
-      token: params.token, pin: params.pin, owner_token: params.owner_token, ownerToken: params.ownerToken,
-      auth: params.auth, session_token: params.session_token, access_token: params.access_token, password: params.password,
-    };
+    // الطلب اتوثق فوق، فالكتابة بتتم من غير إعادة فحص دخول (مسار pinHash كان بيفشل هنا).
+    var payload = {};
     payload[key] = saved.url;
-    var save = settingsSave(payload);
+    var save = writeStoreSettings_(payload, [key]);
     if (!save.ok) return save;
     return { ok: true, image: { fileId: saved.fileId, url: saved.url }, settings: save.settings };
   }
