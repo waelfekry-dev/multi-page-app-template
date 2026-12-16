@@ -485,6 +485,28 @@ export function renderHeaderCard(doc, rawConfig = {}) {
     body.style.animation = `hdrMarquee-${config.marqueeDir} ${duration}ms linear infinite`;
   }
   box.appendChild(body);
+  // صورة الخلفية اللي المالك بيستخدمها كلوجو: النص ما يقعدش فوقها.
+  // الصورة بتتزح ناحية بداية السطر، ومنطقة النص بتبدأ بعد عرض اللوجو الفعلي،
+  // والسطر الأول بيرسم بلونه السادة (مش جراديينت) عشان ما يبهتش على الصورة.
+  if (config.bgImage && !config.bgMedia) {
+    box.classList.add('hdr-solid-l1');
+    try {
+      const ImageCtor = doc.defaultView && doc.defaultView.Image;
+      if (ImageCtor) {
+        const probe = new ImageCtor();
+        probe.onload = function measureLogo() {
+          try {
+            const rect = box.getBoundingClientRect();
+            const aspect = probe.naturalWidth && probe.naturalHeight ? probe.naturalWidth / probe.naturalHeight : 1;
+            const logoW = Math.max(48, Math.min(rect.width * 0.6, rect.height * aspect));
+            box.style.setProperty('--hdr-logo-w', `${Math.round(logoW)}px`);
+          } catch (error) { /* القياس اختياري، والافتراضي في CSS كفاية */ }
+        };
+        probe.src = config.bgImage;
+      }
+    } catch (error) { /* ignore */ }
+  }
+
   return box;
 }
 
