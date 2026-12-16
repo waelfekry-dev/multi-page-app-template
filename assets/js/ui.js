@@ -712,6 +712,10 @@ export function boot(doc, storage, pageId, options = {}) {
   if (doc) lastRenderedDoc = doc;
   if (storage) lastStorage = storage;
   if (doc && doc.documentElement) doc.documentElement.dataset.ready = '1';
+  // أول ما التطبيق يشتغل، أي هيكل تحميل اتزرع في الصفحة بيتشال فورًا:
+  // ما ينفعش يفضل غطاء رمادي فوق محتوى جاهز بسبب توقيت تحميل الملفات.
+  const skeleton = doc && doc.getElementById ? doc.getElementById('boot-skeleton') : null;
+  if (skeleton && typeof skeleton.remove === 'function') skeleton.remove();
   watchKeyboard(doc);
   watchNetwork(doc);
   fitTopbarTitle(doc);

@@ -59,8 +59,13 @@
         }
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint);
         else paint();
-        var timer = setInterval(watch, 400);
-        setTimeout(function () { clearInterval(timer); clear(); }, 20000);
+        // أمان: أول ما الصفحة تبقى جاهزة (data-ready) الهيكل بيتشال فورًا، وكمان بعد ٦ ثواني على الأكثر
+        // عشان ما يفضلش غطاء رمادي فوق محتوى ظاهر لو التوقيت اختلف.
+        var timer = setInterval(watch, 300);
+        document.addEventListener('DOMContentLoaded', function () {
+          if (document.documentElement.getAttribute('data-ready') === '1') clear();
+        });
+        setTimeout(function () { clearInterval(timer); clear(); }, 6000);
       })();
       // مفيش عرض فوري على أي خطأ: الطبقة بتظهر بس لو الصفحة فاضية فعلاً بعد ٨ ثواني،
       // وبتبقى pointer-events:none فما تمنعش أي زرار تاني.

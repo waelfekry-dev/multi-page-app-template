@@ -44,3 +44,21 @@ test('التهيئة ما بتكسرش لو الصفحة اتفتحت من غي�
   assert.ok(total > 0);
   assert.equal(document.documentElement.getAttribute('data-ready'), '1');
 });
+
+test('هيكل التحميل بيتشال أول ما التطبيق يشتغل، وما بيفضلش فوق محتوى جاهز', () => {
+  const { document, storage } = loadPage('index.html');
+  const box = document.createElement('div');
+  box.id = 'boot-skeleton';
+  document.body.appendChild(box);
+  boot(document, storage, 'home');
+  assert.equal(document.getElementById('boot-skeleton'), null, 'الهيكل لسه فوق الصفحة بعد التهيئة');
+});
+
+test('كل صفحة: أمان الهيكل بيقفل بعد ٦ ثواني على الأكثر مش ٢٠', () => {
+  for (const page of pages) {
+    const html = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
+    assert.match(html, /clearInterval\(timer\); clear\(\); \}, 6000\)/, `${page}: مهلة الهيكل مش ٦ ثواني`);
+    assert.equal(/clear\(\); \}, 20000\)/.test(html), false, `${page}: لسه فيه مهلة ٢٠ ثانية`);
+    assert.match(html, /setInterval\(watch, 300\)/, `${page}: متابعة الهيكل مش كل ٣٠٠ مللي`);
+  }
+});
