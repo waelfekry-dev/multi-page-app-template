@@ -835,3 +835,35 @@ export function headerPreset(key) {
   const value = String(key == null ? '' : key).trim().toLowerCase();
   return HEADER_PRESETS.find((preset) => preset.key === value) || null;
 }
+
+// تحذير تباين للمحرر: لو لون النص قريب من لون الخلفية، التطبيق يقدر ينبّه المالك
+// ويقترح لون أفتح أو أغمق بدل ما النص يضيع على الصورة.
+export function contrastRatio(foreground, background) {
+  const lum = (hex) => {
+    const raw = String(hex || '').trim().replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(raw)) return null;
+    const parts = [0, 2, 4].map((index) => {
+      const channel = parseInt(raw.slice(index, index + 2), 16) / 255;
+      return channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2];
+  };
+  const a = lum(foreground), b = lum(background);
+  if (a == null || b == null) return null;
+  const light = Math.max(a, b), dark = Math.min(a, b);
+  return Math.round(((light + 0.05) / (dark + 0.05)) * 100) / 100;
+}
+
+/** تحذير نص عربي للمالك لو التباين ضعيف (أقل من ٣:١) مع اقتراح اللون البديل. */
+export function contrastWarning(textColor, backgroundHex, field = '') {
+  const ratio = contrastRatio(textColor, backgroundHex);
+  if (ratio == null || ratio >= 3) return null;
+  const background = String(backgroundHex || '').trim().replace('#', '');
+  const dark = Number.parseInt(background || 'ffffff', 16) > 0x888888;
+  return {
+    field,
+    ratio,
+    suggest: dark ? '#12204a' : '#ffffff',
+    message: dark ? 'لون النص قريب من الخلفية. جرّب لون أغمق زي #12204a.' : 'لون النص قريب من الخلفية. جرّب لون أفتح زي #ffffff.',
+  };
+}
