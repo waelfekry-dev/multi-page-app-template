@@ -621,14 +621,14 @@ test('v_offset الموجب بيزوّد حشو تحت، والسالب بيزو
   writeHeaderCache(storage, { ...HEADER, header_v_offset: '52' });
   renderStoreHeader(document, storage);
   let body = document.querySelector('#store-line .hdr-body');
-  assert.equal(body.style.paddingBottom, '56px', 'الكارت بيكبر ٥٢ تحت');
-  assert.equal(body.style.paddingTop, '');
+  assert.equal(body.style.marginBottom, '52px', 'الكارت بيكبر ٥٢ تحت');
+  assert.equal(body.style.marginTop, '');
 
   writeHeaderCache(storage, { ...HEADER, header_v_offset: '-40' });
   renderStoreHeader(document, storage);
   body = document.querySelector('#store-line .hdr-body');
-  assert.equal(body.style.paddingTop, '44px', 'الكارت بيكبر ٤٠ فوق');
-  assert.equal(body.style.paddingBottom, '');
+  assert.equal(body.style.marginTop, '40px', 'الكارت بيكبر ٤٠ فوق');
+  assert.equal(body.style.marginBottom, '');
 });
 
 test('text_x بيزوّد حشو في الاتجاه المقابل عشان النص ما يخرجش من الكارت', () => {
@@ -636,9 +636,9 @@ test('text_x بيزوّد حشو في الاتجاه المقابل عشان ا�
   writeHeaderCache(storage, { ...HEADER, header_text_x: '-93' });
   renderStoreHeader(document, storage);
   let body = document.querySelector('#store-line .hdr-body');
-  assert.equal(body.style.paddingInlineStart, '103px');
+  assert.equal(body.style.marginInlineStart, '93px');
   writeHeaderCache(storage, { ...HEADER, header_text_x: '60' });
   renderStoreHeader(document, storage);
   body = document.querySelector('#store-line .hdr-body');
-  assert.equal(body.style.paddingInlineEnd, '70px');
+  assert.equal(body.style.marginInlineEnd, '60px');
 });
