@@ -386,7 +386,7 @@ test('التوكن بيتخزن في تبويب الجلسات كبصمة SHA-25
   assert.ok(row, 'صف البصمة مش موجود');
   assert.equal(row[1], CUSTOMER);
   assert.ok(Number(row[3]) > service.clock.now);
-  service.clock.now += 15 * 24 * 60 * 60 * 1000;
+  service.clock.now += 31 * 24 * 60 * 60 * 1000;
   service.cache.clear();
   const expired = service.run('myOrders', { token });
   assert.equal(expired.ok, false);
@@ -609,4 +609,40 @@ test('المحاكي بيرفض HMAC بمصفوفة أرقام زي المنصة
     () => service.context.Utilities.computeHmacSha256Signature([1, 2, 3], 'key'),
     /don't match the method signature/,
   );
+});
+
+test('الشكاوى: ٣ رسائل في الساعة للرقم الواحد وبعدها بتترفض', () => {
+  const service = serviceWith();
+  for (let i = 0; i < 3; i += 1) {
+    const ok = service.run('createFeedback', { type: 'شكوى', name: 'وائل', phone: CUSTOMER, text: `رسالة رقم ${i + 1}` });
+    assert.equal(ok.ok, true, ok.error);
+  }
+  const fourth = service.run('createFeedback', { type: 'شكوى', name: 'وائل', phone: CUSTOMER, text: 'رسالة رابعة' });
+  assert.equal(fourth.ok, false);
+  assert.match(fourth.error, /٣ رسائل/);
+  // رقم تاني مايتأثرش بحد الرقم الأول.
+  const other = service.run('createFeedback', { type: 'اقتراح', name: 'حد تاني', phone: OTHER, text: 'اقتراح من رقم تاني' });
+  assert.equal(other.ok, true, other.error);
+});
+
+test('الشكاوى: اللي داخل بحساب اسمه ورقمه من الجلسة مش من الفورم', () => {
+  const service = serviceWith({ users: [user(CUSTOMER, 'pass1234', { name: 'وائل فكري' })] });
+  const token = tokenFor(service);
+  const result = service.run('createFeedback', { token, type: 'اقتراح', name: 'اسم مزيّف', phone: '01111111111', text: 'اقتراح من الحساب' });
+  assert.equal(result.ok, true, result.error);
+  const sheet = service.book.getSheetByName('الشكاوى والاقتراحات');
+  const header = sheet.data[0];
+  const row = sheet.data[1];
+  const record = {};
+  header.forEach((name, index) => { record[name] = row[index]; });
+  assert.equal(record['الاسم'], 'وائل فكري');
+  assert.equal(record['الموبايل'], CUSTOMER);
+});
+
+test('مدة الجلسة على الخادم مطابقة لمدة الجلسة على العميل (٣٠ يوم)', async () => {
+  const { SESSION_DAYS } = await import('../../assets/js/store.js');
+  const source = await import('node:fs').then((fs) => fs.readFileSync(new URL('../../apps-script/users.gs', import.meta.url), 'utf8'));
+  const match = source.match(/TOKEN_TTL_MS\s*=\s*(\d+)\s*\*\s*24\s*\*\s*60\s*\*\s*60\s*\*\s*1000/);
+  assert.ok(match, 'مدة صلاحية التوكن مش واضحة في users.gs');
+  assert.equal(Number(match[1]), SESSION_DAYS, 'مدة الجلسة على الخادم لازم تساوي SESSION_DAYS');
 });

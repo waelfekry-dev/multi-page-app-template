@@ -1261,7 +1261,9 @@ function setOwnerCode(code) {
 function ownerCode() { return PropertiesService.getScriptProperties().getProperty('OWNER_CODE') || ''; }
 
 // ---------- جلسات وطلبات وإشعارات العميل ----------
-var TOKEN_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+// مدة صلاحية التوكن على الخادم = نفس مدة الجلسة على العميل (SESSION_DAYS في assets/js/store.js).
+// قبل كده كان ١٤ يوم والعميل ٣٠، فالتطبيق كان شايل توكن ميت ١٦ يوم.
+var TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 var SESSIONS_SHEET = 'الجلسات';
 var SESSION_HEADERS = ['token', 'phone', 'created_at', 'expires_at'];
 
@@ -1811,9 +1813,10 @@ function createFeedback(params) {
     var feedbackUser = findUser(sessionPhone);
     if (feedbackUser && feedbackUser.name) name = String(feedbackUser.name);
   }
-  // حد معدل: 5 رسائل في الساعة للرقم و30 في الساعة للمتجر كله.
+  // حد معدل: 3 رسائل في الساعة للرقم أو الجلسة، و30 في الساعة للمتجر كله.
+  // الشكاوى المجهولة مسموحة، فالمفتاح هنا الرقم اللي بيكتبه (أو رقم الجلسة لو داخل).
   pruneRateLimits();
-  if (phone && !rateLimit('feedback-phone', phone, 5, 3600).ok) return { ok: false, error: 'بعثت رسائل كتير. جرّب بعد شوية.' };
+  if (phone && !rateLimit('feedback-phone', phone, 3, 3600).ok) return { ok: false, error: 'بعثت ٣ رسائل في الساعة الأخيرة. جرّب بعد شوية.' };
   if (!rateLimit('feedback-all', '-', 30, 3600).ok) return { ok: false, error: 'الخدمة مشغولة دلوقتي. جرّب بعد شوية.' };
   var lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
