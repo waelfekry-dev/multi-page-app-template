@@ -150,14 +150,6 @@ export async function checkForUpdate(doc, options = {}) {
   }
 }
 
-export function updateApp(doc) {
-  const link = doc.querySelector('#acct-update');
-  if (!link) return { ok: false };
-  const href = link.getAttribute('href');
-  if (href && globalThis.location) globalThis.location.assign(href);
-  return { ok: true, url: href };
-}
-
 export function openPanel(doc, storage, name) {
   doc.querySelector('#profile').dataset.panel = name;
   return renderAccount({ document: doc, storage });
@@ -252,7 +244,6 @@ export async function init(env = {}) {
     else if (action === 'saveProfile') saveProfile({ document: doc, storage });
     else if (action === 'saveCreate') saveCreate({ document: doc, storage });
     else if (action === 'signOut') signOutFromAccount({ document: doc, storage });
-    else if (action === 'updateApp') updateApp(doc);
   });
   const result = renderAccount({ document: doc, storage });
   // تسجيل توكن الجهاز على الحساب (لو التطبيق شغال جوه غلاف أندرويد فيه إشعارات).

@@ -37,7 +37,7 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src data: blob: https://drive.google.com https://lh3.googleusercontent.com https://*.googleusercontent.com; script-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com">
+<!-- مفيش CSP هنا: Apps Script بيحط الساندبوكس بتاعه بنفسه، وأي CSP صارم بيمنع سكربتاته -->
 <title>معاينة هيدر المتجر</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
