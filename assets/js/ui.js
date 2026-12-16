@@ -4,7 +4,7 @@ import { APP, DATA } from './config.js';
 import { t } from './i18n.js';
 import { CATEGORIES } from './data/categories.js';
 import { ITEMS, findItem, itemsByCategory } from './data/items.js';
-import { dataSourceState, isDemoItem, prepareData, renderDataSourceBanner, storeInfo, whatsappLink } from './data/live.js';
+import { dataSourceState, isDemoItem, onSettingsApplied, prepareData, renderDataSourceBanner, storeInfo, whatsappLink } from './data/live.js';
 import { refreshOutboxView } from './pages/outbox-view.js';
 import { refreshNow, wirePullToRefresh } from './refresh.js';
 import { celebrate } from './fx.js';
@@ -435,12 +435,14 @@ export function renderBrand(doc) {
 
 // اسم المتجر والجملة تحته تحت الهيدر في الرئيسية (الهيدر بيفضل للوجو عشان الزراير متتزحمش).
 export function renderStoreHeader(doc) {
+  if (doc) lastRenderedDoc = doc;
   const main = doc.querySelector('main');
   if (!main) return false;
   const info = storeInfo();
   const existing = doc.querySelector('#store-line');
-  // سطر الاسم بيظهر بس لو فيه اسم متسجل فعلًا أو وصف — مش باسم احتياطي على كل صفحة.
-  if ((!info.nameFromSettings && !info.desc) || (!info.name && !info.desc)) {
+  // سطر الاسم بيظهر بس لما يكون فيه اسم متسجل فعلًا في الإعدادات.
+  // ممنوع نعرض الاسم الاحتياطي («روز سويتس») للعميل قبل ما البيانات توصل.
+  if (!info.nameFromSettings || !info.name) {
     if (existing) existing.remove();
     return false;
   }
@@ -474,6 +476,17 @@ export function renderStoreHeader(doc) {
 }
 
 // روابط التواصل: بتتظبط من الإعدادات، ولو مفتاح فاضي العنصر بيختفي.
+// الإعدادات وصلت بعد الرسم الأول: بنعيد رسم اللوجو والاسم فورًا من غير تنقّل.
+let lastRenderedDoc = null;
+onSettingsApplied(() => {
+  const doc = lastRenderedDoc || globalThis.document;
+  if (!doc || !doc.querySelector) return;
+  try {
+    renderBrand(doc);
+    renderStoreHeader(doc);
+  } catch (error) { /* الرسم الأولي كفاية */ }
+});
+
 export function wireSocial(doc) {
   const block = doc.querySelector('.social-block');
   if (!block) return false;
@@ -656,6 +669,7 @@ export function watchNetwork(doc) {
 }
 
 export function boot(doc, storage, pageId, options = {}) {
+  if (doc) lastRenderedDoc = doc;
   if (doc && doc.documentElement) doc.documentElement.dataset.ready = '1';
   watchKeyboard(doc);
   watchNetwork(doc);

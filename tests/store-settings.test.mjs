@@ -5,7 +5,7 @@ import { mapSettings, canonicalSettingKey } from '../assets/js/data/sheet.js';
 import { applySheetData, storeInfo, whatsappLink, normalizeWhatsapp } from '../assets/js/data/live.js';
 import { ITEMS } from '../assets/js/data/items.js';
 import { CATEGORIES } from '../assets/js/data/categories.js';
-import { renderBrand, renderStoreHeader, wireSocial } from '../assets/js/ui.js';
+import { boot, renderBrand, renderStoreHeader, wireSocial } from '../assets/js/ui.js';
 import { totals } from '../assets/js/pages/cart.js';
 import { addToCart } from '../assets/js/store.js';
 
@@ -130,4 +130,21 @@ test('التوصيل: سعر التوصيل من الإعدادات بدل 25 ا
   assert.equal(sums.delivery, 40);
   assert.equal(sums.total, 320 + 40);
   restore({});
+});
+
+test('الهيدر: أول زيارة بكاش فاضي مايعرضش الاسم الاحتياطي، والاسم الحقيقي يظهر فور وصول البيانات', () => {
+  const { document, storage } = loadPage('index.html');
+  // زي أول فتح للتطبيق: الرسم بيحصل قبل ما الكتالوج يوصل.
+  boot(document, storage, 'home');
+  assert.equal(document.querySelector('#store-line'), null, 'ظهر سطر الاسم قبل البيانات');
+  assert.doesNotMatch(document.body.textContent, /روز سويتس/, 'الاسم الاحتياطي ظهر على الشاشة');
+  assert.doesNotMatch(document.title, /روز سويتس/, 'عنوان الصفحة فيه الاسم الاحتياطي');
+  const description = document.querySelector('meta[name="description"]');
+  if (description) assert.doesNotMatch(description.getAttribute('content') || '', /روز سويتس/);
+
+  // البيانات وصلت من الخدمة: الاسم لازم يتغيّر من غير أي تنقّل.
+  applySheetData({ items: DEMO_ITEMS, categories: DEMO_CATEGORIES, offers: [], ads: [], settings: { shop_name: 'حلويات روز ميت الديبه' } });
+  const name = document.querySelector('#store-line .store-name');
+  assert.ok(name, 'سطر الاسم ما اترسمش بعد وصول الإعدادات');
+  assert.equal(name.textContent.trim(), 'حلويات روز ميت الديبه');
 });

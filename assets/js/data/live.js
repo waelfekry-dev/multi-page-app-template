@@ -99,6 +99,14 @@ export function normalizeWhatsapp(raw) {
   return digits.length >= 8 ? digits : '';
 }
 
+// أي حد بيعرض حاجة من الإعدادات (اسم المتجر في الهيدر) بيسجّل نفسه هنا،
+// فبيتحدّث أول ما الكتالوج يوصل بدل ما يفضل على القيمة الاحتياطية لحد التنقّل.
+let settingsAppliedHook = null;
+export function onSettingsApplied(fn) {
+  settingsAppliedHook = typeof fn === 'function' ? fn : null;
+  return true;
+}
+
 export function storeInfo() {
   const settings = state.settings || {};
   const pick = (key, fallback) => (Object.prototype.hasOwnProperty.call(settings, key)
@@ -194,6 +202,10 @@ export function applySheetData(data) {
         bar.querySelector('img').setAttribute('src', logo);
       }
     }
+  } catch (error) { /* الرسم الأولي كفاية */ }
+  // إعادة رسم اسم المتجر واللوجو بعد وصول الإعدادات الحقيقية.
+  try {
+    if (typeof settingsAppliedHook === 'function') settingsAppliedHook();
   } catch (error) { /* الرسم الأولي كفاية */ }
   return data;
 }
