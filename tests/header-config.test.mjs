@@ -39,7 +39,7 @@ test('قيم بايظة بترجع للافتراضي بدل ما تكسر ال�
   assert.equal(broken.font, 'cairo');
   assert.equal(broken.size, 44, 'الحجم بيتحدد بأقصى حد مسموح');
   assert.equal(broken.line1Color, HEADER_DEFAULTS.line1Color);
-  assert.equal(broken.speed, 30, 'السرعة بتتحدد بأقل حد مسموح');
+  assert.equal(broken.typingSpeed, 30, 'السرعة بتتحدد بأقل حد مسموح');
   assert.equal(broken.wave, HEADER_DEFAULTS.wave, 'قيمة مش مفهومة بترجع للافتراضي');
 });
 

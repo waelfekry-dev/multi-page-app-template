@@ -116,3 +116,92 @@ test('رسم الهيدر مباشرة بيرجع كارت واحد فيه سط�
   ensureHeaderFont(document, { header_line1: 'روز سويتس', header_font: 'cairo' });
   assert.match(document.getElementById('store-header-font').getAttribute('href'), /family=Cairo/);
 });
+
+/* ===== المؤثرات والملصقات والفقاعة والإطار (نمط CapCut) ===== */
+
+const FULL = {
+  ...HEADER,
+  header_weight: 'black',
+  header_letter_spacing: '2',
+  header_opacity: '90',
+  header_align: 'center',
+  header_rise: 'on',
+  header_rise_speed: '700',
+  header_shake: 'on',
+  header_shake_speed: '1200',
+  header_fade: 'on',
+  header_fade_speed: '3000',
+  header_wave_speed: '2400',
+  header_sparkle_speed: '1800',
+  header_stickers: 'star,rose,confetti',
+  header_bubble: 'pill',
+  header_bubble_color: '#16224a',
+  header_bubble_alpha: '70',
+  header_frame_width: '3',
+  header_frame_color: '#ff9db1',
+  header_shadow_offset: '4',
+  header_shadow_color: '#000000',
+  header_bg_image: 'https://drive.google.com/thumbnail?id=abc&sz=w1200',
+  header_bg_overlay: '40',
+};
+
+test('المؤثرات كلها بتتحط على الكلمة بسرعتها', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, FULL);
+  renderStoreHeader(document, storage);
+  const animation = document.querySelector('#store-line .w').style.animation;
+  assert.match(animation, /brandSheen 1800ms/, 'سرعة اللمعة');
+  assert.match(animation, /wordType/, 'الكتابة حرف حرف');
+  assert.match(animation, /hdrRise 700ms/, 'الظهور من تحت');
+  assert.match(animation, /hdrShake 1200ms/, 'الاهتزاز');
+  assert.match(animation, /hdrFade 3000ms/, 'التلاشي');
+  assert.match(animation, /seaWave 2400ms/, 'سرعة الموج');
+});
+
+test('الملصقات: SVG محلي بعددها وبموضعها، وبتتحرك مع الموج', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, FULL);
+  renderStoreHeader(document, storage);
+  const stickers = [...document.querySelectorAll('#store-line .hdr-sticker')];
+  assert.equal(stickers.length, 3);
+  assert.ok(stickers[0].querySelector('svg path'), 'الملصق SVG جوه الصفحة');
+  const layer = document.querySelector('#store-line .hdr-stickers');
+  assert.match(layer.getAttribute('style'), /seaWave 2400ms/, 'بيتحرك مع الموج');
+  assert.equal(document.querySelectorAll('#store-line img').length, 0, 'مفيش أي صورة خارجية للملصقات');
+});
+
+test('الفقاعة والإطار والظل والخلفية بيوصلوا للكارت', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, FULL);
+  renderStoreHeader(document, storage);
+  const box = document.querySelector('#store-line');
+  assert.ok(box.classList.contains('bubble-pill'));
+  assert.ok(box.classList.contains('has-bg'));
+  const style = box.getAttribute('style');
+  assert.match(style, /--hdr-frame-w: 3px/);
+  assert.match(style, /--hdr-frame-c: #ff9db1/);
+  assert.match(style, /--hdr-shadow: 4px 4px 8px #000000/);
+  assert.match(style, /--hdr-ov: 0.4/);
+  assert.match(style, /--hdr-bg-img: url\("https:\/\/drive\.google\.com/);
+  assert.match(style, /--hdr-ls: 2px/);
+  assert.match(style, /--hdr-op: 0.9/);
+});
+
+test('خلفية من نطاق مش مسموح بتتشال قبل الرسم', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_bg_image: 'https://evil.example.com/a.jpg' });
+  renderStoreHeader(document, storage);
+  const box = document.querySelector('#store-line');
+  assert.equal(box.classList.contains('has-bg'), false);
+  assert.equal(/evil\.example/.test(box.getAttribute('style')), false);
+});
+
+test('الاتجاه ltr بيتحط على الكارت، والاتجاه الافتراضي rtl من غير سمة', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_direction: 'ltr' });
+  renderStoreHeader(document, storage);
+  assert.equal(document.querySelector('#store-line').getAttribute('dir'), 'ltr');
+  writeHeaderCache(storage, { ...HEADER, header_direction: 'rtl' });
+  renderStoreHeader(document, storage);
+  assert.equal(document.querySelector('#store-line').getAttribute('dir'), null);
+});

@@ -752,3 +752,92 @@ test('header.save مش بيلمس باقي إعدادات المتجر، وال�
   assert.equal(map.delivery_fee, '20', 'سعر التوصيل ما اتغيّرش');
   assert.ok(String(map.header_line1).startsWith("'"), 'النص اللي بيبدأ بـ= بيتسبق بعلامة');
 });
+
+test('header.save بيحفظ الحقول الجديدة (وزن، مؤثرات بسرعاتها، ملصقات، فقاعة، إطار، ظل، خلفية)', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const result = service.run('headerSave', {
+    token,
+    header_line1: 'روز سويتس',
+    header_weight: 'black',
+    header_italic: 'on',
+    header_letter_spacing: '2',
+    header_opacity: '90',
+    header_direction: 'rtl',
+    header_align: 'center',
+    header_style: 'festive',
+    header_rise: 'on',
+    header_rise_speed: '700',
+    header_shake: 'on',
+    header_shake_speed: '1200',
+    header_fade: 'off',
+    header_wave_speed: '2500',
+    header_sparkle_speed: '1800',
+    header_stickers: 'star, rose, star, banana, confetti',
+    header_bubble: 'pill',
+    header_bubble_color: '#16224a',
+    header_bubble_alpha: '70',
+    header_frame_width: '3',
+    header_frame_color: '#ff9db1',
+    header_shadow_offset: '4',
+    header_shadow_color: '#000000',
+    header_bg_image: 'https://drive.google.com/thumbnail?id=abc&sz=w1200',
+    header_bg_overlay: '40',
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.header.header_weight, 'black');
+  assert.equal(result.header.header_italic, 'on');
+  assert.equal(result.header.header_letter_spacing, '2');
+  assert.equal(result.header.header_rise, 'on');
+  assert.equal(result.header.header_rise_speed, '700');
+  assert.equal(result.header.header_shake_speed, '1200');
+  assert.equal(result.header.header_stickers, 'star,rose,confetti', 'مكرر ومش معروف بيتشالوا');
+  assert.equal(result.header.header_bubble, 'pill');
+  assert.equal(result.header.header_frame_width, '3');
+  assert.equal(result.header.header_shadow_offset, '4');
+  assert.equal(result.header.header_bg_image, 'https://drive.google.com/thumbnail?id=abc&sz=w1200');
+  assert.equal(result.header.header_bg_overlay, '40');
+});
+
+test('header.save بيرفض القيم الغريبة ويرجعها للافتراضي (شكل، فقاعة، اتجاه، خلفية مش مسموحة)', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const result = service.run('headerSave', {
+    token,
+    header_line1: 'روز',
+    header_weight: 'fat',
+    header_direction: 'up',
+    header_align: 'middle',
+    header_bubble: 'circle',
+    header_bg_image: 'https://evil.example.com/x.jpg',
+    header_opacity: '500',
+    header_frame_width: '99',
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.header.header_weight, 'black');
+  assert.equal(result.header.header_direction, 'rtl');
+  assert.equal(result.header.header_align, 'center');
+  assert.equal(result.header.header_bubble, 'none');
+  assert.equal(result.header.header_bg_image, '', 'نطاق مش مسموح بيتشال');
+  assert.equal(result.header.header_opacity, '100');
+  assert.equal(result.header.header_frame_width, '8');
+});
+
+test('رفع صورة خلفية الهيدر: للمالك بس، وبيرجع رابط صورة من درايف', () => {
+  const service = serviceWith();
+  const denied = service.run('headerImageSave', { image: pngDataUrl() });
+  assert.equal(denied.ok, false, 'غير المالك ما يرفعش');
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const result = service.run('headerImageSave', { token, image: pngDataUrl() });
+  assert.equal(result.ok, true, result.error);
+  assert.match(result.image.url, /^https:\/\/drive\.google\.com\/thumbnail\?id=/);
+  assert.ok(result.image.fileId);
+});
+
+test('رفع صورة خلفية الهيدر: بيرفض الملف اللي مش صورة', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const result = service.run('headerImageSave', { token, image: 'data:image/png;base64,bm90LWEtcG5n' });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /مش صورة/);
+});

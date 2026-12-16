@@ -1108,25 +1108,50 @@ html.viewer-open body {
   animation: brandTwinkle 3s ease-in-out infinite; }
 @keyframes brandSheen { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
 
-/* ===== هيدر المتجر من إعدادات المالك (محرر الهيدر) ===== */
-/* نفس كارت الهيدر، بس الخط والحجم وألوان الكلمات بقت من تبويب «الإعدادات».
-   الحركات (لمعة / كتابة حرف حرف / موجة) بتتحسب لكل كلمة في الكود وتتحط على العنصر نفسه،
-   فكل مفتاح بيتحكم في حركته لوحده، والمعاينة في المحرر بتستخدم نفس الحساب بالظبط. */
-.hdr { font-family: var(--hdr-font, "Cairo", "Noto Sans Arabic", system-ui, sans-serif); }
+/* ===== هيدر المتجر من إعدادات المالك (محرر الهيدر / تطبيق المالك) ===== */
+/* نفس كارت الهيدر، بس الخط والحجم والألوان والحركات والإطار والفقاعة بقت من تبويب «الإعدادات».
+   الحركات بتتحسب لكل كلمة في الكود وتتحط على العنصر نفسه، فكل مفتاح بيتحكم في حركته لوحده. */
+.hdr { font-family: var(--hdr-font, "Cairo", "Noto Sans Arabic", system-ui, sans-serif);
+  border: var(--hdr-frame-w, 0px) solid var(--hdr-frame-c, #ffd36a); }
+/* صورة خلفية اختيارية: صورة المالك + طبقة تعتيم بنسبة من الإعدادات */
+.hdr.has-bg { background-image: linear-gradient(rgba(18, 32, 74, var(--hdr-ov, .35)), rgba(18, 32, 74, var(--hdr-ov, .35))), var(--hdr-bg-img);
+  background-size: cover; background-position: center; }
+.hdr .hdr-body { display: inline-block; position: relative; z-index: 1; padding: 4px 10px;
+  opacity: var(--hdr-op, 1); filter: drop-shadow(var(--hdr-shadow, 0 0 0 transparent)); }
+.hdr.align-center { text-align: center; }
+.hdr.align-right { text-align: right; }
+.hdr.align-left { text-align: left; }
+/* فقاعة خلف النص: ٣ أشكال + لون وشفافية */
+.hdr.bubble-pill .hdr-body { background: var(--hdr-bubble-bg, rgba(18, 32, 74, .55)); border-radius: 999px; }
+.hdr.bubble-card .hdr-body { background: var(--hdr-bubble-bg, rgba(18, 32, 74, .55)); border-radius: 16px; }
+.hdr.bubble-ribbon .hdr-body { background: var(--hdr-bubble-bg, rgba(18, 32, 74, .55)); padding: 6px 26px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%, 12px 50%); }
 .hdr .store-title { row-gap: 2px; }
-/* الكلمات بتلف على سطر تاني بدل ما تتقص عند حافة الكارت (min-width: 0 بتسمح للعنصر يقصر) */
-.hdr .hdr-line1 { font-size: var(--hdr-size, 24px); flex: 0 1 auto; min-width: 0; }
+.hdr.align-center .store-title { justify-content: center; }
+.hdr.align-right .store-title { justify-content: flex-start; }
+.hdr.align-left .store-title { justify-content: flex-end; }
+.hdr .hdr-line1 { font-size: var(--hdr-size, 24px); flex: 0 1 auto; min-width: 0; font-style: var(--hdr-italic, normal); }
 .hdr .hdr-line1 .w { --wc: #ffd36a; --wc2: #fff8dc; color: transparent;
+  font-weight: var(--hdr-weight, 900); letter-spacing: var(--hdr-ls, 0);
   background-image: linear-gradient(100deg, var(--wc) 0%, var(--wc2) 45%, var(--wc) 100%);
   background-size: 240% 100%; -webkit-background-clip: text; background-clip: text;
   filter: drop-shadow(0 1px 5px rgba(0, 0, 0, .28)); }
 .hdr .hdr-line2 { display: block; margin-top: 4px; font-size: calc(var(--hdr-size, 24px) * .56);
-  font-weight: 800; letter-spacing: .3px; line-height: 1.7; color: var(--hdr-c2, #fff3c4); }
-.hdr .hdr-line2 .w2 { display: inline-block; margin-inline-start: 5px; color: var(--wc, #fff3c4); }
+  font-weight: 800; line-height: 1.7; color: var(--hdr-c2, #fff3c4); }
+.hdr .hdr-line2 .w2 { display: inline-block; margin-inline-start: 5px; color: var(--wc, #fff3c4); letter-spacing: var(--hdr-ls, 0); }
 .hdr .hdr-line2 .w2:first-child { margin-inline-start: 0; }
-/* الزخرفة (النجمتين والإطار الذهبي) بتتقفل من الإعدادات */
+/* الزخارف (النجمتين والإطار الذهبي) بتتقفل من الإعدادات */
 .hdr.is-plain::before, .hdr.is-plain::after { display: none; }
 .hdr.is-plain .orn { display: none; }
+/* ملصقات SVG حوالين النص: بتتحرك مع الموج، ومفيش أي صور خارجية */
+.hdr-stickers { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.hdr-sticker { position: absolute; width: 18px; height: 18px; color: var(--hdr-frame-c, #ffd36a); opacity: .92;
+  animation: brandTwinkle 3.4s ease-in-out infinite; }
+.hdr-sticker--line, .hdr-sticker--flourish { width: 34px; }
+.hdr-sticker svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .35)); }
+@keyframes hdrRise { from { transform: translateY(16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes hdrShake { 0%, 100% { transform: translate(0, 0) rotate(0deg); } 25% { transform: translate(1.5px, -1px) rotate(-1.2deg); } 75% { transform: translate(-1.5px, 1px) rotate(1.2deg); } }
+@keyframes hdrFade { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 /* الكتابة حرف حرف: القص من ناحية اليمين (اتجاه العربي) بخطوات بعدد حروف الكلمة */
 @keyframes wordType { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
 /* موجة البحر: طلوع ونزول ناعم متصل بنفس الشكل لكل الكلمات وبفرق بسيط بينهم */
@@ -1144,6 +1169,7 @@ html.viewer-open body {
   .store-line--festive .store-name .w { animation: none; clip-path: none; background-position: 30% 50%; }
   /* الهيدر القابل للتخصيص بيحط الحركة على العنصر نفسه، فلازم !important عشان يوقفها */
   .hdr .hdr-line1 .w { animation: none !important; clip-path: none !important; }
+  .hdr-sticker, .hdr-stickers, .hdr .brand-spark { animation: none !important; }
   .store-line--festive .season-line { animation: none; opacity: 1; }
   .store-line--festive .season-line .yr { animation: none; }
   .brand-spark, .store-line--festive .orn { animation: none; opacity: .55; }

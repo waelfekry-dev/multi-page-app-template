@@ -136,6 +136,8 @@ function handle(e, params) {
     // هيدر المتجر: قراءة مفتوحة للعميل، وحفظ للمالك بس.
     else if (action === 'header.get' || action === 'header' || action === 'getHeader') result = headerGet(params);
     else if (action === 'header.save' || action === 'saveHeader') result = headerSave(params);
+    // رفع صورة خلفية الهيدر (للمالك بس).
+    else if (action === 'header.image.save' || action === 'header.image') result = headerImageSave(params);
     else if (action === 'myOrders') result = myOrders(params);
     else if (action === 'order.get' || action === 'order') result = orderGet(params);
     else if (action === 'myNotifications') result = myNotifications(params);
@@ -1449,9 +1451,17 @@ function settingsMap() {
 // والمتجر بيقراها من هنا. أي قيمة مش مفهومة بترجع للافتراضي بدل ما تكسر الشكل.
 var HEADER_SHEET = 'الإعدادات';
 var HEADER_FONTS = ['cairo', 'tajawal', 'almarai', 'changa', 'reemkufi', 'lalezar', 'amiri'];
+var HEADER_STICKERS = ['star', 'sparkle', 'rose', 'leaf', 'heart', 'crescent', 'dots', 'line', 'flourish', 'ribbon', 'snow', 'confetti'];
+var HEADER_BUBBLES = ['none', 'pill', 'card', 'ribbon'];
+var HEADER_WEIGHTS = ['normal', 'bold', 'black'];
 var HEADER_KEYS = ['header_line1', 'header_line2', 'header_font', 'header_size',
   'header_line1_color', 'header_line2_color', 'header_line1_colors', 'header_line2_colors',
-  'header_typing', 'header_typing_speed', 'header_wave', 'header_sparkle', 'header_ornament', 'header_updated'];
+  'header_weight', 'header_italic', 'header_letter_spacing', 'header_opacity', 'header_direction', 'header_align', 'header_style',
+  'header_typing', 'header_typing_speed', 'header_wave', 'header_wave_speed', 'header_sparkle', 'header_sparkle_speed',
+  'header_rise', 'header_rise_speed', 'header_shake', 'header_shake_speed', 'header_fade', 'header_fade_speed',
+  'header_ornament', 'header_stickers', 'header_bubble', 'header_bubble_color', 'header_bubble_alpha',
+  'header_frame_width', 'header_frame_color', 'header_shadow_offset', 'header_shadow_color',
+  'header_bg_image', 'header_bg_overlay', 'header_updated'];
 
 function headerSheet_() {
   var book = bookOf();
@@ -1512,10 +1522,31 @@ function headerFlag_(value, fallback) {
   return fallback;
 }
 
+function headerEnum_(value, allowed, fallback) {
+  var raw = String(value == null ? '' : value).trim().toLowerCase();
+  return allowed.indexOf(raw) >= 0 ? raw : fallback;
+}
+
+// رابط صورة خلفية مسموح: درايف بس (الملف اللي الخدمة بترفعه بيتعمل له مشاركة بالرابط)، وبس https.
+function headerImage_(value) {
+  var raw = String(value == null ? '' : value).trim();
+  if (!/^https:\/\//i.test(raw)) return '';
+  var host = raw.replace(/^https:\/\//i, '').split('/')[0].toLowerCase();
+  var ok = host === 'drive.google.com' || host === 'docs.google.com' || host === 'lh3.googleusercontent.com'
+    || host.slice(-21) === '.googleusercontent.com';
+  return ok ? raw.slice(0, 500) : '';
+}
+
 // توحيد القيم الجاية من المحرر قبل ما تتكتب في الشيت.
 function headerValues_(params) {
   var font = String(params.header_font == null ? '' : params.header_font).trim().toLowerCase();
   if (HEADER_FONTS.indexOf(font) < 0) font = 'cairo';
+  var stickers = [];
+  var rawStickers = String(params.header_stickers == null ? '' : params.header_stickers).split(',');
+  for (var i = 0; i < rawStickers.length && stickers.length < 6; i += 1) {
+    var sticker = rawStickers[i].trim().toLowerCase();
+    if (HEADER_STICKERS.indexOf(sticker) >= 0 && stickers.indexOf(sticker) < 0) stickers.push(sticker);
+  }
   return {
     header_line1: headerLine_(params.header_line1),
     header_line2: headerLine_(params.header_line2),
@@ -1525,17 +1556,85 @@ function headerValues_(params) {
     header_line2_color: headerHex_(params.header_line2_color, '#fff3c4'),
     header_line1_colors: headerColors_(params.header_line1_colors),
     header_line2_colors: headerColors_(params.header_line2_colors),
+    header_weight: headerEnum_(params.header_weight, HEADER_WEIGHTS, 'black'),
+    header_italic: headerFlag_(params.header_italic, 'off'),
+    header_letter_spacing: String(headerNumber_(params.header_letter_spacing, -2, 8, 0)),
+    header_opacity: String(headerNumber_(params.header_opacity, 40, 100, 100)),
+    header_direction: headerEnum_(params.header_direction, ['rtl', 'ltr'], 'rtl'),
+    header_align: headerEnum_(params.header_align, ['right', 'center', 'left'], 'center'),
+    header_style: String(params.header_style == null ? 'classic' : params.header_style).replace(/[^a-z-]/g, '').slice(0, 24) || 'classic',
     header_typing: headerFlag_(params.header_typing, 'on'),
     header_typing_speed: String(headerNumber_(params.header_typing_speed, 30, 200, 90)),
     header_wave: headerFlag_(params.header_wave, 'on'),
+    header_wave_speed: String(headerNumber_(params.header_wave_speed, 300, 6000, 3000)),
     header_sparkle: headerFlag_(params.header_sparkle, 'on'),
-    header_ornament: headerFlag_(params.header_ornament, 'on')
+    header_sparkle_speed: String(headerNumber_(params.header_sparkle_speed, 300, 6000, 2600)),
+    header_rise: headerFlag_(params.header_rise, 'off'),
+    header_rise_speed: String(headerNumber_(params.header_rise_speed, 300, 6000, 900)),
+    header_shake: headerFlag_(params.header_shake, 'off'),
+    header_shake_speed: String(headerNumber_(params.header_shake_speed, 300, 6000, 1400)),
+    header_fade: headerFlag_(params.header_fade, 'off'),
+    header_fade_speed: String(headerNumber_(params.header_fade_speed, 300, 6000, 3600)),
+    header_ornament: headerFlag_(params.header_ornament, 'on'),
+    header_stickers: stickers.join(','),
+    header_bubble: headerEnum_(params.header_bubble, HEADER_BUBBLES, 'none'),
+    header_bubble_color: headerHex_(params.header_bubble_color, '#12204a'),
+    header_bubble_alpha: String(headerNumber_(params.header_bubble_alpha, 0, 100, 55)),
+    header_frame_width: String(headerNumber_(params.header_frame_width, 0, 8, 0)),
+    header_frame_color: headerHex_(params.header_frame_color, '#ffd36a'),
+    header_shadow_offset: String(headerNumber_(params.header_shadow_offset, 0, 12, 0)),
+    header_shadow_color: headerHex_(params.header_shadow_color, '#000000'),
+    header_bg_image: headerImage_(params.header_bg_image),
+    header_bg_overlay: String(headerNumber_(params.header_bg_overlay, 0, 90, 35))
   };
 }
 
 /** قراءة إعدادات الهيدر: نصوص وألوان المتجر بس — مفيش أي بيانات عملاء، عشان كده مفتوحة. */
 function headerGet() {
   return { ok: true, header: headerRead_() };
+}
+
+/**
+ * رفع صورة خلفية للهيدر: المالك بس. الصورة بتتحفظ في درايف في مجلد «صور هيدر المتجر»
+ * وبتتعمل مشاركة «أي حد عنده الرابط - عرض» عشان المتجر يقدر يعرضها للعميل،
+ * وبترجع رابط صورة جاهز يتحفظ في header_bg_image.
+ * الحدود: ٢ ميجا، وJPG/PNG/WEBP بس مع فحص أول بايتات الملف.
+ */
+function headerImageSave(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var raw = String(params.image == null ? '' : params.image);
+  if (!raw) return { ok: false, field: 'image', error: 'مفيش صورة مرفوعة.' };
+  if (raw.length > RECEIPT_MAX_PAYLOAD) {
+    return { ok: false, field: 'image', error: 'الصورة كبيرة (الحد ٢ ميجا). صغّرها وجرّب تاني.' };
+  }
+  var match = raw.match(/^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/);
+  if (!match) return { ok: false, field: 'image', error: 'صيغة الصورة غير مدعومة.' };
+  var mime = String(match[1] || '').toLowerCase();
+  if (!RECEIPT_TYPES[mime]) return { ok: false, field: 'image', error: 'نوع الصورة مش مدعوم. ارفع JPG أو PNG أو WEBP.' };
+  var bytes = null;
+  try { bytes = Utilities.base64Decode(match[2].replace(/\s/g, '')); } catch (err) { bytes = null; }
+  if (!bytes || !bytes.length) return { ok: false, field: 'image', error: 'مش عارفين نقرا الصورة دي. جرّب صورة تانية.' };
+  if (bytes.length > RECEIPT_MAX_BYTES) return { ok: false, field: 'image', error: 'الصورة كبيرة (الحد ٢ ميجا).' };
+  if (!receiptMagicOk(bytes, mime)) return { ok: false, field: 'image', error: 'الملف ده مش صورة فعلية.' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var folderName = 'صور هيدر المتجر';
+    var it = DriveApp.getFoldersByName(folderName);
+    var folder = it.hasNext() ? it.next() : DriveApp.createFolder(folderName);
+    var extension = mime === 'image/png' ? '.png' : mime === 'image/webp' ? '.webp' : '.jpg';
+    var stamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
+    var blob = Utilities.newBlob(bytes, mime, 'header-' + stamp + extension);
+    var file = folder.createFile(blob);
+    // المشاركة مقصودة: دي صورة واجهة المتجر اللي المالك عايز العملاء يشوفوها.
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    var id = file.getId();
+    return { ok: true, image: { fileId: id, url: 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1200' } };
+  } catch (err) {
+    try { console.error(err); } catch (ignore) { /* السجل اختياري */ }
+    return { ok: false, field: 'image', error: 'تعذر رفع الصورة. جرّب تاني.' };
+  } finally { lock.releaseLock(); }
 }
 
 /** حفظ إعدادات الهيدر: للمالك بس (توكن مالك أو رمز المالك). */

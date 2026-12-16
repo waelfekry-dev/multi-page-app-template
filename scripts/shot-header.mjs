@@ -12,18 +12,31 @@ const OUT = '/downloads';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const HEADER = {
-  header_line1: 'حلويات روز ميت الديبه',
+  header_line1: 'روز سويتس',
   header_line2: 'عام سعيد ٢٠٢٧',
-  header_font: 'cairo',
-  header_size: '26',
+  header_font: 'reemkufi',
+  header_size: '28',
+  header_weight: 'black',
   header_line1_color: '#ffd36a',
   header_line1_colors: '',
-  header_line2_color: '#fff3c4',
+  header_line2_color: '#ff9db1',
   header_typing: 'on',
-  header_typing_speed: '90',
+  header_typing_speed: '70',
   header_wave: 'on',
+  header_wave_speed: '2400',
   header_sparkle: 'on',
+  header_sparkle_speed: '2000',
+  header_rise: 'on',
+  header_rise_speed: '800',
   header_ornament: 'on',
+  header_stickers: 'confetti,star,sparkle',
+  header_bubble: 'ribbon',
+  header_bubble_color: '#16224a',
+  header_bubble_alpha: '70',
+  header_frame_width: '1',
+  header_frame_color: '#ff9db1',
+  header_shadow_offset: '3',
+  header_shadow_color: '#000000'
 };
 
 function cdp(wsUrl) {
