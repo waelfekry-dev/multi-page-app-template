@@ -135,6 +135,9 @@ function handle(e, params) {
     else if (action === 'offers.list' || action === 'offers' || action === 'listOffers') result = catalogSlice('offers', params);
     else if (action === 'ads.list' || action === 'ads' || action === 'listAds') result = catalogSlice('ads', params);
     else if (action === 'settings.get' || action === 'settings' || action === 'getSettings' || action === 'store.settings') result = catalogSlice('settings', params);
+    // حفظ إعدادات المتجر وصورها: للمالك بس (تطبيق المالك بيحفظ اللوجو من هنا).
+    else if (action === 'settings.save' || action === 'settings.set' || action === 'store.settings.save' || action === 'saveSettings') result = settingsSave(params);
+    else if (action === 'settings.image.save' || action === 'settings.image' || action === 'settings.setImage') result = settingsImageSave(params);
     // هيدر المتجر: قراءة مفتوحة للعميل، وحفظ للمالك بس.
     else if (action === 'header.get' || action === 'header' || action === 'getHeader') result = headerGet(params);
     else if (action === 'header.save' || action === 'saveHeader') result = headerSave(params);
@@ -1896,6 +1899,88 @@ function headerSave(params) {
     SpreadsheetApp.flush();
     return { ok: true, header: headerRead_() };
   } finally { lock.releaseLock(); }
+}
+
+// ===== حفظ إعدادات المتجر (من تطبيق المالك) =====
+// المفاتيح المسموح كتابتها من التطبيق بس — مفاتيح تبويب «الإعدادات» المعروفة.
+// مفاتيح header_* ليها مسارها الخاص (header.save) عشان مايحصلش تعارض.
+var STORE_SETTING_KEYS = ['اسم المتجر', 'وصف المتجر', 'لوجو المتجر', 'رقم واتساب الطلبات',
+  'vodafone_cash_number', 'instapay_address', 'shop_phone', 'shop_address',
+  'facebook', 'instagram', 'tiktok', 'delivery_fee', 'min_order', 'open_hours', 'closed_message'];
+
+function storeSettingValue_(key, value) {
+  var text = String(value == null ? '' : value).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 500);
+  if (key === 'لوجو المتجر') return headerImage_(text) || '';
+  if (/^https?:/i.test(text) && !/^https:/i.test(text)) return '';
+  return text;
+}
+
+/** حفظ إعدادات المتجر: المالك بس. بيرجع الإعدادات كلها بعد الحفظ. */
+function settingsSave(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var incoming = [];
+  for (var i = 0; i < STORE_SETTING_KEYS.length; i += 1) {
+    var key = STORE_SETTING_KEYS[i];
+    if (Object.prototype.hasOwnProperty.call(params, key)) incoming.push(key);
+  }
+  // أسماء إنجليزية بديلة للواجهات اللي بتبعت snake_case.
+  var aliases = { store_name: 'اسم المتجر', store_desc: 'وصف المتجر', logo: 'لوجو المتجر', logo_url: 'لوجو المتجر', whatsapp: 'رقم واتساب الطلبات' };
+  for (var alias in aliases) {
+    if (!Object.prototype.hasOwnProperty.call(aliases, alias)) continue;
+    if (Object.prototype.hasOwnProperty.call(params, alias)) {
+      params[aliases[alias]] = params[alias];
+      if (incoming.indexOf(aliases[alias]) < 0) incoming.push(aliases[alias]);
+    }
+  }
+  if (!incoming.length) return { ok: false, error: 'مفيش أي إعداد جاي للحفظ.' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var tab = bookOf().getSheetByName('الإعدادات');
+    if (!tab) {
+      tab = bookOf().insertSheet('الإعدادات');
+      tab.appendRow(['المفتاح', 'القيمة']);
+    }
+    var last = tab.getLastRow();
+    var rows = last >= 2 ? tab.getRange(2, 1, last - 1, 2).getValues() : [];
+    var at = {};
+    for (var r = 0; r < rows.length; r += 1) {
+      var name = String(rows[r][0] || '').trim();
+      if (name) at[name] = r + 2;
+    }
+    for (var k = 0; k < incoming.length; k += 1) {
+      var field = incoming[k];
+      var value = storeSettingValue_(field, params[field]);
+      var row = at[field];
+      if (row) tab.getRange(row, 1, 1, 2).setValues([[cellText(field), cellText(value)]]);
+      else tab.appendRow([cellText(field), cellText(value)]);
+    }
+    SpreadsheetApp.flush();
+    return { ok: true, settings: settingsMap() };
+  } finally { lock.releaseLock(); }
+}
+
+/**
+ * رفع صورة إعداد (لوجو المتجر): المالك بس. بيرفع درايف في مجلد «صور المتجر»
+ * بمشاركة «أي حد عنده الرابط - عرض»، وبيرجع رابط صورة جاهز.
+ * لو جاي معاها key، بتحفظ في نفس الخطوة. الحدود: ٢ ميجا، JPG/PNG/WEBP.
+ */
+function settingsImageSave(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var saved = headerImageSave_({ image: params.image, suffix: 'logo' });
+  if (saved.error) return { ok: false, field: 'image', error: saved.error };
+  var key = String(params.key == null ? '' : params.key).trim();
+  if (key) {
+    if (STORE_SETTING_KEYS.indexOf(key) < 0) return { ok: false, field: 'key', error: 'الإعداد ده مش قابل للحفظ.' };
+    var payload = { token: params.token, pin: params.pin, owner_token: params.owner_token, password: params.password };
+    payload[key] = saved.url;
+    var save = settingsSave(payload);
+    if (!save.ok) return save;
+    return { ok: true, image: { fileId: saved.fileId, url: saved.url }, settings: save.settings };
+  }
+  return { ok: true, image: { fileId: saved.fileId, url: saved.url } };
 }
 
 function driverPhone() {

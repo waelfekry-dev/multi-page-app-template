@@ -1106,3 +1106,53 @@ test('header.save بيحفظ header_text_x وتسلسل الحركات ومقا�
   assert.equal(clamped.header.header_text_x, '120');
   assert.equal(clamped.header.header_extra_size, '160');
 });
+
+/* ===== حفظ إعدادات المتجر من تطبيق المالك ===== */
+
+test('settings.save كان مش موجود في الخدمة (سبب فشل حفظ اللوجو) وبقى موجود للمالك بس', () => {
+  const service = serviceWith();
+  // اللي كان بيحصل: الأكشن مش موجود، فالتطبيق بياخد رد «الخدمة مافيهاش الطلب ده».
+  const unknown = JSON.parse(service.context.handle(null, { action: 'settings.setImage', image: 'x' }).getContent());
+  assert.equal(unknown.ok, false);
+  assert.match(unknown.error, /مش قابل|مالك|مفيش|مفيش فيديو|صورة/);
+  const denied = service.run('settingsSave', { 'اسم المتجر': 'اسم من حد غريب' });
+  assert.equal(denied.ok, false);
+  assert.equal(denied.error.length > 0, true);
+});
+
+test('settings.save بتوكن المالك بيكتب في تبويب الإعدادات وبيرجع القيم', () => {
+  const service = serviceWith({ settings: { delivery_fee: '20', 'اسم المتجر': 'حلويات روز' } });
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('settingsSave', {
+    token,
+    'اسم المتجر': 'حلويات روز ميت الديبه',
+    'وصف المتجر': 'حلويات شرقية',
+    'رقم واتساب الطلبات': '01013983753',
+    delivery_fee: '25',
+  });
+  assert.equal(saved.ok, true, saved.error);
+  assert.equal(saved.settings['اسم المتجر'], 'حلويات روز ميت الديبه');
+  assert.equal(saved.settings['وصف المتجر'], 'حلويات شرقية');
+  assert.equal(saved.settings.delivery_fee, '25');
+});
+
+test('settings.save مش بيلمس مفاتيح الهيدر ولا بيكتب مفاتيح غريبة', () => {
+  const service = serviceWith({ settings: { header_line1: 'ROSE SWEETS' } });
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('settingsSave', { token, header_line1: 'مش المفروض', 'اسم المتجر': 'روز' });
+  assert.equal(saved.ok, true);
+  assert.equal(saved.settings.header_line1, 'ROSE SWEETS', 'مفتاح الهيدر ما اتلمسش');
+  assert.equal(Object.prototype.hasOwnProperty.call(saved.settings, 'مش المفروض'), false);
+});
+
+test('settings.image.save بيرفع اللوجو ويرجّع رابط درايف، والفاضي بيترفض', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const empty = service.run('settingsImageSave', { token, image: '' });
+  assert.equal(empty.ok, false);
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/wD/1uHmAAAAAElFTkSuQmCC';
+  const saved = service.run('settingsImageSave', { token, image: png, key: 'لوجو المتجر' });
+  assert.equal(saved.ok, true, saved.error);
+  assert.match(saved.image.url, /^https:\/\/drive\.google\.com\/thumbnail\?id=/);
+  assert.equal(saved.settings['لوجو المتجر'], saved.image.url, 'اللوجو اتحفظ في نفس الخطوة');
+});
