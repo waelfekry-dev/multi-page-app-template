@@ -46,6 +46,8 @@ const HEADER = {
   header_particles_speed: '3',
   header_particles_size: '12',
   header_particles_color: '#ffffff',
+  header_highlight: 'on',
+  header_highlight_color: '#ffe066',
   header_neon: 'on',
   header_neon_color: '#ff9db1',
   header_anim_in: 'bounce_up',
