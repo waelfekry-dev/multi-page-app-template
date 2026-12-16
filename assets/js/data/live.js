@@ -408,6 +408,8 @@ function refreshInBackground(config, env) {
       return data;
     } catch (error) {
       // التحديث فشل: ساعتها بس بنقول للعميل إن اللي على الشاشة نسخة محفوظة.
+      state.status = state.hasData ? 'cached' : 'error';
+      state.message = error instanceof SheetError ? error.message : 'تعذر تحديث بيانات المتجر.';
       state.status = 'cached';
       state.message = error instanceof SheetError ? error.message : 'تعذر تحديث بيانات المتجر.';
       showCachedBanner();
@@ -510,9 +512,9 @@ async function prepareFromCatalog(config, env) {
       if (Array.isArray(seeded.items) && seeded.items.length > 0 && !isDemoPayload(seeded)) {
         applySheetData(seeded);
         writeCache(seeded);
-        // نسخة النشر مش بيانات حية: لازم العميل يعرف إن الأسعار من آخر تحديث،
-        // وميحسبهاش كأنها متأكدة من الخدمة.
-        state.status = 'cached';
+        // نسخة النشر بترسم أول لحظة، والحالة تفضل «بيتحمّل» لحد ما التحديث يخلص.
+        // الشريط مايظهرش غير لو التحديث فشل فعلًا (ساعتها الكلام عن نسخة محفوظة صح).
+        state.status = 'loading';
         state.message = 'الأسعار دي من آخر نسخة محفوظة، ومش قادرين نحدّثها دلوقتي.';
         state.loadedAt = Date.now();
         if (!env.noRefresh) refreshInBackground(config, env);
