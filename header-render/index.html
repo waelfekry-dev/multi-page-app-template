@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://drive.google.com https://lh3.googleusercontent.com https://*.googleusercontent.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>معاينة هيدر المتجر</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="../assets/css/app.css">
+  <style>
+    /* المعاينة بتستخدم نفس app.css ونفس دالة الرسم. العرض المرجعي ٣٩٠ بكسل (شاشة الموبايل
+       اللي وائل بيشوف عليها المتجر)، والتحجيم بيغطي أي عرض تاني للـWebView. */
+    html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+    #stage { width: 390px; transform-origin: top right; }
+    #stage .app { max-width: none; min-height: 0; padding: 12px 14px 4px; box-sizing: border-box; }
+    #host { display: block; }
+    #note { font: 600 13px/1.7 "Noto Sans Arabic", system-ui, sans-serif; color: #8a7f84; padding: 10px 14px; }
+    #note[hidden] { display: none; }
+  </style>
+</head>
+<body data-page="header-preview">
+  <div id="stage">
+    <div class="app">
+      <main id="host"></main>
+      <p id="note" hidden></p>
+    </div>
+  </div>
+
+  <script type="module">
+    // نفس الكود اللي المتجر بيرسم بيه: renderHeaderCard و ensureHeaderFont من assets/js/header-render.js.
+    // مفيش نسخة تانية من الرسم هنا، الصفحة دي مجرد غلاف حوالين الدالة نفسها.
+    import { ensureHeaderFont, renderHeaderCard } from '../assets/js/header-render.js';
+    import { normalizeHeader } from '../assets/js/header-config.js';
+
+    const stage = document.getElementById('stage');
+    const host = document.getElementById('host');
+    const note = document.getElementById('note');
+    const LIVE_SERVICE = 'https://script.google.com/macros/s/AKfycby93UxpyayDz17ykYzN3a6VRN8nj-2pi3AnBsqgd_ofhW5Gt5AXwdij_bkJIihSyiwx/exec';
+
+    let scale = 1;
+    let lastHeight = 0;
+
+    function post(type, detail) {
+      const message = Object.assign({ type }, detail || {});
+      try { parent.postMessage(message, '*'); } catch (error) { /* مش جوه iframe */ }
+      try { window.dispatchEvent(new CustomEvent(type, { detail: message })); } catch (error) { /* ignore */ }
+    }
+
+    function say(text) {
+      if (!text) { note.hidden = true; note.textContent = ''; return; }
+      note.hidden = false;
+      note.textContent = text;
+    }
+
+    // التحجيم: العرض المرجعي ٣٩٠، والباقي نسبة عليه. الطول بيتبعت للتطبيق عشان يظبط ارتفاع الـWebView.
+    function fit() {
+      const width = Math.max(120, window.innerWidth || 390);
+      scale = Math.min(1.6, Math.max(0.4, width / 390));
+      stage.style.transform = scale === 1 ? 'none' : `scale(${scale})`;
+      stage.style.transformOrigin = 'top right';
+      const height = Math.ceil(stage.getBoundingClientRect().height);
+      lastHeight = height;
+      document.body.style.height = `${height}px`;
+      return height;
+    }
+
+    function draw(raw, meta) {
+      const values = raw && typeof raw === 'object' && raw.header && typeof raw.header === 'object' ? raw.header : raw;
+      if (!values || typeof values !== 'object') {
+        say('مفيش إعدادات هيدر جاية للمعاينة.');
+        post('hdr-rendered', { height: 0, empty: true });
+        return;
+      }
+      const config = normalizeHeader(values);
+      host.textContent = '';
+      if (!config.enabled) {
+        // نفس المتجر: من غير أي سطر فيه نص مفيش كارت خالص.
+        ensureHeaderFont(document, config);
+        say('مفيش سطر فيه نص، فالمتجر مش بيرسم هيدر.');
+        fit();
+        post('hdr-rendered', { height: 0, empty: true, scale });
+        return;
+      }
+      say('');
+      const card = renderHeaderCard(document, config);
+      host.appendChild(card);
+      ensureHeaderFont(document, config);
+      // الخط بيوصل بعد لحظة؛ إعادة القياس بعد تحميله عشان الارتفاع اللي بيتبعت يبقى مضبوط.
+      const done = () => {
+        const height = fit();
+        post('hdr-rendered', { height, scale, width: 390, lines: [config.line1, config.line2, config.line3, config.line4, config.line5].filter(Boolean).length, source: (meta && meta.source) || 'message' });
+      };
+      requestAnimationFrame(done);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(done).catch(() => {});
+      setTimeout(done, 450);
+    }
+
+    async function fromUrl(url, meta) {
+      try {
+        const response = await fetch(url, { method: 'GET' });
+        const text = await response.text();
+        const parsed = JSON.parse(text);
+        draw(parsed, meta);
+      } catch (error) {
+        say('مقدرتش أجيب الإعدادات من الرابط.');
+        post('hdr-error', { reason: 'fetch' });
+      }
+    }
+
+    function handleMessage(event) {
+      const data = event && event.data;
+      if (!data || typeof data !== 'object') return;
+      const type = String(data.type || '');
+      if (type === 'hdr-ping') { post('hdr-ready', { version: 1 }); return; }
+      if (type === 'hdr-reload' && data.url) { fromUrl(String(data.url), { source: 'message-url' }); return; }
+      if (type !== 'hdr' && type !== 'header' && type !== 'render' && type !== 'settings' && type !== 'preview') return;
+      let payload = data.settings != null ? data.settings : (data.config != null ? data.config : (data.header != null ? data.header : data.payload));
+      if (typeof payload === 'string') {
+        try { payload = JSON.parse(payload); } catch (error) { payload = null; }
+      }
+      if (!payload && data.url) { fromUrl(String(data.url), { source: 'message-url' }); return; }
+      draw(payload, { source: 'message' });
+    }
+
+    // نفس الدالة متاحة من غير postMessage كمان، لو التطبيق حب يناديها مباشرة.
+    window.renderHeaderPreview = (settings) => { draw(settings, { source: 'direct' }); return lastHeight; };
+    window.fitHeaderPreview = () => fit();
+
+    window.addEventListener('message', handleMessage);
+    window.addEventListener('resize', fit);
+
+    const params = new URLSearchParams(location.search);
+    const settingsParam = params.get('settings') || params.get('s');
+    const urlParam = params.get('url');
+    const wantLive = params.get('live') === '1' || params.get('action') === 'header.get';
+
+    window.addEventListener('load', () => {
+      fit();
+      post('hdr-ready', { version: 1, width: 390, scale });
+      if (settingsParam) {
+        try { draw(JSON.parse(settingsParam), { source: 'query' }); }
+        catch (error) { say('إعدادات الرابط مش JSON صالح.'); post('hdr-error', { reason: 'query-json' }); }
+        return;
+      }
+      if (urlParam) { fromUrl(urlParam, { source: 'query-url' }); return; }
+      if (wantLive) { fromUrl(`${LIVE_SERVICE}?action=header.get`, { source: 'live' }); }
+    });
+  </script>
+</body>
+</html>

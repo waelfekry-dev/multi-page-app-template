@@ -1552,3 +1552,20 @@ test('headerSave بيرجع changed بس للحقول اللي الخدمة نض
   assert.ok(long.changed[0].sent.length > 40);
   assert.equal(long.changed[0].saved, long.header.header_line2);
 });
+
+test('Header entry and exit durations survive save and fresh read at 4000 ms', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('headerSave', {
+    token, header_line1: 'روز', header_anim_in_ms: '4000', header_anim_out_ms: '4100',
+    header_anim_out_delay: '4100', header_anim_loop_ms: '5000',
+    header_anim_sequence: 'slide_up:4000:0,slide_down:4200:0,pulse:4000:0',
+  });
+  assert.equal(saved.ok, true, saved.error);
+  const read = service.run('headerGet').header;
+  assert.equal(read.header_anim_in_ms, '4000');
+  assert.equal(read.header_anim_out_ms, '4000');
+  assert.equal(read.header_anim_out_delay, '3000');
+  assert.equal(read.header_anim_loop_ms, '5000');
+  assert.equal(read.header_anim_sequence, 'slide_up:4000:0,slide_down:4000:0,pulse:3000:0');
+});

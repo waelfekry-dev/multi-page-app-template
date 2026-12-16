@@ -343,3 +343,20 @@ test('كل سطر له إزاحة وتكبير خاص: من -١٢٠ لـ١٢٠ �
   assert.equal(payload.header_line2_scale, '120');
   assert.equal(payload.header_line3_y, '');
 });
+
+test('Header entry and exit duration accept 4000 ms in the render and save contract', () => {
+  const input = {
+    header_line1: 'روز', header_anim_in_ms: '4000', header_anim_out_ms: '4100',
+    header_anim_out_delay: '4100', header_anim_loop_ms: '5000',
+    header_anim_sequence: 'slide_up:4000:0,slide_down:4200:0,pulse:4000:0',
+  };
+  const config = normalizeHeader(input);
+  assert.equal(config.animInMs, 4000);
+  assert.equal(config.animOutMs, 4000);
+  assert.equal(config.animOutDelay, 3000);
+  assert.equal(config.animLoopMs, 5000);
+  const payload = headerPayload(config);
+  assert.equal(payload.header_anim_in_ms, '4000');
+  assert.equal(payload.header_anim_out_ms, '4000');
+  assert.equal(payload.header_anim_sequence, 'slide_up:4000:0,slide_down:4000:0,pulse:3000:0');
+});

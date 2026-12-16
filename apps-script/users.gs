@@ -1559,6 +1559,8 @@ function headerRangeOrEmpty_(value, min, max) {
   return String(Math.min(max, Math.max(min, Math.round(number))));
 }
 
+var HEADER_TRANSITION_MAX_MS = 4000;
+
 // تسلسل الحركات: name:ms:delay مفصولة بفواصل — بنسيب الأسماء المعروفة بس وبنحصر الأرقام.
 function headerAnimSequence_(value) {
   var parts = String(value == null ? '' : value).split(',');
@@ -1567,9 +1569,9 @@ function headerAnimSequence_(value) {
     var bits = parts[i].split(':');
     var name = String(bits[0] == null ? '' : bits[0]).trim().toLowerCase();
     if (!name || name === 'none') continue;
-    var known = HEADER_ANIM_IN.indexOf(name) >= 0 || HEADER_ANIM_OUT.indexOf(name) >= 0 || HEADER_ANIM_LOOP.indexOf(name) >= 0;
-    if (!known) continue;
-    out.push(name + ':' + headerNumber_(bits[1], 150, 3000, 600) + ':' + headerNumber_(bits[2], 0, 3000, 0));
+    var isTransition = HEADER_ANIM_IN.indexOf(name) >= 0 || HEADER_ANIM_OUT.indexOf(name) >= 0;
+    if (!isTransition && HEADER_ANIM_LOOP.indexOf(name) < 0) continue;
+    out.push(name + ':' + headerNumber_(bits[1], 150, isTransition ? HEADER_TRANSITION_MAX_MS : 3000, 600) + ':' + headerNumber_(bits[2], 0, 3000, 0));
   }
   return out.join(',');
 }
@@ -1750,10 +1752,10 @@ function headerValues_(params) {
     header_extra_media: headerMediaUrl_(params.header_extra_media),
     header_extra_media_type: headerEnum_(params.header_extra_media_type, ['image', 'video', 'gif'], 'image'),
     header_anim_in: headerEnum_(params.header_anim_in, HEADER_ANIM_IN, 'none'),
-    header_anim_in_ms: String(headerNumber_(params.header_anim_in_ms, 150, 3000, 600)),
+    header_anim_in_ms: String(headerNumber_(params.header_anim_in_ms, 150, HEADER_TRANSITION_MAX_MS, 600)),
     header_anim_in_delay: String(headerNumber_(params.header_anim_in_delay, 0, 3000, 0)),
     header_anim_out: headerEnum_(params.header_anim_out, HEADER_ANIM_OUT, 'none'),
-    header_anim_out_ms: String(headerNumber_(params.header_anim_out_ms, 150, 3000, 600)),
+    header_anim_out_ms: String(headerNumber_(params.header_anim_out_ms, 150, HEADER_TRANSITION_MAX_MS, 600)),
     header_anim_out_delay: String(headerNumber_(params.header_anim_out_delay, 0, 3000, 0)),
     header_anim_loop: headerEnum_(params.header_anim_loop, HEADER_ANIM_LOOP, 'none'),
     header_anim_loop_ms: String(headerNumber_(params.header_anim_loop_ms, 300, 6000, 3000)),

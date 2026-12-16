@@ -178,7 +178,8 @@ export const HEADER_LIMITS = {
   bubbleAlpha: [0, 100],
   extraSize: [18, 160],
   stickerSize: [18, 64],
-  animMs: [150, 3000],
+  animMs: [150, 4000],
+  sequenceLoopMs: [150, 3000],
   animDelay: [0, 3000],
   loopMs: [300, 6000],
   marqueeSpeed: [10, 200],
@@ -427,14 +428,20 @@ export function safeStickerUrl(value) {
 // السطور في المتجر كلمات منفصلة (spans)، فلو الحاوية rtl الكلمات اللاتينية بتتقلب،
 // وده اللي كان بيخلي «Rose sweets» تظهر «SWEETS ROSE».
 // تسلسل الحركات: "name:ms:delay" مفصولة بفواصل. الأسماء المعروفة بس، وبحد أقصى ٨ خطوات.
+function sequenceDuration(name, value) {
+  const transition = HEADER_ANIM_IN.includes(name) || HEADER_ANIM_OUT.includes(name);
+  return intOf(value, transition ? HEADER_LIMITS.animMs : HEADER_LIMITS.sequenceLoopMs, 600);
+}
+
 export function animSequenceOf(value) {
   // ممكن تيجي نص من الشيت أو مصفوفة خطوات من الكود.
   if (Array.isArray(value)) {
     return value.slice(0, HEADER_LIMITS.sequence).map((step) => {
       const item = step && typeof step === 'object' ? step : {};
+      const name = String(item.name || '').toLowerCase();
       return {
-        name: String(item.name || '').toLowerCase(),
-        ms: intOf(item.ms, HEADER_LIMITS.animMs, 600),
+        name,
+        ms: sequenceDuration(name, item.ms),
         delay: intOf(item.delay, HEADER_LIMITS.animDelay, 0),
       };
     }).filter((step) => {
@@ -453,7 +460,7 @@ export function animSequenceOf(value) {
     if (!known) continue;
     out.push({
       name,
-      ms: intOf(bits[1], HEADER_LIMITS.animMs, 600),
+      ms: sequenceDuration(name, bits[1]),
       delay: intOf(bits[2], HEADER_LIMITS.animDelay, 0),
     });
   }
