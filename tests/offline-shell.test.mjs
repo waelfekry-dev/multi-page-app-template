@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { EMBED_PAGES } from './helpers/dom.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -19,7 +20,7 @@ function walk(dir) {
 }
 
 test('قائمة كاش التطبيق فيها كل الصفحات وكل ملفات الكود', () => {
-  const pages = readdirSync(ROOT).filter((name) => name.endsWith('.html'));
+  const pages = readdirSync(ROOT).filter((name) => name.endsWith('.html') && !EMBED_PAGES.has(name));
   pages.forEach((page) => assert.ok(manifest.files.includes(page), `الصفحة ${page} مش في قائمة الكاش`));
   walk('assets/js').filter((file) => file.endsWith('.js')).forEach((file) => {
     assert.ok(manifest.files.includes(file), `الملف ${file} مش في قائمة الكاش`);

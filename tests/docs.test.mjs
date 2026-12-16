@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
-import { ROOT } from './helpers/dom.mjs';
+import { ROOT, EMBED_PAGES } from './helpers/dom.mjs';
 import { renderDocs } from '../scripts/build.mjs';
 
 function countActions(html) {
@@ -27,7 +27,7 @@ test('جدول الأزرار يذكر كل زر إجراء بملف كوده', 
   const { markdown } = await renderDocs();
   const rows = markdown.split('\n').filter((line) => line.includes('إجراء داخل الصفحة'));
   const htmlActions = readdirSync(ROOT)
-    .filter((name) => name.endsWith('.html'))
+    .filter((name) => name.endsWith('.html') && !EMBED_PAGES.has(name))
     .reduce((total, name) => total + countActions(readFileSync(path.join(ROOT, name), 'utf8')), 0);
   assert.equal(rows.length, htmlActions, `صفوف ${rows.length} مقابل ${htmlActions} زراً`);
   for (const row of rows) {
@@ -37,7 +37,7 @@ test('جدول الأزرار يذكر كل زر إجراء بملف كوده', 
 
 test('جدول الصفحات يذكر الصفحات الثمانية عشر', async () => {
   const { markdown } = await renderDocs();
-  const pages = readdirSync(ROOT).filter((name) => name.endsWith('.html'));
+  const pages = readdirSync(ROOT).filter((name) => name.endsWith('.html') && !EMBED_PAGES.has(name));
   for (const file of pages) {
     assert.ok(markdown.includes(`\`${file}\``), `الصفحة ${file} غير مذكورة في الجدول`);
   }

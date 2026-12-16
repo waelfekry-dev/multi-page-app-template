@@ -71,3 +71,9 @@ export function serviceReply(data, sink = {}) {
     return { ok: true, json: async () => data };
   };
 }
+
+// header-render.html مش صفحة متجر: تطبيق المالك بيفتحها في WebView عشان يرسم كارت الهيدر بس
+// (نفس دالة الرسم بتاعة المتجر). مالهاش شريط تنقل ولا صفحات ولا أزرار، فبتتنحّى من فحوصات
+// «كل صفحة» — وبتفضل ملف واحد ثابت على المسار اللي التطبيق بيحمّله.
+export const EMBED_PAGES = new Set(['header-render.html']);
+export function isEmbedPage(name) { return EMBED_PAGES.has(name); }

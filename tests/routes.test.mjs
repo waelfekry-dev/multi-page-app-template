@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
-import { ROOT } from './helpers/dom.mjs';
+import { ROOT, EMBED_PAGES } from './helpers/dom.mjs';
 
-const pageFiles = readdirSync(ROOT).filter((name) => name.endsWith('.html')).sort();
+const pageFiles = readdirSync(ROOT).filter((name) => name.endsWith('.html') && !EMBED_PAGES.has(name)).sort();
 const readPage = (file) => new JSDOM(readFileSync(path.join(ROOT, file), 'utf8'));
 
 // يشمل محتوى <template> لأن الأزرار المتكررة معرَّفة هناك.

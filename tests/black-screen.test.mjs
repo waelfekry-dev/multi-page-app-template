@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { loadPage, noLoad } from './helpers/dom.mjs';
+import { loadPage, noLoad, EMBED_PAGES } from './helpers/dom.mjs';
 import { boot } from '../assets/js/ui.js';
 
-const pages = readdirSync(new URL('..', import.meta.url).pathname).filter((f) => f.endsWith('.html'));
+const pages = readdirSync(new URL('..', import.meta.url).pathname).filter((f) => f.endsWith('.html') && !EMBED_PAGES.has(f));
 
 test('كل صفحة فيها حماية من الشاشة السوداء (رسالة عربية + إعادة محاولة)', () => {
   assert.ok(pages.length >= 24, 'عدد الصفحات');

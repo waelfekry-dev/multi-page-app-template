@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
-import { ROOT } from './helpers/dom.mjs';
+import { ROOT, EMBED_PAGES } from './helpers/dom.mjs';
 import { DICT } from '../assets/js/i18n.js';
 
-const pageFiles = readdirSync(ROOT).filter((name) => name.endsWith('.html'));
+const pageFiles = readdirSync(ROOT).filter((name) => name.endsWith('.html') && !EMBED_PAGES.has(name));
 
 test('كل مفتاح ترجمة مستخدم في الصفحات موجود في العربي والإنجليزي', () => {
   const keys = new Set();

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700;800&display=swap">
-  <link rel="stylesheet" href="../assets/css/app.css">
+  <link rel="stylesheet" href="assets/css/app.css">
   <style>
     /* المعاينة بتستخدم نفس app.css ونفس دالة الرسم. العرض المرجعي ٣٩٠ بكسل (شاشة الموبايل
        اللي وائل بيشوف عليها المتجر)، والتحجيم بيغطي أي عرض تاني للـWebView. */
@@ -31,8 +31,8 @@
   <script type="module">
     // نفس الكود اللي المتجر بيرسم بيه: renderHeaderCard و ensureHeaderFont من assets/js/header-render.js.
     // مفيش نسخة تانية من الرسم هنا، الصفحة دي مجرد غلاف حوالين الدالة نفسها.
-    import { ensureHeaderFont, renderHeaderCard } from '../assets/js/header-render.js';
-    import { normalizeHeader } from '../assets/js/header-config.js';
+    import { ensureHeaderFont, renderHeaderCard } from './assets/js/header-render.js';
+    import { normalizeHeader } from './assets/js/header-config.js';
 
     const stage = document.getElementById('stage');
     const host = document.getElementById('host');

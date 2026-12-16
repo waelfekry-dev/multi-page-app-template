@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { loadPage, noLoad } from './helpers/dom.mjs';
+import { loadPage, noLoad, EMBED_PAGES } from './helpers/dom.mjs';
 import { ROOT } from './helpers/dom.mjs';
 import { init as initLogin } from '../assets/js/pages/login.js';
 import { wirePasswordToggles, togglePassword } from '../assets/js/ui.js';
 
-const pages = readdirSync(ROOT).filter((name) => name.endsWith('.html'));
+const pages = readdirSync(ROOT).filter((name) => name.endsWith('.html') && !EMBED_PAGES.has(name));
 
 test('كل خانة كلمة سر في الموقع ليها عين تظهر/تخفي', async () => {
   const { document, storage } = loadPage('login.html');

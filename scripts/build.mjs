@@ -21,10 +21,14 @@ async function exists(file) {
   }
 }
 
+// صفحة معاينة الهيدر مش صفحة متجر: تطبيق المالك بيحمّلها في WebView، مالهاش h1 ولا أزرار،
+// فما تدخلش جداول الصفحات والأزرار في docs/BUTTONS.md.
+const EMBED_PAGES = new Set(['header-render.html']);
+
 export async function pageFiles() {
   const entries = await readdir(ROOT);
   return entries
-    .filter((name) => name.endsWith('.html'))
+    .filter((name) => name.endsWith('.html') && !EMBED_PAGES.has(name))
     .sort((a, b) => (a === 'index.html' ? -1 : b === 'index.html' ? 1 : a.localeCompare(b)));
 }
 
