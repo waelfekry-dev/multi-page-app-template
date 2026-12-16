@@ -171,9 +171,46 @@ test('الصفحة تعرض شريط خطأ ظاهر عندما يفشل الم�
     dataConfig: URLS,
   });
   const banner = document.querySelector('#data-source-banner');
-  assert.ok(banner, 'لا يوجد شريط خطأ في الصفحة');
-  assert.match(banner.textContent, /تعذر تحميل بيانات المتجر/);
+  assert.ok(banner, 'مفيش رسالة تحميل في الصفحة');
+  // فشل قبل أي داتا: رسالة تحميل عادية، مش «بيانات محفوظة» ولا تحذير.
+  assert.match(banner.textContent, /بنجهّز المتجر/);
+  assert.doesNotMatch(banner.textContent, /بيانات محفوظة/);
   assert.match(banner.textContent, /إعادة المحاولة/);
+  restoreDemo();
+});
+
+test('أول تحميل بكاش فاضي: مفيش شريط «بيانات محفوظة» خالص', async () => {
+  const { loadPage } = await import('./helpers/dom.mjs');
+  const { init } = await import('../assets/js/pages/home.js');
+  const { boot } = await import('../assets/js/ui.js');
+  restoreDemo();
+  clearCache();
+  // نرجّع حالة المصدر لحالة «مفيش مصدر» عشان نبدأ زي أول فتح حقيقي.
+  const { prepareData } = await import('../assets/js/data/live.js');
+  await prepareData({ dataConfig: { catalog: '', products: '', categories: '' }, fetch: null });
+  const { document, storage } = loadPage('index.html');
+  // الرسم الأولي قبل ما أي بيانات توصل.
+  boot(document, storage, 'home');
+  assert.equal(document.querySelector('#data-source-banner'), null, 'ظهر شريط قبل التحميل');
+  // ولو التحميل لسه جاري، برضه مفيش شريط.
+  let release = null;
+  const pending = new Promise((resolve) => { release = resolve; });
+  const running = init({
+    document,
+    storage,
+    load: async () => {},
+    fetch: async () => { await pending; return { ok: false, status: 500, text: async () => '' }; },
+    dataConfig: URLS,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  const during = document.querySelector('#data-source-banner');
+  assert.ok(!during || !/بيانات محفوظة/.test(during.textContent), 'شريط «بيانات محفوظة» ظهر أثناء التحميل');
+  release();
+  await running;
+  const after = document.querySelector('#data-source-banner');
+  assert.ok(after, 'مفيش رسالة بعد فشل التحميل');
+  assert.match(after.textContent, /بنجهّز المتجر/);
+  assert.doesNotMatch(document.body.textContent, /بيانات محفوظة من آخر تحميل/);
   restoreDemo();
 });
 

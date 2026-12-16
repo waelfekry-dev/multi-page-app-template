@@ -65,6 +65,10 @@ const state = {
   message: '',
   loadedAt: null,
   orders: [],
+  // تحميل جاري: ممنوع نعرض شريط «بيانات محفوظة» قبل ما نعرف النتيجة.
+  loading: false,
+  // هل فيه داتا معروضة على الشاشة فعلاً (مش مجرد إن فيه كاش).
+  hasData: false,
 };
 
 export function dataSourceState() {
@@ -175,6 +179,7 @@ function replaceContents(target, next) {
 }
 
 export function applySheetData(data) {
+  if (Array.isArray(data.items) && data.items.length > 0) state.hasData = true;
   if (Array.isArray(data.categories) && data.categories.length > 0) {
     replaceContents(CATEGORIES, data.categories);
   }
@@ -298,6 +303,15 @@ export function readDataConfig(overrides = {}) {
 
 // تُستدعى في أول init لكل صفحة. بلا روابط مضبوطة تبقى البيانات التجريبية كما هي.
 export async function prepareData(env = {}) {
+  state.loading = true;
+  try {
+    return await prepareDataInner(env);
+  } finally {
+    state.loading = false;
+  }
+}
+
+async function prepareDataInner(env = {}) {
   const config = readDataConfig(env.dataConfig || {});
   purgeLegacyCaches();
   // المسار الأساسي: كتالوج الـAPI. مفيش قراءة لتبويب «الطلبات» من المتجر خالص.
@@ -348,6 +362,7 @@ export async function prepareData(env = {}) {
     // مفيش أي منتج وهمي يظهر للزبون: لو الورقة وقعت ومن غير نسخة محفوظة، بنفضّى الكتالوج.
     replaceContents(ITEMS, []);
     replaceContents(CATEGORIES, []);
+    state.hasData = false;
     return dataSourceState();
   }
 }
@@ -533,7 +548,13 @@ export function renderDataSourceBanner(doc, retryHref = '') {
   const main = doc.querySelector('main');
   if (!main) return false;
   const existing = doc.querySelector('#data-source-banner');
-  if (state.status === 'live' || state.status === 'demo') {
+  // أثناء أول تحميل مفيش أي شريط: العميل بيشوف سكيلتون، مش تحذير.
+  if (state.loading || state.status === 'live' || state.status === 'demo') {
+    if (existing) existing.remove();
+    return false;
+  }
+  // «بيانات محفوظة» بس لما تكون فعلاً نسخة محفوظة معروضة على الشاشة.
+  if (state.status === 'cached' && !state.hasData) {
     if (existing) existing.remove();
     return false;
   }
@@ -541,12 +562,18 @@ export function renderDataSourceBanner(doc, retryHref = '') {
   box.id = 'data-source-banner';
   box.className = 'banner warn';
   box.setAttribute('role', 'status');
+  // فشل التحميل قبل ما تبقى فيه أي داتا: رسالة تحميل عادية، مش «بيانات محفوظة» ولا تحذير.
+  const waiting = state.status !== 'cached' && !state.hasData;
   const title = state.status === 'cached'
     ? 'بيانات محفوظة من آخر تحميل'
-    : 'تعذر تحميل بيانات المتجر';
+    : waiting
+      ? 'بنجهّز المتجر…'
+      : 'تعذر تحديث بيانات المتجر';
   const detail = state.status === 'cached'
     ? String(state.message || '').slice(0, 160)
-    : `مفيش أصناف معروضة دلوقتي. ${String(state.message || '').slice(0, 140)}`;
+    : waiting
+      ? 'لحظة واحدة، بنجيب أصناف المتجر.'
+      : `مفيش أصناف معروضة دلوقتي. ${String(state.message || '').slice(0, 140)}`;
   // نص الرسالة ممكن ييجي من استثناء أو من الشبكة، فبيتهرّب قبل ما يدخل الصفحة.
   const safeDetail = String(detail).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   box.innerHTML = [
