@@ -858,13 +858,16 @@ test('header.save بيقبل صورة زيادة كـData URL ويرفعها د�
   assert.equal(result.header.header_extra_size, '34');
 });
 
-test('header.save بيقبل صورة خلفية Data URL كمان، والفاضي بيمسح', () => {
+test('header.save بيقبل صورة خلفية Data URL، والمسح محتاج طلب صريح', () => {
   const service = serviceWith();
   const token = tokenFor(service, OWNER, 'owner1234');
   const first = service.run('headerSave', { token, header_line1: 'روز', header_bg_image: pngDataUrl() });
   assert.equal(first.ok, true, first.error);
   assert.match(first.header.header_bg_image, /^https:\/\/drive\.google\.com/);
-  const cleared = service.run('headerSave', { token, header_line1: 'روز', header_bg_image: '', header_extra_image: '' });
+  // من غير طلب مسح: الفاضي ما بيمسحش الصورة الموجودة (حماية من حفظ جزئي).
+  const quiet = service.run('headerSave', { token, header_line1: 'روز', header_bg_image: '' });
+  assert.match(quiet.header.header_bg_image, /^https:\/\/drive\.google\.com/, 'الصورة فضلت');
+  const cleared = service.run('headerSave', { token, header_line1: 'روز', header_bg_image: '', header_clear: 'header_bg_image,header_extra_image' });
   assert.equal(cleared.header.header_bg_image, '');
   assert.equal(cleared.header.header_extra_image, '');
 });
@@ -1042,9 +1045,12 @@ test('header.save بيحفظ وسائط الخلفية والصورة الزيا
   assert.equal(read.header_extra_media, 'https://cdn.example.test/anim.gif');
   assert.equal(read.header_extra_media_type, 'gif');
 
+  // رابط غلط: ما بيمسحش الموجود، والنوع الغريب بيرجع image.
   const bad = service.run('headerSave', { token, header_line1: 'روز', header_bg_media: 'javascript:alert(1)', header_bg_media_type: 'flash' });
-  assert.equal(bad.header.header_bg_media, '', 'الرابط الغلط بيتمسح');
+  assert.equal(bad.header.header_bg_media, 'https://drive.google.com/file/d/vid/preview', 'الرابط القديم فضل');
   assert.equal(bad.header.header_bg_media_type, 'image');
+  const cleared = service.run('headerSave', { token, header_line1: 'روز', header_bg_media: '', header_clear: 'header_bg_media' });
+  assert.equal(cleared.header.header_bg_media, '', 'بطلب المسح الصريح بيتمسح');
 });
 
 test('header.save بيحفظ اتجاه كل سطر، والافتراضي auto', () => {
@@ -1053,7 +1059,7 @@ test('header.save بيحفظ اتجاه كل سطر، والافتراضي auto'
   const saved = service.run('headerSave', { token, header_line1: 'Rose sweets', header_line1_dir: 'ltr', header_line2_dir: 'عكسي' });
   assert.equal(saved.header.header_line1_dir, 'ltr');
   assert.equal(saved.header.header_line2_dir, 'auto', 'قيمة غريبة = auto');
-  assert.equal(saved.header.header_line5_dir, 'auto');
+  assert.equal(saved.header.header_line5_dir, '', 'الحقل الغايب ما بيتكتبش');
 });
 
 test('header.image.save و header.video.save متوصّلين، والفيديو محتاج مالك', () => {
@@ -1203,4 +1209,135 @@ test('header.save بيحفظ إزاحة وتكبير كل سطر لوحده', ()
   assert.equal(saved.header.header_line3_y, '120', 'أقصى إزاحة ١٢٠');
   assert.equal(saved.header.header_line4_scale, '50', 'أقل تكبير ٥٠٪');
   assert.equal(saved.header.header_line5_x, '', 'غير المحدد بيفضل فاضي');
+});
+
+/* ===== الحماية من مسح الهيدر بحفظ جزئي (اللي حصل فعلاً على المتجر الحي) ===== */
+
+test('header.save بحقول ناقصة ما بيمسحش النص الموجود', () => {
+  const service = serviceWith({
+    settings: { header_line1: 'ROSE SWEETS', header_line2: 'Happy New Year', header_font: 'amiri' },
+  });
+  const token = tokenFor(service, OWNER, 'owner1234');
+  // حفظ جزئي: الحقول الناقصة ما تتلمسش
+  const saved = service.run('headerSave', { token, header_font: 'cairo' });
+  assert.equal(saved.ok, true, saved.error);
+  assert.equal(saved.header.header_line1, 'ROSE SWEETS', 'النص فضل زي ما هو');
+  assert.equal(saved.header.header_line2, 'Happy New Year');
+  assert.equal(saved.header.header_font, 'cairo', 'اللي اتبعت اتغير');
+});
+
+test('القيمة الفاضية ما بتمسحش النص إلا بطلب صريح header_clear', () => {
+  const service = serviceWith({ settings: { header_line1: 'ROSE SWEETS', header_line2: 'Happy New Year' } });
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const quiet = service.run('headerSave', { token, header_line1: '', header_line2: '' });
+  assert.equal(quiet.header.header_line1, 'ROSE SWEETS', 'الفاضي من غير طلب مسح ما بيمسحش');
+  assert.equal(quiet.header.header_line2, 'Happy New Year');
+  const cleared = service.run('headerSave', { token, header_line1: '', header_clear: 'header_line1' });
+  assert.equal(cleared.header.header_line1, '', 'بطلب المسح الصريح بيتمسح');
+  assert.equal(cleared.header.header_line2, 'Happy New Year', 'والباقي ما اتلمسش');
+  const all = service.run('headerSave', { token, header_line2: '', header_clear: 'all' });
+  assert.equal(all.header.header_line2, '', 'all بيمسح الكل');
+});
+
+test('اللوجو: Data URL بيترفع درايف، والقيمة غير الصالحة ما بتمسحش اللوجو القديم', () => {
+  const service = serviceWith({ settings: { 'لوجو المتجر': 'https://drive.google.com/thumbnail?id=old&sz=w900' } });
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const bad = service.run('settingsSave', { token, 'لوجو المتجر': 'file:///tmp/photo.jpg' });
+  assert.equal(bad.ok, false);
+  assert.match(bad.error, /اللوجو/);
+  assert.equal(service.run('settingsGetProbe' in {} ? 'x' : 'settingsSave', { token, 'وصف المتجر': 'Rose sweets' }).settings['لوجو المتجر'],
+    'https://drive.google.com/thumbnail?id=old&sz=w900', 'اللوجو القديم فضل زي ما هو');
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/wD/1uHmAAAAAElFTkSuQmCC';
+  const good = service.run('settingsSave', { token, 'لوجو المتجر': png });
+  assert.equal(good.ok, true, good.error);
+  assert.match(good.settings['لوجو المتجر'], /^https:\/\/drive\.google\.com\/thumbnail\?id=/);
+});
+
+/* ===== الصفر رقم مش نص فاضي + أسماء بديلة للوجو والتوكن ===== */
+
+test('القيمة الرقمية صفر بترجع "0" من الإعدادات (سبب اختلاف ١٣ حقل)', () => {
+  const service = serviceWith({
+    settings: {
+      header_letter_spacing: 0,
+      header_frame_width: 0,
+      header_shadow_offset: 0,
+      header_anim_out_delay: 0,
+      header_size: 24,
+    },
+  });
+  const read = service.run('headerGet', {}).header;
+  assert.equal(read.header_letter_spacing, '0', 'الصفر بيرجع 0 مش فاضي');
+  assert.equal(read.header_frame_width, '0');
+  assert.equal(read.header_shadow_offset, '0');
+  assert.equal(read.header_anim_out_delay, '0');
+  assert.equal(read.header_size, '24', 'الأرقام التانية زي ما هي');
+});
+
+test('حفظ كامل لكل حقول الهيدر وقراءتها بترجع نفس القيم (صفر فرق)', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  // كل المفاتيح بقيم حقيقية: أرقام، ألوان، on/off، نصوص
+  const full = {
+    header_line1: 'ROSE SWEETS', header_line2: 'Happy New Year', header_line3: 'سطر تالت',
+    header_line4: '', header_line5: '', header_font: 'amiri', header_size: '26',
+    header_size2: '20', header_size3: '', header_size4: '', header_size5: '',
+    header_v_offset: '-10', header_text_x: '-30', header_bg_fit: 'cover',
+    header_line1_color: '#ffd36a', header_line2_color: '#fff3c4', header_line3_color: '#9ec5ff',
+    header_line4_color: '#ffffff', header_line5_color: '#ffffff',
+    header_line1_colors: '#2ec4b6,#b0285a', header_line2_colors: '', header_line3_colors: '',
+    header_line4_colors: '', header_line5_colors: '',
+    header_line1_dir: 'ltr', header_line2_dir: 'auto', header_line3_dir: 'auto',
+    header_line4_dir: 'auto', header_line5_dir: 'auto',
+    header_line1_x: '-20', header_line1_y: '10', header_line1_scale: '130',
+    header_line2_x: '', header_line2_y: '', header_line2_scale: '',
+    header_line3_x: '', header_line3_y: '', header_line3_scale: '',
+    header_line4_x: '', header_line4_y: '', header_line4_scale: '',
+    header_line5_x: '', header_line5_y: '', header_line5_scale: '',
+    header_weight: 'black', header_italic: 'off', header_letter_spacing: '0',
+    header_opacity: '100', header_direction: 'rtl', header_align: 'center', header_style: 'classic',
+    header_typing: 'on', header_typing_speed: '90', header_wave: 'on', header_wave_speed: '3000',
+    header_sparkle: 'on', header_sparkle_speed: '2600', header_rise: 'off', header_rise_speed: '900',
+    header_shake: 'off', header_shake_speed: '1400', header_fade: 'off', header_fade_speed: '3600',
+    header_ornament: 'on', header_stickers: 'star,flourish,heart', header_bubble: 'none',
+    header_bubble_color: '#12204a', header_bubble_alpha: '55', header_frame_width: '0',
+    header_frame_color: '#ffd36a', header_shadow_offset: '0', header_shadow_color: '#000000',
+    header_bg_image: '', header_bg_overlay: '35', header_bg_color: '',
+    header_extra_image: '', header_extra_where: 'above', header_extra_size: '28',
+    header_extra_x: '', header_extra_y: '', header_bg_media: '', header_bg_media_type: 'image',
+    header_extra_media: '', header_extra_media_type: 'image',
+    header_anim_in: 'none', header_anim_in_ms: '600', header_anim_in_delay: '0',
+    header_anim_out: 'none', header_anim_out_ms: '600', header_anim_out_delay: '0',
+    header_anim_loop: 'none', header_anim_loop_ms: '3000', header_anim_loop_delay: '0',
+    header_anim_loop2: 'none', header_anim_loop2_ms: '3000', header_anim_sequence: 'fade:600:0,zoom_loop:2400:0',
+    header_marquee_dir: 'rtl', header_marquee_speed: '60',
+    header_neon: 'off', header_neon_color: '#ff4fd8', header_shadow_3d: 'off', header_shadow_3d_depth: '4',
+    header_highlight: 'off', header_highlight_color: '#ffe066', header_blend: '100',
+    header_particles: '', header_particles_density: 'medium', header_particles_speed: '3',
+    header_particles_size: '14', header_particles_color: '',
+    header_sticker_custom: '', header_sticker_custom2: '', header_sticker_custom3: '',
+    header_sticker_custom_size: '36', header_sticker_custom_size2: '', header_sticker_custom_size3: '',
+  };
+  const saved = service.run('headerSave', { token, ...full });
+  assert.equal(saved.ok, true, saved.error);
+  const read = service.run('headerGet', {}).header;
+  const diffs = Object.keys(full).filter((key) => String(full[key]) !== String(read[key] === undefined ? '' : read[key]));
+  assert.deepEqual(diffs, [], `حقول مختلفة: ${diffs.join(', ')}`);
+});
+
+test('settings.image.save بيقبل key=logo كاسم بديل للوجو', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/wD/1uHmAAAAAElFTkSuQmCC';
+  const saved = service.run('settingsImageSave', { token, image: png, key: 'logo' });
+  assert.equal(saved.ok, true, saved.error);
+  assert.equal(saved.settings['لوجو المتجر'], saved.image.url, 'اللوجو اتحفظ في مفتاحه الصح');
+});
+
+test('بوابة المالك بتقبل أسماء التوكن البديلة (ownerToken/auth)', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  for (const field of ['ownerToken', 'auth', 'access_token']) {
+    const saved = service.run('settingsSave', { [field]: token, 'وصف المتجر': `وصف ${field}` });
+    assert.equal(saved.ok, true, `${field}: ${saved.error}`);
+  }
 });

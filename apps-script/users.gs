@@ -1176,7 +1176,9 @@ function isOwnerPhone(phone) {
 
 // بوابة المالك: رمز المالك (pinHash) أو توكن جلسة صاحبه رقم من أرقام المالك.
 function ownerGate(params) {
-  var token = String(params.token || '').trim();
+  // التطبيق ممكن يبعت التوكن بأسماء مختلفة — كلها بتقبل نفس التوكن الصالح.
+  var token = String(params.token || params.owner_token || params.ownerToken
+    || params.auth || params.session_token || params.access_token || '').trim();
   if (token) {
     var phone = phoneFromToken(token);
     if (phone && isOwnerPhone(phone)) return { ok: true, via: 'token' };
@@ -1445,8 +1447,11 @@ function settingsMap() {
   var values = tab.getRange(2, 1, tab.getLastRow() - 1, width).getValues();
   var map = {};
   values.forEach(function (row) {
-    var key = String(row[0] || '').trim();
-    var value = String(row[1] || '').trim();
+    var key = String(row[0] == null ? '' : row[0]).trim();
+    // مهم: الخلية الرقمية اللي قيمتها ٠ لازم ترجع «0» مش نص فاضي.
+    // (كان `row[1] || ''` بيحوّل الصفر لنص فاضي، فـ١٣ حقل افتراضهم ٠ كانوا بيرجعوا مختلفين.)
+    var raw = row[1];
+    var value = raw === null || raw === undefined ? '' : String(raw).trim();
     if (key) map[key] = value;
   });
   return map;
@@ -1907,9 +1912,21 @@ function headerSave(params) {
       if (key) at[key] = i + 2;
     }
     var now = new Date().toISOString();
+    // اللي جاي في الطلب بس هو اللي بيتكتب: الحقل الغايب معناه «سيبه زي ما هو»،
+    // مش «رجّعه فاضي». ده اللي كان بيخلي حفظ جزئي من التطبيق يمسح نص الهيدر.
+    var clearList = String(params.header_clear == null ? '' : params.header_clear).split(',');
+    var clearAll = clearList.indexOf('all') >= 0;
+    var existing = headerRead_();
     for (var k = 0; k < HEADER_KEYS.length; k += 1) {
       var name = HEADER_KEYS[k];
+      if (name !== 'header_updated' && !Object.prototype.hasOwnProperty.call(params, name)) continue;
       var value = name === 'header_updated' ? now : values[name];
+      // نص سطر أو صورة: القيمة الفاضية ما بتمسحش الموجود إلا لو الطلب قال «امسح» صريح.
+      if (name !== 'header_updated' && value === '' && existing[name]) {
+        var isText = name.indexOf('header_line') === 0 && !/_(color|colors|dir|x|y|scale)$/.test(name);
+        var isAsset = /^header_(bg_image|bg_media|extra_image|extra_media|sticker_custom)/.test(name);
+        if ((isText || isAsset) && !clearAll && clearList.indexOf(name) < 0) continue;
+      }
       if (value === undefined) continue;
       var row = at[name];
       if (row) tab.getRange(row, 1, 1, 2).setValues([[cellText(name), cellText(value)]]);
@@ -1942,7 +1959,16 @@ var STORE_SETTING_ALIASES = {
 
 function storeSettingValue_(key, value) {
   var text = String(value == null ? '' : value).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 500);
-  if (key === 'لوجو المتجر') return headerImage_(text) || '';
+  if (key === 'لوجو المتجر') {
+    // صورة جاية من التليفون (Data URL): بنرفعها درايف ونحفظ الرابط.
+    if (text.indexOf('data:') === 0) {
+      var uploaded = headerImageSave_({ image: text, suffix: 'logo' });
+      return uploaded.error ? { error: uploaded.error } : uploaded.url;
+    }
+    // رابط مش مسموح أو قيمة مش مفهومة: ما بنمسحش اللوجو القديم، بنقول للمالك السبب.
+    if (text && !headerImage_(text)) return { error: 'اللوجو لازم يكون صورة مرفوعة أو رابط https من درايف.' };
+    return text;
+  }
   if (/^https?:/i.test(text) && !/^https:/i.test(text)) return '';
   return text;
 }
@@ -1984,6 +2010,7 @@ function settingsSave(params) {
     for (var k = 0; k < incoming.length; k += 1) {
       var field = incoming[k];
       var value = storeSettingValue_(field, params[field]);
+      if (value && typeof value === 'object' && value.error) return { ok: false, field: field, error: value.error };
       var row = at[field];
       if (row) tab.getRange(row, 1, 1, 2).setValues([[cellText(field), cellText(value)]]);
       else tab.appendRow([cellText(field), cellText(value)]);
@@ -2004,9 +2031,17 @@ function settingsImageSave(params) {
   var saved = headerImageSave_({ image: params.image, suffix: 'logo' });
   if (saved.error) return { ok: false, field: 'image', error: saved.error };
   var key = String(params.key == null ? '' : params.key).trim();
+  if (key && STORE_SETTING_KEYS.indexOf(key) < 0) {
+    // key ممكن يجي logo / logoUrl / shopLogo — كلها معناها «لوجو المتجر».
+    var mapped = STORE_SETTING_ALIASES[key] || STORE_SETTING_ALIASES[key.toLowerCase()] || '';
+    if (mapped) key = mapped;
+  }
   if (key) {
     if (STORE_SETTING_KEYS.indexOf(key) < 0) return { ok: false, field: 'key', error: 'الإعداد ده مش قابل للحفظ.' };
-    var payload = { token: params.token, pin: params.pin, owner_token: params.owner_token, password: params.password };
+    var payload = {
+      token: params.token, pin: params.pin, owner_token: params.owner_token, ownerToken: params.ownerToken,
+      auth: params.auth, session_token: params.session_token, access_token: params.access_token, password: params.password,
+    };
     payload[key] = saved.url;
     var save = settingsSave(payload);
     if (!save.ok) return save;
