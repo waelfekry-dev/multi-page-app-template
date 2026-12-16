@@ -501,3 +501,60 @@ test('حقل اتجاه السطر بيكسب على الكشف التلقائي
   renderStoreHeader(document, storage);
   assert.equal(document.querySelector('#store-line .store-title').getAttribute('dir'), 'rtl');
 });
+
+/* ===== موضع حر للصورة الزيادة ===== */
+
+test('الصورة الزيادة بموضع حر بتتحط بالنسبة المئوية جوه الكارت', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, {
+    ...HEADER,
+    header_extra_image: 'https://drive.google.com/thumbnail?id=logo&sz=w400',
+    header_extra_x: '20',
+    header_extra_y: '80',
+  });
+  renderStoreHeader(document, storage);
+  const box = document.querySelector('#store-line');
+  const layer = box.querySelector('.hdr-extra-free');
+  assert.ok(layer, 'طبقة الموضع الحر موجودة');
+  assert.match(layer.getAttribute('style'), /left:20%/);
+  assert.match(layer.getAttribute('style'), /top:80%/);
+  assert.equal(layer.querySelector('img.hdr-extra').getAttribute('src'), 'https://drive.google.com/thumbnail?id=logo&sz=w400');
+  assert.equal(box.querySelector('.hdr-body .hdr-extra'), null, 'مش جوه النص لما الموضع حر');
+});
+
+test('من غير إحداثيات: الصورة الزيادة تفضل فوق النص زي الأول', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_extra_image: 'https://drive.google.com/thumbnail?id=logo&sz=w400' });
+  renderStoreHeader(document, storage);
+  const box = document.querySelector('#store-line');
+  assert.equal(box.querySelector('.hdr-extra-free'), null);
+  assert.ok(box.querySelector('.hdr-body img.hdr-extra'), 'جوه كتلة النص');
+});
+
+/* ===== النص بيتسحب أفقيًا + تسلسل الحركات ===== */
+
+test('header_text_x بيزح النص أفقيًا والرأسي بيفضل من v_offset', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_text_x: '-60', header_v_offset: '12' });
+  renderStoreHeader(document, storage);
+  const style = document.querySelector('#store-line').getAttribute('style');
+  assert.match(style, /--hdr-text-x: -60px/);
+  assert.match(style, /--hdr-v-offset: 12px/);
+  const css = readFileSync(new URL('../assets/css/app.css', import.meta.url), 'utf8');
+  assert.match(css, /left: var\(--hdr-text-x, 0px\)/);
+});
+
+test('تسلسل الحركات بيشتغل بالترتيب، ولو موجود بيلغي الماركي القديم', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, {
+    ...HEADER,
+    header_anim_sequence: 'fade:600:0,zoom_loop:2400:0',
+    header_anim_loop: 'marquee',
+  });
+  renderStoreHeader(document, storage);
+  const body = document.querySelector('#store-line .hdr-body');
+  assert.ok(body, 'كتلة النص موجودة');
+  // الخطوة الأولى بتتحول لحركة CSS معروفة (نفس حركات anim_in القديمة).
+  assert.match(body.style.animation, /hdrIn-fade 600ms/);
+  assert.doesNotMatch(body.style.animation, /hdrMarquee/, 'التسلسل بيغلب الماركي');
+});

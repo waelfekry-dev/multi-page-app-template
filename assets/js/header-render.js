@@ -2,6 +2,9 @@
 // وبستخدمها محرر الهيدر في المعاينة — عشان اللي بيتشاف قبل الحفظ هو اللي يظهر بعد الحفظ.
 // كل الزخارف SVG محلي في الكود، ومفيش أي مكتبة أو صورة خارجية غير صورة الخلفية اللي المالك يختارها.
 import {
+  HEADER_ANIM_IN,
+  HEADER_ANIM_LOOP,
+  HEADER_ANIM_OUT,
   HEADER_DEFAULTS,
   PARTICLE_COUNTS,
   colorForWord,
@@ -68,6 +71,7 @@ export function headerStyleText(config) {
     `--hdr-pt-size: ${value.particlesSize}px`,
     `--hdr-pt-color: ${value.particlesColor || 'currentColor'}`,
     `--hdr-stk-size: ${value.stickerCustomSize}px`,
+    `--hdr-text-x: ${value.textX}px`,
   ];
   if (value.bgImage) parts.push(`--hdr-bg-img: url("${value.bgImage}")`);
   // خلفية وسائط (صورة/GIF): بتتحط كخلفية CSS، والفيديو ليه عنصر <video> في الكارت.
@@ -161,6 +165,45 @@ function wordsOf(doc, text, colors, baseColor, config, className, animated) {
     className,
     animated ? config : { ...config, sparkle: false, typing: false, wave: false, rise: false, shake: false, fade: false },
   ));
+}
+
+// تسلسل الحركات: بيشغّل خطوة ورا خطوة بالترتيب وبيكرّر من الأول.
+// أسماء الحركات هي نفسها القديمة (anim_in/anim_out/anim_loop) عشان مفيش كود جديد للحركات.
+function sequenceKeyframes(name) {
+  if (HEADER_ANIM_LOOP.includes(name) && name !== 'none' && name !== 'marquee') return `hdrLoop-${name}`;
+  if (HEADER_ANIM_IN.includes(name) && name !== 'none') return `hdrIn-${name}`;
+  if (HEADER_ANIM_OUT.includes(name) && name !== 'none') return `hdrOut-${name}`;
+  return '';
+}
+
+export function playSequence(element, steps) {
+  if (!element || !Array.isArray(steps) || !steps.length) return null;
+  let index = 0;
+  let timer = null;
+  let stopped = false;
+  let everConnected = false;
+  const schedule = (fn, ms) => {
+    const handle = setTimeout(fn, ms);
+    // في الاختبارات (Node) المؤقت ده مش المفروض يخلّي العملية مستنية.
+    if (handle && typeof handle.unref === 'function') handle.unref();
+    return handle;
+  };
+  const run = () => {
+    if (stopped) return;
+    // بنكمل حتى لو الكارت لسه ما اتضافش للصفحة، وبنسكت بس لما يتشال منها.
+    if (element.isConnected) everConnected = true;
+    else if (everConnected) { stopped = true; return; }
+    const step = steps[index % steps.length];
+    index += 1;
+    const frames = sequenceKeyframes(step.name);
+    if (!frames) { timer = schedule(run, 0); return; }
+    element.style.animation = 'none';
+    void element.offsetWidth; // إعادة تشغيل الحركة من الأول
+    element.style.animation = `${frames} ${step.ms}ms ease-in-out ${step.delay}ms 1 both`;
+    timer = schedule(run, step.delay + step.ms + 40);
+  };
+  run();
+  return () => { stopped = true; if (timer) clearTimeout(timer); };
 }
 
 function ornament(doc) {
@@ -350,9 +393,22 @@ export function renderHeaderCard(doc, rawConfig = {}) {
     }
     extra.setAttribute('referrerpolicy', 'no-referrer');
     extra.setAttribute('decoding', 'async');
-    if (config.extraWhere === 'above') body.appendChild(extra);
   }
-  const textBox = extra && config.extraWhere === 'beside' ? doc.createElement('span') : body;
+  // موضع حر: لو المالك حدد إحداثيات، الصورة بتتحط في مكانها جوه الكارت مش فوق/جنب النص.
+  const extraFree = Boolean(extra) && (config.extraX != null || config.extraY != null);
+  if (extraFree) {
+    const layer = doc.createElement('span');
+    layer.className = 'hdr-extra-free';
+    layer.setAttribute('aria-hidden', 'true');
+    const x = config.extraX == null ? 50 : config.extraX;
+    const y = config.extraY == null ? 50 : config.extraY;
+    layer.setAttribute('style', `left:${x}%;top:${y}%`);
+    layer.appendChild(extra);
+    box.appendChild(layer);
+  } else if (extra && config.extraWhere === 'above') {
+    body.appendChild(extra);
+  }
+  const textBox = extra && !extraFree && config.extraWhere === 'beside' ? doc.createElement('span') : body;
   if (textBox !== body) {
     textBox.className = 'hdr-text';
     body.appendChild(extra);
@@ -389,8 +445,12 @@ export function renderHeaderCard(doc, rawConfig = {}) {
     textBox.appendChild(line);
   });
 
+  // تسلسل الحركات: لو موجود هو الأساس، والحركات القديمة تفضل شغالة لو مش موجود.
+  if (config.animSequence.length) {
+    playSequence(body, config.animSequence);
+  }
   // الماركي: النص بيمشي أفقي بسرعة البكسل/ثانية المختارة.
-  const marquee = [config.animLoop, config.animLoop2].includes('marquee');
+  const marquee = !config.animSequence.length && [config.animLoop, config.animLoop2].includes('marquee');
   if (marquee) {
     const duration = Math.max(1200, Math.round((390 / Math.max(10, config.marqueeSpeed)) * 1000));
     body.style.animation = `hdrMarquee-${config.marqueeDir} ${duration}ms linear infinite`;

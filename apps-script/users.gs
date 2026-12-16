@@ -140,6 +140,7 @@ function handle(e, params) {
     else if (action === 'header.save' || action === 'saveHeader') result = headerSave(params);
     // رفع صورة خلفية الهيدر (للمالك بس).
     else if (action === 'header.image.save' || action === 'header.image') result = headerImageSave(params);
+    else if (action === 'header.video.save' || action === 'header.video') result = headerVideoSave(params);
     else if (action === 'myOrders') result = myOrders(params);
     else if (action === 'order.get' || action === 'order') result = orderGet(params);
     else if (action === 'myNotifications') result = myNotifications(params);
@@ -1475,9 +1476,11 @@ var HEADER_KEYS = ['header_line1', 'header_line2', 'header_line3', 'header_line4
   'header_frame_width', 'header_frame_color', 'header_shadow_offset', 'header_shadow_color',
   'header_bg_image', 'header_bg_overlay', 'header_bg_color', 'header_extra_image', 'header_extra_where', 'header_extra_size',
   'header_bg_media', 'header_bg_media_type', 'header_extra_media', 'header_extra_media_type',
+  'header_extra_x', 'header_extra_y', 'header_text_x',
   'header_anim_in', 'header_anim_in_ms', 'header_anim_in_delay',
   'header_anim_out', 'header_anim_out_ms', 'header_anim_out_delay',
   'header_anim_loop', 'header_anim_loop_ms', 'header_anim_loop_delay', 'header_anim_loop2', 'header_anim_loop2_ms',
+  'header_anim_sequence',
   'header_marquee_dir', 'header_marquee_speed',
   'header_neon', 'header_neon_color', 'header_shadow_3d', 'header_shadow_3d_depth',
   'header_highlight', 'header_highlight_color', 'header_blend',
@@ -1534,6 +1537,30 @@ function headerNumber_(value, min, max, fallback) {
   var number = Number(raw);
   if (!raw || !isFinite(number)) return fallback;
   return Math.min(max, Math.max(min, Math.round(number)));
+}
+
+// رقم اختياري في نطاق (مواضع بالنسب/البكسل): الفاضي = مفيش قيمة، والزيادة بتتحصر في الحد.
+function headerRangeOrEmpty_(value, min, max) {
+  var raw = String(value == null ? '' : value).replace(/[^0-9.-]/g, '');
+  if (!raw) return '';
+  var number = Number(raw);
+  if (!isFinite(number)) return '';
+  return String(Math.min(max, Math.max(min, Math.round(number))));
+}
+
+// تسلسل الحركات: name:ms:delay مفصولة بفواصل — بنسيب الأسماء المعروفة بس وبنحصر الأرقام.
+function headerAnimSequence_(value) {
+  var parts = String(value == null ? '' : value).split(',');
+  var out = [];
+  for (var i = 0; i < parts.length && out.length < 8; i += 1) {
+    var bits = parts[i].split(':');
+    var name = String(bits[0] == null ? '' : bits[0]).trim().toLowerCase();
+    if (!name || name === 'none') continue;
+    var known = HEADER_ANIM_IN.indexOf(name) >= 0 || HEADER_ANIM_OUT.indexOf(name) >= 0 || HEADER_ANIM_LOOP.indexOf(name) >= 0;
+    if (!known) continue;
+    out.push(name + ':' + headerNumber_(bits[1], 150, 3000, 600) + ':' + headerNumber_(bits[2], 0, 3000, 0));
+  }
+  return out.join(',');
 }
 
 // مقاس سطر/ملصق اختياري: فاضي = مفيش قيمة، والمتجر بيحسبها بنفسه.
@@ -1661,7 +1688,10 @@ function headerValues_(params) {
     header_bg_color: headerHex_(params.header_bg_color, ''),
     header_extra_image: headerImage_(params.header_extra_image),
     header_extra_where: headerEnum_(params.header_extra_where, ['above', 'beside'], 'above'),
-    header_extra_size: String(headerNumber_(params.header_extra_size, 18, 44, 28)),
+    header_extra_size: String(headerNumber_(params.header_extra_size, 18, 160, 28)),
+    header_extra_x: headerRangeOrEmpty_(params.header_extra_x, -120, 120),
+    header_extra_y: headerRangeOrEmpty_(params.header_extra_y, -120, 120),
+    header_text_x: headerRangeOrEmpty_(params.header_text_x, -120, 120),
     header_bg_media: headerMediaUrl_(params.header_bg_media),
     header_bg_media_type: headerEnum_(params.header_bg_media_type, ['image', 'video', 'gif'], 'image'),
     header_extra_media: headerMediaUrl_(params.header_extra_media),
@@ -1677,6 +1707,7 @@ function headerValues_(params) {
     header_anim_loop_delay: String(headerNumber_(params.header_anim_loop_delay, 0, 3000, 0)),
     header_anim_loop2: headerEnum_(params.header_anim_loop2, HEADER_ANIM_LOOP, 'none'),
     header_anim_loop2_ms: String(headerNumber_(params.header_anim_loop2_ms, 300, 6000, 3000)),
+    header_anim_sequence: headerAnimSequence_(params.header_anim_sequence),
     header_marquee_dir: headerEnum_(params.header_marquee_dir, ['rtl', 'ltr'], 'rtl'),
     header_marquee_speed: String(headerNumber_(params.header_marquee_speed, 10, 200, 60)),
     header_neon: headerFlag_(params.header_neon, 'off'),
@@ -1711,6 +1742,69 @@ function headerImageSave(params) {
   var saved = headerImageSave_(params);
   if (saved.error) return { ok: false, field: 'image', error: saved.error };
   return { ok: true, image: { fileId: saved.fileId, url: saved.url } };
+}
+
+var HEADER_VIDEO_TYPES = { 'video/mp4': true, 'video/webm': true };
+
+// فحص إن الملف فيديو فعلاً من أول بايتاته: MP4 فيه ftyp عند البايت ٤، وWEBM بيبدأ بـ1A45DFA3.
+function videoMagicOk(bytes, mime) {
+  if (!bytes || bytes.length < 16) return false;
+  var at = function (i) { return bytes[i] & 0xff; };
+  if (mime === 'video/mp4') {
+    return at(4) === 0x66 && at(5) === 0x74 && at(6) === 0x79 && at(7) === 0x70;
+  }
+  if (mime === 'video/webm') {
+    return at(0) === 0x1A && at(1) === 0x45 && at(2) === 0xDF && at(3) === 0xA3;
+  }
+  return false;
+}
+
+/**
+ * رفع فيديو الهيدر: المالك بس. الفيديو بيتحفظ في درايف في مجلد «فيديوهات هيدر المتجر»،
+ * بيتعمل له مشاركة «أي حد عنده الرابط - عرض»، وبيرجع رابط https يتحط في
+ * header_bg_media أو header_extra_media (مع النوع video).
+ * الحدود: ٢ ميجا، MP4 أو WEBM بس مع فحص أول بايتات الملف.
+ */
+function headerVideoSave(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var saved = headerVideoSave_(params);
+  if (saved.error) return { ok: false, field: 'video', error: saved.error };
+  return { ok: true, video: { fileId: saved.fileId, url: saved.url } };
+}
+
+function headerVideoSave_(params) {
+  var raw = String(params.video == null ? '' : params.video);
+  if (!raw) return { error: 'مفيش فيديو مرفوع.' };
+  if (raw.length > RECEIPT_MAX_PAYLOAD) return { error: 'الفيديو كبير (الحد ٢ ميجا). قصّره وجرّب تاني.' };
+  var match = raw.match(/^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/);
+  if (!match) return { error: 'صيغة الفيديو غير مدعومة.' };
+  var mime = String(match[1] || '').toLowerCase();
+  if (!HEADER_VIDEO_TYPES[mime]) return { error: 'نوع الفيديو مش مدعوم. ارفع MP4 أو WEBM.' };
+  var bytes = null;
+  try { bytes = Utilities.base64Decode(match[2].replace(/\s/g, '')); } catch (err) { bytes = null; }
+  if (!bytes || !bytes.length) return { error: 'مش عارفين نقرا الفيديو ده. جرّب فيديو تاني.' };
+  if (bytes.length > RECEIPT_MAX_BYTES) return { error: 'الفيديو كبير (الحد ٢ ميجا).' };
+  if (!videoMagicOk(bytes, mime)) return { error: 'الملف ده مش فيديو فعلي.' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); } catch (err) { return { error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var folderName = 'فيديوهات هيدر المتجر';
+    var it = DriveApp.getFoldersByName(folderName);
+    var folder = it.hasNext() ? it.next() : DriveApp.createFolder(folderName);
+    var extension = mime === 'video/webm' ? '.webm' : '.mp4';
+    var stamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
+    var label = String(params.suffix || 'header').replace(/[^a-z]/g, '') || 'header';
+    var blob = Utilities.newBlob(bytes, mime, label + '-' + stamp + extension);
+    var file = folder.createFile(blob);
+    // المشاركة مقصودة: ده فيديو واجهة المتجر اللي المالك عايز العملاء يشوفوه.
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    var id = file.getId();
+    return { fileId: id, url: 'https://drive.google.com/uc?export=download&id=' + id };
+  } catch (err) {
+    try { console.error(err); } catch (ignore) { /* السجل اختياري */ }
+    return { error: 'تعذر رفع الفيديو. جرّب تاني.' };
+  } finally { lock.releaseLock(); }
 }
 
 // الرفع نفسه (من غير بوابة): بيرجع {url, fileId} أو {error}.

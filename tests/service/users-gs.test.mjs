@@ -1055,3 +1055,54 @@ test('header.save بيحفظ اتجاه كل سطر، والافتراضي auto'
   assert.equal(saved.header.header_line2_dir, 'auto', 'قيمة غريبة = auto');
   assert.equal(saved.header.header_line5_dir, 'auto');
 });
+
+test('header.image.save و header.video.save متوصّلين، والفيديو محتاج مالك', () => {
+  const service = serviceWith();
+  const open = JSON.parse(service.context.handle(null, { action: 'header.video.save', video: 'x' }).getContent());
+  assert.equal(open.ok, false);
+  assert.equal(open.error.length > 0, true);
+});
+
+test('رفع فيديو الهيدر: بيرفض اللي مش فيديو، ويقبل mp4 حقيقي ويرجّع رابط https', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const fake = Buffer.from('not a video at all, just text bytes').toString('base64');
+  const bad = service.run('headerVideoSave', { token, video: `data:video/mp4;base64,${fake}` });
+  assert.equal(bad.ok, false);
+  assert.match(bad.error, /فيديو/);
+  const wrongType = service.run('headerVideoSave', { token, video: `data:video/avi;base64,${fake}` });
+  assert.equal(wrongType.ok, false);
+
+  // ملف MP4 مصغّر: أول ٨ بايتات فيها ftyp وبعده بيانات
+  const head = Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6D, 0x70, 0x34, 0x32, 0x00, 0x00, 0x00, 0x00]);
+  const mp4 = Buffer.concat([head, Buffer.alloc(64, 1)]).toString('base64');
+  const good = service.run('headerVideoSave', { token, video: `data:video/mp4;base64,${mp4}` });
+  assert.equal(good.ok, true, good.error);
+  assert.match(good.video.url, /^https:\/\/drive\.google\.com\/uc\?export=download&id=/);
+});
+
+test('موضع الصورة الزيادة بيتحفظ في الشيت', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('headerSave', { token, header_line1: 'روز', header_extra_x: '15', header_extra_y: '120' });
+  assert.equal(saved.header.header_extra_x, '15');
+  assert.equal(saved.header.header_extra_y, '120', 'أقصى حد ١٢٠');
+});
+
+test('header.save بيحفظ header_text_x وتسلسل الحركات ومقاس الصورة الزيادة الكبير', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('headerSave', {
+    token,
+    header_line1: 'روز',
+    header_text_x: '-90',
+    header_extra_size: '150',
+    header_anim_sequence: 'fade:600:0,zoom_loop:2400:0,teleport:900:0',
+  });
+  assert.equal(saved.header.header_text_x, '-90');
+  assert.equal(saved.header.header_extra_size, '150');
+  assert.equal(saved.header.header_anim_sequence, 'fade:600:0,zoom_loop:2400:0', 'الخطوة المجهولة بتتشال');
+  const clamped = service.run('headerSave', { token, header_line1: 'روز', header_text_x: '999', header_extra_size: '999' });
+  assert.equal(clamped.header.header_text_x, '120');
+  assert.equal(clamped.header.header_extra_size, '160');
+});

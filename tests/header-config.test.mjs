@@ -275,3 +275,44 @@ test('الحمولة فيها اتجاه كل سطر', () => {
   assert.equal(payload.header_line2_dir, 'ltr');
   assert.equal(payload.header_line5_dir, 'auto');
 });
+
+test('موضع الصورة الزيادة: من -١٢٠ لـ١٢٠، والفاضي = مكانه الافتراضي', () => {
+  assert.equal(normalizeHeader({}).extraX, null);
+  assert.equal(normalizeHeader({ header_extra_x: '0' }).extraX, 0);
+  assert.equal(normalizeHeader({ header_extra_y: '100' }).extraY, 100);
+  assert.equal(normalizeHeader({ header_extra_x: '300' }).extraX, 120);
+  const payload = headerPayload({ line1: 'روز', extraX: 25, extraY: 75 });
+  assert.equal(payload.header_extra_x, '25');
+  assert.equal(payload.header_extra_y, '75');
+  assert.equal(headerPayload({ line1: 'روز' }).header_extra_x, '');
+});
+
+/* ===== مواضع بالسحب + تسلسل الحركات ===== */
+
+test('مواضع السحب: النص أفقيًا والصورة الزيادة في أي اتجاه، من -١٢٠ لـ١٢٠', () => {
+  assert.equal(normalizeHeader({}).textX, 0);
+  assert.equal(normalizeHeader({ header_text_x: '-90' }).textX, -90);
+  assert.equal(normalizeHeader({ header_text_x: '500' }).textX, 120);
+  assert.equal(normalizeHeader({ header_extra_x: '-120' }).extraX, -120);
+  assert.equal(normalizeHeader({ header_extra_y: '120' }).extraY, 120);
+  assert.equal(normalizeHeader({ header_extra_x: '-500' }).extraX, -120);
+  assert.equal(normalizeHeader({}).extraX, null, 'من غير سحب = مكانه الافتراضي');
+});
+
+test('مقاس الصورة الزيادة بقى لحد ١٦٠', () => {
+  assert.equal(normalizeHeader({ header_extra_size: '120' }).extraSize, 120);
+  assert.equal(normalizeHeader({ header_extra_size: '400' }).extraSize, 160);
+  assert.equal(normalizeHeader({ header_extra_size: '5' }).extraSize, 18);
+});
+
+test('تسلسل الحركات: بيتقرأ بالترتيب، والخطوات المجهولة بتتشال', () => {
+  const value = normalizeHeader({
+    header_anim_sequence: 'fade:600:0, zoom_loop:2400:0 , shake:1200:100, teleport:900:0, none:500:0',
+  });
+  assert.deepEqual(value.animSequence.map((s) => s.name), ['fade', 'zoom_loop', 'shake']);
+  assert.equal(value.animSequence[1].ms, 2400);
+  assert.equal(value.animSequence[2].delay, 100);
+  assert.deepEqual(normalizeHeader({}).animSequence, []);
+  const payload = headerPayload({ line1: 'روز', animSequence: [{ name: 'fade', ms: 600, delay: 0 }] });
+  assert.equal(payload.header_anim_sequence, 'fade:600:0');
+});

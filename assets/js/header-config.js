@@ -115,6 +115,9 @@ export const HEADER_KEYS = {
   bgMediaType: 'header_bg_media_type',
   extraMedia: 'header_extra_media',
   extraMediaType: 'header_extra_media_type',
+  extraX: 'header_extra_x',
+  extraY: 'header_extra_y',
+  textX: 'header_text_x',
   animIn: 'header_anim_in',
   animInMs: 'header_anim_in_ms',
   animInDelay: 'header_anim_in_delay',
@@ -126,6 +129,7 @@ export const HEADER_KEYS = {
   animLoopDelay: 'header_anim_loop_delay',
   animLoop2: 'header_anim_loop2',
   animLoop2Ms: 'header_anim_loop2_ms',
+  animSequence: 'header_anim_sequence',
   marqueeDir: 'header_marquee_dir',
   marqueeSpeed: 'header_marquee_speed',
   neon: 'header_neon',
@@ -158,12 +162,14 @@ export const HEADER_LIMITS = {
   size: [18, 44], // حجم خط السطر الأول
   lineSize: [18, 44], // حجم كل سطر من التاني للخامس (فاضي = نسبة من حجم السطر الأول)
   vOffset: [-40, 80], // تحريك كتلة الكلام فوق أو تحت بالبكسل
+  freePos: [-120, 120], // مواضع بالسحب: النص أفقيًا والصورة الزيادة في أي اتجاه
+  sequence: 8, // أقصى عدد خطوات في تسلسل الحركات
   speed: [30, 200], // مللي ثانية لكل حرف (الكتابة)
   effectSpeed: [300, 6000], // مدة الحركة بالمللي ثانية (موج/لمعة/ظهور/اهتزاز/تلاشي)
   letterSpacing: [-2, 8],
   opacity: [40, 100],
   bubbleAlpha: [0, 100],
-  extraSize: [18, 44],
+  extraSize: [18, 160],
   stickerSize: [18, 64],
   animMs: [150, 3000],
   animDelay: [0, 3000],
@@ -236,6 +242,10 @@ export const HEADER_DEFAULTS = {
   bgMediaType: 'image',
   extraMedia: '',
   extraMediaType: 'image',
+  // موضع حر للصورة الزيادة جوه الكارت بالنسبة المئوية (null = مكانه الافتراضي فوق/جنب النص).
+  extraX: null,
+  extraY: null,
+  textX: 0,
   animIn: 'none',
   animInMs: 600,
   animInDelay: 0,
@@ -247,6 +257,7 @@ export const HEADER_DEFAULTS = {
   animLoopDelay: 0,
   animLoop2: 'none',
   animLoop2Ms: 3000,
+  animSequence: [],
   marqueeDir: 'rtl',
   marqueeSpeed: 60,
   neon: false,
@@ -406,6 +417,40 @@ export function safeStickerUrl(value) {
 // اتجاه السطر من لغته: لاتيني بحت = شمال لليمين، وفيه عربي = يمين لشمال.
 // السطور في المتجر كلمات منفصلة (spans)، فلو الحاوية rtl الكلمات اللاتينية بتتقلب،
 // وده اللي كان بيخلي «Rose sweets» تظهر «SWEETS ROSE».
+// تسلسل الحركات: "name:ms:delay" مفصولة بفواصل. الأسماء المعروفة بس، وبحد أقصى ٨ خطوات.
+export function animSequenceOf(value) {
+  // ممكن تيجي نص من الشيت أو مصفوفة خطوات من الكود.
+  if (Array.isArray(value)) {
+    return value.slice(0, HEADER_LIMITS.sequence).map((step) => {
+      const item = step && typeof step === 'object' ? step : {};
+      return {
+        name: String(item.name || '').toLowerCase(),
+        ms: intOf(item.ms, HEADER_LIMITS.animMs, 600),
+        delay: intOf(item.delay, HEADER_LIMITS.animDelay, 0),
+      };
+    }).filter((step) => {
+      if (!step.name || step.name === 'none' || step.name === 'marquee') return false;
+      return HEADER_ANIM_IN.includes(step.name) || HEADER_ANIM_OUT.includes(step.name) || HEADER_ANIM_LOOP.includes(step.name);
+    });
+  }
+  const parts = String(value == null ? '' : value).split(',');
+  const out = [];
+  for (const part of parts) {
+    if (out.length >= HEADER_LIMITS.sequence) break;
+    const bits = String(part).split(':').map((bit) => bit.trim());
+    const name = String(bits[0] || '').toLowerCase();
+    if (!name || name === 'none' || name === 'marquee') continue;
+    const known = HEADER_ANIM_IN.includes(name) || HEADER_ANIM_OUT.includes(name) || HEADER_ANIM_LOOP.includes(name);
+    if (!known) continue;
+    out.push({
+      name,
+      ms: intOf(bits[1], HEADER_LIMITS.animMs, 600),
+      delay: intOf(bits[2], HEADER_LIMITS.animDelay, 0),
+    });
+  }
+  return out;
+}
+
 export function dirOf(value) {
   const raw = String(value == null ? '' : value).trim().toLowerCase();
   return raw === 'rtl' || raw === 'ltr' ? raw : 'auto';
@@ -543,6 +588,9 @@ export function normalizeHeader(raw = {}) {
     bgMediaType: mediaTypeOf(read('header_bg_media_type', 'bgMediaType'), HEADER_DEFAULTS.bgMediaType),
     extraMedia: safeMediaUrl(read('header_extra_media', 'extraMedia')),
     extraMediaType: mediaTypeOf(read('header_extra_media_type', 'extraMediaType'), HEADER_DEFAULTS.extraMediaType),
+    extraX: optionalSizeOf(read('header_extra_x', 'extraX'), HEADER_LIMITS.freePos),
+    extraY: optionalSizeOf(read('header_extra_y', 'extraY'), HEADER_LIMITS.freePos),
+    textX: intOf(read('header_text_x', 'textX'), HEADER_LIMITS.freePos, HEADER_DEFAULTS.textX),
     animIn: enumOf(read('header_anim_in', 'animIn'), HEADER_ANIM_IN, HEADER_DEFAULTS.animIn),
     animInMs: intOf(read('header_anim_in_ms', 'animInMs'), HEADER_LIMITS.animMs, HEADER_DEFAULTS.animInMs),
     animInDelay: intOf(read('header_anim_in_delay', 'animInDelay'), HEADER_LIMITS.animDelay, HEADER_DEFAULTS.animInDelay),
@@ -554,6 +602,7 @@ export function normalizeHeader(raw = {}) {
     animLoopDelay: intOf(read('header_anim_loop_delay', 'animLoopDelay'), HEADER_LIMITS.animDelay, HEADER_DEFAULTS.animLoopDelay),
     animLoop2: enumOf(read('header_anim_loop2', 'animLoop2'), HEADER_ANIM_LOOP, HEADER_DEFAULTS.animLoop2),
     animLoop2Ms: intOf(read('header_anim_loop2_ms', 'animLoop2Ms'), HEADER_LIMITS.loopMs, HEADER_DEFAULTS.animLoop2Ms),
+    animSequence: animSequenceOf(read('header_anim_sequence', 'animSequence')),
     marqueeDir: String(read('header_marquee_dir', 'marqueeDir') || '').trim().toLowerCase() === 'ltr' ? 'ltr' : 'rtl',
     marqueeSpeed: intOf(read('header_marquee_speed', 'marqueeSpeed'), HEADER_LIMITS.marqueeSpeed, HEADER_DEFAULTS.marqueeSpeed),
     neon: boolOf(read('header_neon', 'neon'), HEADER_DEFAULTS.neon),
@@ -647,6 +696,9 @@ export function headerPayload(config = {}) {
     [HEADER_KEYS.bgMediaType]: value.bgMediaType,
     [HEADER_KEYS.extraMedia]: value.extraMedia,
     [HEADER_KEYS.extraMediaType]: value.extraMediaType,
+    [HEADER_KEYS.textX]: String(value.textX),
+    [HEADER_KEYS.extraX]: value.extraX == null ? '' : String(value.extraX),
+    [HEADER_KEYS.extraY]: value.extraY == null ? '' : String(value.extraY),
     [HEADER_KEYS.animIn]: value.animIn,
     [HEADER_KEYS.animInMs]: String(value.animInMs),
     [HEADER_KEYS.animInDelay]: String(value.animInDelay),
@@ -658,6 +710,7 @@ export function headerPayload(config = {}) {
     [HEADER_KEYS.animLoopDelay]: String(value.animLoopDelay),
     [HEADER_KEYS.animLoop2]: value.animLoop2,
     [HEADER_KEYS.animLoop2Ms]: String(value.animLoop2Ms),
+    [HEADER_KEYS.animSequence]: value.animSequence.map((step) => `${step.name}:${step.ms}:${step.delay}`).join(','),
     [HEADER_KEYS.marqueeDir]: value.marqueeDir,
     [HEADER_KEYS.marqueeSpeed]: String(value.marqueeSpeed),
     [HEADER_KEYS.neon]: onOff(value.neon),
