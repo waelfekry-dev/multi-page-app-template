@@ -1127,3 +1127,6 @@ html.viewer-open body {
   .brand-spark, .store-line--festive .orn { animation: none; opacity: .55; }
   .fx-confetti { display: none; }
 }
+
+/* سطر هادي لوقت آخر تحديث: مفيش لون تحذير ولا زرار، عشان أول زائر مايتوسمش */
+.data-source-note { margin: 6px 2px 0; font-size: 11.5px; color: var(--muted); text-align: center; }

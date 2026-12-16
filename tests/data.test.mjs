@@ -335,3 +335,4 @@ test('الصورة تُقرأ من عمود «رابط الصورة» وتظهر
   assert.ok(img, 'لا توجد صورة في البطاقة');
   assert.equal(img.getAttribute('src'), 'https://drive.google.com/thumbnail?id=torta&sz=w400');
 });
+

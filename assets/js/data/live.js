@@ -542,46 +542,54 @@ async function prepareFromCatalog(config, env) {
     return dataSourceState();
   }
 }
-
-// شريط خطأ ظاهر أعلى المحتوى عندما لا تُقرأ الورقة، مع زر إعادة محاولة.
+// لو فيه أصناف معروضة: مفيش أي تحذير على الشاشة. أسوأ حاجة سطر صغير هادي
+// بيقول آخر تحديث امتى. التحذير الكبير وزرار إعادة المحاولة بس لما مفيش أصناف خالص.
 export function renderDataSourceBanner(doc, retryHref = '') {
   const currentHref = retryHref
     || (doc.defaultView && doc.defaultView.location ? doc.defaultView.location.href : '');
   const main = doc.querySelector('main');
   if (!main) return false;
-  const existing = doc.querySelector('#data-source-banner');
-  // أثناء أول تحميل مفيش أي شريط: العميل بيشوف سكيلتون، مش تحذير.
-  if (state.loading || state.status === 'live' || state.status === 'demo') {
-    if (existing) existing.remove();
+  const banner = doc.querySelector('#data-source-banner');
+  const note = doc.querySelector('#data-source-note');
+  const clear = () => {
+    if (banner) banner.remove();
+    if (note) note.remove();
     return false;
+  };
+  // أثناء التحميل أو لما البيانات حية: مفيش أي حاجة على الشاشة.
+  if (state.loading || state.status === 'live' || state.status === 'demo') return clear();
+
+  if (state.hasData) {
+    // فيه أصناف معروضة: أول زائر مايشوفش أي تحذير. سطر هادي بوقت آخر تحديث بس.
+    if (banner) banner.remove();
+    const at = Number(state.loadedAt || 0);
+    if (!at) { if (note) note.remove(); return false; }
+    const time = new Date(at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    const line = note || doc.createElement('p');
+    line.id = 'data-source-note';
+    line.className = 'data-source-note';
+    line.setAttribute('role', 'status');
+    line.textContent = `الأسعار آخر تحديث ${time}`;
+    if (!note) main.appendChild(line);
+    return true;
   }
-  // «بيانات محفوظة» بس لما تكون فعلاً نسخة محفوظة معروضة على الشاشة.
-  if (state.status === 'cached' && !state.hasData) {
-    if (existing) existing.remove();
-    return false;
-  }
-  const box = existing || doc.createElement('div');
+
+  // مفيش أي صنف على الشاشة: هنا بس بنقول إن مفيش أصناف، ومعاها إعادة محاولة.
+  if (note) note.remove();
+  const box = banner || doc.createElement('div');
   box.id = 'data-source-banner';
   box.className = 'banner warn';
   box.setAttribute('role', 'status');
-  // فشل التحميل قبل ما تبقى فيه أي داتا: رسالة تحميل عادية، مش «بيانات محفوظة» ولا تحذير.
-  const waiting = state.status !== 'cached' && !state.hasData;
-  const title = state.status === 'cached'
-    ? 'بيانات محفوظة من آخر تحميل'
-    : waiting
-      ? 'بنجهّز المتجر…'
-      : 'تعذر تحديث بيانات المتجر';
-  const detail = state.status === 'cached'
-    ? String(state.message || '').slice(0, 160)
-    : waiting
-      ? 'لحظة واحدة، بنجيب أصناف المتجر.'
-      : `مفيش أصناف معروضة دلوقتي. ${String(state.message || '').slice(0, 140)}`;
-  // نص الرسالة ممكن ييجي من استثناء أو من الشبكة، فبيتهرّب قبل ما يدخل الصفحة.
+  const waiting = state.status !== 'cached';
+  const title = waiting ? 'بنجهّز المتجر…' : 'بيانات محفوظة من آخر تحميل';
+  const detail = waiting
+    ? 'لحظة واحدة، بنجيب أصناف المتجر.'
+    : `مفيش أصناف متاحة. ${String(state.message || '').slice(0, 140)}`;
   const safeDetail = String(detail).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   box.innerHTML = [
     `<span class="grow"><strong>${title}</strong><br><span class="small muted">${safeDetail}</span></span>`,
     currentHref ? `<a class="btn btn-sm" href="${String(currentHref).replace(/"/g, '&quot;')}">إعادة المحاولة</a>` : '',
   ].join('');
-  if (!existing) main.insertBefore(box, main.firstChild);
+  if (!banner) main.insertBefore(box, main.firstChild);
   return true;
 }

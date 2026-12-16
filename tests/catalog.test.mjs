@@ -154,3 +154,31 @@ test('الكتالوج: أول فتح بيرسم من نسخة النشر فور
   assert.equal(dataSourceState().status, 'live', 'بعد نجاح التحديث بتبقى حية');
   restore();
 });
+
+test('أول فتح بكاش فاضي وفيه أصناف معروضة: مفيش أي تحذير على الشاشة', async () => {
+  const { loadPage } = await import('./helpers/dom.mjs');
+  const { init } = await import('../assets/js/pages/home.js');
+  const { prepareData } = await import('../assets/js/data/live.js');
+  restore();
+  clearCache();
+  await prepareData({ dataConfig: { catalog: '', products: '', categories: '' }, fetch: null });
+  const { document, storage } = loadPage('index.html');
+  await init({
+    document,
+    storage,
+    load: async () => {},
+    fetch: async (url) => {
+      if (String(url).includes('catalog-seed')) return { ok: true, json: async () => PAYLOAD };
+      return { ok: false, status: 500, text: async () => '' };
+    },
+    dataConfig: { catalog: CATALOG_URL, cacheMinutes: 10 },
+  });
+  await new Promise((r) => setTimeout(r, 80));
+  const cards = document.querySelectorAll('.card, .item-card, .grid > *').length;
+  assert.ok(cards > 0, 'مفيش أصناف معروضة');
+  const text = document.body.textContent;
+  assert.doesNotMatch(text, /تعذر/, 'فيه «تعذر» على الشاشة مع إن الأصناف ظاهرة');
+  assert.doesNotMatch(text, /مفيش أصناف/, 'بيقول مفيش أصناف وفي أصناف ظاهرة');
+  assert.equal(document.querySelector('#data-source-banner'), null, 'شريط التحذير ظاهر مع أصناف معروضة');
+  restore();
+});
