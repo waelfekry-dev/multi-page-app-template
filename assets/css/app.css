@@ -1079,10 +1079,11 @@ html.viewer-open body {
    وبعد ما الاسم يكتمل تبدأ موجة البحر: الكلمات تطلع وتنزل بالترتيب في اتجاه واحد. */
 /* التدرّج على كل كلمة نفسها (مش على الأب) عشان القص يخفي حبرها فعلاً أثناء الكتابة. */
 /* ألوان الكلمات: درجات دافية متناسقة مع الذهبي على الأزرق، مش فاقعة */
-.store-line--festive .store-name .w:nth-child(4n+1) { --g1: #ffe9a8; --g2: #f0a92c; --g3: #fff8dc; }
-.store-line--festive .store-name .w:nth-child(4n+2) { --g1: #fff4d1; --g2: #ffcf6a; --g3: #ffe6b0; }
-.store-line--festive .store-name .w:nth-child(4n+3) { --g1: #ffd9b8; --g2: #f2b071; --g3: #ffe9d2; }
-.store-line--festive .store-name .w:nth-child(4n+4) { --g1: #d8e8ff; --g2: #a9c8ff; --g3: #eef4ff; }
+/* تشكيلة ألوان واضحة: أزرق، أحمر، وردي، بنفسجي — كلها فاتحة ومقروءة على الأزرق الغامق */
+.store-line--festive .store-name .w:nth-child(4n+1) { --g1: #9ec5ff; --g2: #4d8dff; --g3: #d6e6ff; }
+.store-line--festive .store-name .w:nth-child(4n+2) { --g1: #ffb3b3; --g2: #ff6b6b; --g3: #ffe0e0; }
+.store-line--festive .store-name .w:nth-child(4n+3) { --g1: #ffb6dc; --g2: #ff7ec2; --g3: #ffe3f1; }
+.store-line--festive .store-name .w:nth-child(4n+4) { --g1: #d3b6ff; --g2: #a97bff; --g3: #ece0ff; }
 .store-line--festive .store-name .w { display: inline-block;
   background-image: linear-gradient(100deg, var(--g1, #ffe9a8) 0%, var(--g2, #ffd36a) 30%, var(--g3, #fff8dc) 55%, var(--g2, #ffd36a) 75%, var(--g1, #ffe9a8) 100%);
   background-size: 240% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -1090,8 +1091,17 @@ html.viewer-open body {
     brandSheen 2.6s linear infinite,
     wordType var(--type, 0.7s) steps(var(--n, 6)) calc(var(--i, 0) * 0.55s) both,
     seaWave 3s ease-in-out calc(2.6s + var(--i, 0) * 0.18s) infinite; }
-.store-line--festive .season-line { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 800;
+.store-line--festive .season-line { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 800;
   color: #ffd36a; letter-spacing: .3px; animation: seasonFade 3.6s ease-in-out infinite; }
+/* السنة أكبر ومتحركة، والتحية نفسها بتظهر وتختفي */
+.store-line--festive .season-line .yr { display: inline-block; font-size: 18px; font-weight: 900; letter-spacing: .5px;
+  color: #fff3c4; text-shadow: 0 0 10px rgba(255, 211, 106, .55);
+  animation: yearPop 2.4s ease-in-out infinite; }
+/* زخرفة زيادة: خط ذهبي رفيع تحت الاسم وحلقة خفيفة حوالين الكارت */
+.store-line--festive::after { content: ''; position: absolute; inset-inline: 14px; bottom: 6px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 211, 106, .65), transparent); }
+.store-line--festive::before { content: ''; position: absolute; inset: 4px; border-radius: 14px;
+  border: 1px solid rgba(255, 211, 106, .18); pointer-events: none; }
 .store-line--festive .store-desc { color: #dbe4ff; }
 .brand-spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, #fff 0%, rgba(255, 211, 106, .9) 45%, rgba(255, 211, 106, 0) 70%);
@@ -1102,6 +1112,8 @@ html.viewer-open body {
 /* موجة البحر: طلوع ونزول ناعم متصل بنفس الشكل لكل الكلمات وبفرق بسيط بينهم */
 @keyframes seaWave { 0%, 100% { transform: translateY(0) rotate(0deg); } 40% { transform: translateY(-6px) rotate(-.6deg); } 70% { transform: translateY(2px) rotate(.3deg); } }
 /* التحية: ظهور واختفاء ناعم مستمر */
+/* السنة: نبض وتوهج بسيط */
+@keyframes yearPop { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.14) rotate(-1.2deg); } }
 @keyframes seasonFade { 0%, 100% { opacity: 1; transform: translateY(0); } 45% { opacity: .12; transform: translateY(-1px); } 60% { opacity: .12; } }
 @keyframes brandTwinkle { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.2); } }
 .fx-confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; }
@@ -1111,6 +1123,7 @@ html.viewer-open body {
 @media (prefers-reduced-motion: reduce) {
   .store-line--festive .store-name .w { animation: none; clip-path: none; background-position: 30% 50%; }
   .store-line--festive .season-line { animation: none; opacity: 1; }
+  .store-line--festive .season-line .yr { animation: none; }
   .brand-spark, .store-line--festive .orn { animation: none; opacity: .55; }
   .fx-confetti { display: none; }
 }

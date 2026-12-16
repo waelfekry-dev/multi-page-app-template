@@ -449,6 +449,10 @@ export function renderStoreHeader(doc) {
   // الاسم بيتاخد من إعدادات المتجر (الشيت) — مفيش اسم ثابت في الكود.
   box.className = info.name ? 'store-line store-line--festive' : 'store-line';
   const season = String(APP.seasonGreeting || '').trim();
+  // آخر كلمة في التحية (٢٠٢٧) بتتعرض أكبر ومتحركة لوحدها.
+  const seasonParts = season ? season.split(/\s+/) : [];
+  const seasonYear = seasonParts.length > 1 ? seasonParts[seasonParts.length - 1] : '';
+  const seasonText = seasonParts.length > 1 ? seasonParts.slice(0, -1).join(' ') : season;
   const sparks = info.name
     ? [[12, 22], [78, 16], [88, 68], [22, 74], [52, 8]]
       .map(([left, top], index) => `<span class="brand-spark" style="left:${left}%;top:${top}%;animation-delay:${index * 0.6}s"></span>`)
@@ -463,7 +467,7 @@ export function renderStoreHeader(doc) {
     }).join(' ')
     : '';
   box.innerHTML = `${sparks}${info.name ? `<span class="store-title"><span class="orn" aria-hidden="true">✦</span><span class="store-name">${words}</span><span class="orn" aria-hidden="true">✦</span></span>` : ''}`
-    + `${season && info.name ? `<span class="season-line">${escapeHtml(season)}</span>` : ''}`
+    + `${season && info.name ? `<span class="season-line">${escapeHtml(seasonText)}${seasonYear ? ` <span class="yr">${escapeHtml(seasonYear)}</span>` : ''}</span>` : ''}`
     + `${info.desc ? `<span class="store-desc">${escapeHtml(info.desc)}</span>` : ''}`;
   if (!existing) main.insertBefore(box, main.firstChild);
   return true;
