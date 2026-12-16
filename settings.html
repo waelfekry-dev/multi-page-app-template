@@ -24,7 +24,7 @@
         box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#eef2fb;padding:24px;pointer-events:none;font-family:system-ui,"Noto Sans Arabic",sans-serif;direction:rtl;text-align:center';
         box.innerHTML = '<div style="pointer-events:auto;background:#fff;border-radius:18px;padding:24px;max-width:420px;box-shadow:0 8px 20px rgba(18,32,74,.12)">'
           + '<h1 style="font-size:19px;margin:0 0 8px;color:#12204a">حصلت مشكلة، جرّب تاني</h1>'
-          + '<p style="color:#6b7a99;font-size:14px;margin:0 0 16px">اضغط الزرار لتحميل الصفحة من جديد.</p>'
+          + '<p style="color:var(--muted);font-size:14px;margin:0 0 16px">اضغط الزرار لتحميل الصفحة من جديد.</p>'
           + '<button type="button" style="background:linear-gradient(135deg,#ffd36a,#f0a92c);color:#3a2600;font-weight:800;border:0;padding:12px 22px;border-radius:14px;font-size:15px">إعادة المحاولة</button></div>';
         box.querySelector('button').addEventListener('click', function () { location.reload(); });
         document.body.appendChild(box);

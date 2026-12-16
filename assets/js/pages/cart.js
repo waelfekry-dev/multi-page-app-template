@@ -60,18 +60,20 @@ export function renderCart(env = {}) {
   const cta = doc.querySelector('#checkout-cta');
   const dropped = unavailableInCart(storage);
   // مش مسجل دخول: مفيش إتمام طلب — بنطلب منه يسجل الدخول الأول.
+  // وبس لو في السلة أصناف: سلة فاضية + طلب تسجيل دخول = كلام مش في وقته.
   const gate = doc.querySelector('#cart-gate');
   const session = readSession(storage);
+  const showGate = !session && lines.length > 0;
   if (gate) {
-    gate.hidden = Boolean(session);
-    gate.innerHTML = session ? '' : [
+    gate.hidden = !showGate;
+    gate.innerHTML = showGate ? [
       '<div class="summary" style="margin-bottom:12px">',
       '<div class="strong">برجاء تسجيل الدخول لإتمام عملية التوصيل</div>',
       '<p class="muted small" style="margin:6px 0 10px">لازم حساب عشان نعرف نوصل الطلب لمين.</p>',
       '<a class="btn btn-primary btn-block" href="login.html?next=cart.html" data-nav data-page="login">تسجيل الدخول</a>',
       '<a class="btn btn-ghost btn-block" style="margin-top:8px" href="signup.html" data-nav data-page="signup">إنشاء حساب جديد</a>',
       '</div>',
-    ].join('');
+    ].join('') : '';
   }
   list.innerHTML = '';
   // تنبيه لو أصناف في السلة بقت غير متوفر: بنقولها صريح بدل ما تختفي من غير سبب.

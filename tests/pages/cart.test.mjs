@@ -84,3 +84,21 @@ test('السلة: التنبيه بيسمّي الصنف اللي اتشال م�
   assert.ok(!names.some((n) => /كحك العيد/.test(n)), 'الصنف غير المتوفر مابقاش في السلة');
   assert.ok(names.some((n) => n.includes('إكلير')), 'الصنف المتوفر فضل في السلة');
 });
+
+test('السلة الفاضية: مفيش طلب تسجيل دخول قبل ما يكون فيها أصناف', async () => {
+  const { document, storage } = loadPage('cart.html');
+  // كتالوج خاص بالاختبار، عشان ما يتأثرش بترتيب الاختبارات اللي قبله.
+  applySheetData({
+    categories: [{ id: 'c-gate', name: 'قسم', photo: '' }],
+    items: [{ id: 'z-gate', name: 'بسبوسة', category: 'c-gate', price: 40, photo: '', unit: 'قطعة', rating: 0, desc: '' }],
+  });
+  await init({ document, storage, load: noLoad });
+  const gate = document.querySelector('#cart-gate');
+  assert.equal(gate.hidden, true, 'بوابة الدخول مخفية والسلة فاضية');
+  assert.equal(gate.textContent.trim(), '');
+
+  addToCart(storage, 'z-gate', 1);
+  await init({ document, storage, load: noLoad });
+  assert.equal(gate.hidden, false, 'ظهرت لما بقى في السلة صنف');
+  assert.match(gate.textContent, /تسجيل الدخول/);
+});
