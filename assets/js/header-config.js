@@ -82,6 +82,9 @@ export const HEADER_KEYS = {
   shadowColor: 'header_shadow_color',
   bgImage: 'header_bg_image',
   bgOverlay: 'header_bg_overlay',
+  extraImage: 'header_extra_image',
+  extraWhere: 'header_extra_where',
+  extraSize: 'header_extra_size',
   updated: 'header_updated',
 };
 
@@ -95,6 +98,7 @@ export const HEADER_LIMITS = {
   letterSpacing: [-2, 8],
   opacity: [40, 100],
   bubbleAlpha: [0, 100],
+  extraSize: [18, 44],
   frameWidth: [0, 8],
   shadowOffset: [0, 12],
   bgOverlay: [0, 90],
@@ -135,6 +139,9 @@ export const HEADER_DEFAULTS = {
   shadowColor: '#000000',
   bgImage: '',
   bgOverlay: 35,
+  extraImage: '',
+  extraWhere: 'above',
+  extraSize: 28,
 };
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -300,6 +307,10 @@ export function normalizeHeader(raw = {}) {
       : HEADER_DEFAULTS.shadowColor,
     bgImage: safeImageUrl(read('header_bg_image', 'bgImage')),
     bgOverlay: intOf(read('header_bg_overlay', 'bgOverlay'), HEADER_LIMITS.bgOverlay, HEADER_DEFAULTS.bgOverlay),
+    // صورة زيادة (لوجو أو صورة صنف) فوق النص أو جنبه.
+    extraImage: safeImageUrl(read('header_extra_image', 'extraImage')),
+    extraWhere: String(read('header_extra_where', 'extraWhere') || '').trim().toLowerCase() === 'beside' ? 'beside' : 'above',
+    extraSize: intOf(read('header_extra_size', 'extraSize'), HEADER_LIMITS.extraSize, HEADER_DEFAULTS.extraSize),
   };
 }
 
@@ -346,6 +357,9 @@ export function headerPayload(config = {}) {
     [HEADER_KEYS.shadowColor]: value.shadowColor,
     [HEADER_KEYS.bgImage]: value.bgImage,
     [HEADER_KEYS.bgOverlay]: String(value.bgOverlay),
+    [HEADER_KEYS.extraImage]: value.extraImage,
+    [HEADER_KEYS.extraWhere]: value.extraWhere,
+    [HEADER_KEYS.extraSize]: String(value.extraSize),
   };
 }
 

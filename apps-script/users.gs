@@ -1461,7 +1461,7 @@ var HEADER_KEYS = ['header_line1', 'header_line2', 'header_font', 'header_size',
   'header_rise', 'header_rise_speed', 'header_shake', 'header_shake_speed', 'header_fade', 'header_fade_speed',
   'header_ornament', 'header_stickers', 'header_bubble', 'header_bubble_color', 'header_bubble_alpha',
   'header_frame_width', 'header_frame_color', 'header_shadow_offset', 'header_shadow_color',
-  'header_bg_image', 'header_bg_overlay', 'header_updated'];
+  'header_bg_image', 'header_bg_overlay', 'header_extra_image', 'header_extra_where', 'header_extra_size', 'header_updated'];
 
 function headerSheet_() {
   var book = bookOf();
@@ -1585,7 +1585,10 @@ function headerValues_(params) {
     header_shadow_offset: String(headerNumber_(params.header_shadow_offset, 0, 12, 0)),
     header_shadow_color: headerHex_(params.header_shadow_color, '#000000'),
     header_bg_image: headerImage_(params.header_bg_image),
-    header_bg_overlay: String(headerNumber_(params.header_bg_overlay, 0, 90, 35))
+    header_bg_overlay: String(headerNumber_(params.header_bg_overlay, 0, 90, 35)),
+    header_extra_image: headerImage_(params.header_extra_image),
+    header_extra_where: headerEnum_(params.header_extra_where, ['above', 'beside'], 'above'),
+    header_extra_size: String(headerNumber_(params.header_extra_size, 18, 44, 28))
   };
 }
 
@@ -1603,45 +1606,72 @@ function headerGet() {
 function headerImageSave(params) {
   var gate = ownerGate(params);
   if (!gate.ok) return { ok: false, error: gate.error };
+  var saved = headerImageSave_(params);
+  if (saved.error) return { ok: false, field: 'image', error: saved.error };
+  return { ok: true, image: { fileId: saved.fileId, url: saved.url } };
+}
+
+// الرفع نفسه (من غير بوابة): بيرجع {url, fileId} أو {error}.
+function headerImageSave_(params) {
   var raw = String(params.image == null ? '' : params.image);
-  if (!raw) return { ok: false, field: 'image', error: 'مفيش صورة مرفوعة.' };
+  if (!raw) return { error: 'مفيش صورة مرفوعة.' };
   if (raw.length > RECEIPT_MAX_PAYLOAD) {
-    return { ok: false, field: 'image', error: 'الصورة كبيرة (الحد ٢ ميجا). صغّرها وجرّب تاني.' };
+    return { error: 'الصورة كبيرة (الحد ٢ ميجا). صغّرها وجرّب تاني.' };
   }
   var match = raw.match(/^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/);
-  if (!match) return { ok: false, field: 'image', error: 'صيغة الصورة غير مدعومة.' };
+  if (!match) return { error: 'صيغة الصورة غير مدعومة.' };
   var mime = String(match[1] || '').toLowerCase();
-  if (!RECEIPT_TYPES[mime]) return { ok: false, field: 'image', error: 'نوع الصورة مش مدعوم. ارفع JPG أو PNG أو WEBP.' };
+  if (!RECEIPT_TYPES[mime]) return { error: 'نوع الصورة مش مدعوم. ارفع JPG أو PNG أو WEBP.' };
   var bytes = null;
   try { bytes = Utilities.base64Decode(match[2].replace(/\s/g, '')); } catch (err) { bytes = null; }
-  if (!bytes || !bytes.length) return { ok: false, field: 'image', error: 'مش عارفين نقرا الصورة دي. جرّب صورة تانية.' };
-  if (bytes.length > RECEIPT_MAX_BYTES) return { ok: false, field: 'image', error: 'الصورة كبيرة (الحد ٢ ميجا).' };
-  if (!receiptMagicOk(bytes, mime)) return { ok: false, field: 'image', error: 'الملف ده مش صورة فعلية.' };
+  if (!bytes || !bytes.length) return { error: 'مش عارفين نقرا الصورة دي. جرّب صورة تانية.' };
+  if (bytes.length > RECEIPT_MAX_BYTES) return { error: 'الصورة كبيرة (الحد ٢ ميجا).' };
+  if (!receiptMagicOk(bytes, mime)) return { error: 'الملف ده مش صورة فعلية.' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(15000); } catch (err) { return { error: 'الشيت مشغول، حاول تاني.' }; }
   try {
     var folderName = 'صور هيدر المتجر';
     var it = DriveApp.getFoldersByName(folderName);
     var folder = it.hasNext() ? it.next() : DriveApp.createFolder(folderName);
     var extension = mime === 'image/png' ? '.png' : mime === 'image/webp' ? '.webp' : '.jpg';
     var stamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
-    var blob = Utilities.newBlob(bytes, mime, 'header-' + stamp + extension);
+    var label = String(params.suffix || 'header').replace(/[^a-z]/g, '') || 'header';
+    var blob = Utilities.newBlob(bytes, mime, label + '-' + stamp + extension);
     var file = folder.createFile(blob);
     // المشاركة مقصودة: دي صورة واجهة المتجر اللي المالك عايز العملاء يشوفوها.
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     var id = file.getId();
-    return { ok: true, image: { fileId: id, url: 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1200' } };
+    return { fileId: id, url: 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1200' };
   } catch (err) {
     try { console.error(err); } catch (ignore) { /* السجل اختياري */ }
-    return { ok: false, field: 'image', error: 'تعذر رفع الصورة. جرّب تاني.' };
+    return { error: 'تعذر رفع الصورة. جرّب تاني.' };
   } finally { lock.releaseLock(); }
+}
+
+// رفع صور الهيدر اللي جاية Data URL (خلفية + صورة زيادة) لمجلد درايف، وبرجّع روابطها.
+function headerUploadImages_(params) {
+  var out = {};
+  var pairs = [['header_bg_image', 'bg'], ['header_extra_image', 'extra']];
+  for (var i = 0; i < pairs.length; i += 1) {
+    var raw = String(params[pairs[i][0]] == null ? '' : params[pairs[i][0]]);
+    if (raw.indexOf('data:') !== 0) continue;
+    var saved = headerImageSave_({ image: raw, suffix: pairs[i][1] });
+    if (saved.error) return { error: saved.error, field: pairs[i][0] };
+    out[pairs[i][1]] = saved.url;
+  }
+  return out;
 }
 
 /** حفظ إعدادات الهيدر: للمالك بس (توكن مالك أو رمز المالك). */
 function headerSave(params) {
   var gate = ownerGate(params);
   if (!gate.ok) return { ok: false, error: gate.error };
+  // الصور ممكن تيجي Data URL من التطبيق: بنرفعها درايف وبنحفظ رابط الصورة بدل النص الطويل.
+  var images = headerUploadImages_(params);
+  if (images.error) return { ok: false, field: images.field, error: images.error };
   var values = headerValues_(params);
+  if (images.bg) values.header_bg_image = images.bg;
+  if (images.extra) values.header_extra_image = images.extra;
   var lock = LockService.getScriptLock();
   try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
   try {

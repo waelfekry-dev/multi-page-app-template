@@ -36,7 +36,10 @@ const HEADER = {
   header_frame_width: '1',
   header_frame_color: '#ff9db1',
   header_shadow_offset: '3',
-  header_shadow_color: '#000000'
+  header_shadow_color: '#000000',
+  header_extra_image: 'https://drive.google.com/thumbnail?id=1cro49JbK-1lXWsSgVVB8y1geK47VQLbG&sz=w900',
+  header_extra_where: 'beside',
+  header_extra_size: '40'
 };
 
 function cdp(wsUrl) {

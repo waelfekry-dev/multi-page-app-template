@@ -1136,6 +1136,12 @@ html.viewer-open body {
   background-image: linear-gradient(100deg, var(--wc) 0%, var(--wc2) 45%, var(--wc) 100%);
   background-size: 240% 100%; -webkit-background-clip: text; background-clip: text;
   filter: drop-shadow(0 1px 5px rgba(0, 0, 0, .28)); }
+/* صورة زيادة (لوجو/صورة صنف): فوق النص أو جنبه */
+.hdr .hdr-extra { display: block; margin: 0 auto 6px; height: var(--hdr-extra-size, 28px); width: auto;
+  max-width: 100%; object-fit: contain; border-radius: 8px; }
+.hdr.extra-beside .hdr-body { display: inline-flex; align-items: center; gap: 10px; }
+.hdr.extra-beside .hdr-extra { margin: 0; flex: 0 0 auto; }
+.hdr.extra-beside .hdr-text { display: block; text-align: inherit; }
 .hdr .hdr-line2 { display: block; margin-top: 4px; font-size: calc(var(--hdr-size, 24px) * .56);
   font-weight: 800; line-height: 1.7; color: var(--hdr-c2, #fff3c4); }
 .hdr .hdr-line2 .w2 { display: inline-block; margin-inline-start: 5px; color: var(--wc, #fff3c4); letter-spacing: var(--hdr-ls, 0); }

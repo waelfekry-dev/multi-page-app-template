@@ -44,6 +44,7 @@ export function headerStyleText(config) {
     `--hdr-frame-c: ${value.frameColor}`,
     `--hdr-shadow: ${value.shadowOffset}px ${value.shadowOffset}px ${Math.max(2, value.shadowOffset * 2)}px ${value.shadowColor}`,
     `--hdr-ov: ${overlay}`,
+    `--hdr-extra-size: ${value.extraSize}px`,
   ];
   if (value.bgImage) parts.push(`--hdr-bg-img: url("${value.bgImage}")`);
   return `${parts.join('; ')};`;
@@ -157,6 +158,7 @@ export function renderHeaderCard(doc, rawConfig = {}) {
   box.classList.toggle('is-plain', !config.ornament);
   box.classList.toggle('has-bg', Boolean(config.bgImage));
   box.classList.add(`bubble-${config.bubble}`);
+  if (config.extraImage) box.classList.add(`extra-${config.extraWhere}`);
   box.classList.add(`align-${config.align}`);
   box.setAttribute('style', headerStyleText(config));
   if (config.direction === 'ltr') box.setAttribute('dir', 'ltr');
@@ -178,6 +180,23 @@ export function renderHeaderCard(doc, rawConfig = {}) {
   const body = doc.createElement('span');
   body.className = 'hdr-body';
 
+  // صورة زيادة: لوجو أو صورة صنف، فوق النص أو جنبه (حجمها من الإعدادات).
+  const extra = config.extraImage ? doc.createElement('img') : null;
+  if (extra) {
+    extra.className = 'hdr-extra';
+    extra.src = config.extraImage;
+    extra.alt = '';
+    extra.setAttribute('referrerpolicy', 'no-referrer');
+    extra.setAttribute('decoding', 'async');
+    if (config.extraWhere === 'above') body.appendChild(extra);
+  }
+  const textBox = extra && config.extraWhere === 'beside' ? doc.createElement('span') : body;
+  if (textBox !== body) {
+    textBox.className = 'hdr-text';
+    body.appendChild(extra);
+    body.appendChild(textBox);
+  }
+
   if (config.line1) {
     const title = doc.createElement('span');
     title.className = 'store-title';
@@ -188,7 +207,7 @@ export function renderHeaderCard(doc, rawConfig = {}) {
       .forEach((span) => name.appendChild(span));
     title.appendChild(name);
     if (config.ornament) title.appendChild(ornament(doc));
-    body.appendChild(title);
+    textBox.appendChild(title);
   }
 
   if (config.line2) {
@@ -197,7 +216,7 @@ export function renderHeaderCard(doc, rawConfig = {}) {
     // السطر التاني ثابت (من غير حركة) عشان يفضل مقروء، وبس ألوانه بتتغيّر.
     wordsOf(doc, config.line2, config.line2Colors, config.line2Color, config, 'w2', false)
       .forEach((span) => line.appendChild(span));
-    body.appendChild(line);
+    textBox.appendChild(line);
   }
 
   box.appendChild(body);

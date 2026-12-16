@@ -205,3 +205,29 @@ test('الاتجاه ltr بيتحط على الكارت، والاتجاه ال�
   renderStoreHeader(document, storage);
   assert.equal(document.querySelector('#store-line').getAttribute('dir'), null);
 });
+
+test('صورة زيادة: بتتحط فوق النص أو جنبه بالحجم المختار', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_extra_image: 'https://drive.google.com/thumbnail?id=x&sz=w1200', header_extra_where: 'above', header_extra_size: '34' });
+  renderStoreHeader(document, storage);
+  let img = document.querySelector('#store-line .hdr-extra');
+  assert.ok(img, 'الصورة موجودة في الهيدر');
+  assert.equal(img.getAttribute('src'), 'https://drive.google.com/thumbnail?id=x&sz=w1200');
+  assert.match(document.querySelector('#store-line').getAttribute('style'), /--hdr-extra-size: 34px/);
+  assert.equal(img.parentElement.classList.contains('hdr-body'), true, 'فوق النص');
+
+  writeHeaderCache(storage, { ...HEADER, header_extra_image: 'https://drive.google.com/thumbnail?id=x&sz=w1200', header_extra_where: 'beside' });
+  renderStoreHeader(document, storage);
+  img = document.querySelector('#store-line .hdr-extra');
+  assert.equal(document.querySelector('#store-line').classList.contains('extra-beside'), true);
+  assert.equal(img.parentElement.classList.contains('hdr-body'), true);
+  assert.ok(document.querySelector('#store-line .hdr-text'), 'النص في صندوق جنب الصورة');
+  assert.equal(document.querySelector('#store-line .hdr-text .hdr-line1') !== null, true);
+});
+
+test('صورة الزيادة من نطاق مش مسموح بتتشال', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_extra_image: 'https://evil.example.com/a.png' });
+  renderStoreHeader(document, storage);
+  assert.equal(document.querySelector('#store-line .hdr-extra'), null);
+});

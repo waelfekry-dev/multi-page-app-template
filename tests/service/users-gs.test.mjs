@@ -841,3 +841,46 @@ test('رفع صورة خلفية الهيدر: بيرفض الملف اللي م
   assert.equal(result.ok, false);
   assert.match(result.error, /مش صورة/);
 });
+
+test('header.save بيقبل صورة زيادة كـData URL ويرفعها درايف ويحفظ الرابط', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const result = service.run('headerSave', {
+    token,
+    header_line1: 'روز سويتس',
+    header_extra_image: pngDataUrl(),
+    header_extra_where: 'beside',
+    header_extra_size: '34',
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.match(result.header.header_extra_image, /^https:\/\/drive\.google\.com\/thumbnail\?id=/, 'الرابط الطويل بيتحوّل لرابط درايف');
+  assert.equal(result.header.header_extra_where, 'beside');
+  assert.equal(result.header.header_extra_size, '34');
+});
+
+test('header.save بيقبل صورة خلفية Data URL كمان، والفاضي بيمسح', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const first = service.run('headerSave', { token, header_line1: 'روز', header_bg_image: pngDataUrl() });
+  assert.equal(first.ok, true, first.error);
+  assert.match(first.header.header_bg_image, /^https:\/\/drive\.google\.com/);
+  const cleared = service.run('headerSave', { token, header_line1: 'روز', header_bg_image: '', header_extra_image: '' });
+  assert.equal(cleared.header.header_bg_image, '');
+  assert.equal(cleared.header.header_extra_image, '');
+});
+
+test('صورة زيادة بايظة بترفض الحفظ برسالة عربية عن الصورة', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const result = service.run('headerSave', { token, header_line1: 'روز', header_extra_image: 'data:image/png;base64,bm90LWEtcG5n' });
+  assert.equal(result.ok, false);
+  assert.equal(result.field, 'header_extra_image');
+  assert.match(result.error, /مش صورة/);
+});
+
+test('header_extra_where بيرجع above لأي قيمة غريبة', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const result = service.run('headerSave', { token, header_line1: 'روز', header_extra_where: 'under' });
+  assert.equal(result.header.header_extra_where, 'above');
+});
