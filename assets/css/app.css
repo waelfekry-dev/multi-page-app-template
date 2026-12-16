@@ -1114,6 +1114,7 @@ html.viewer-open body {
 .hdr { font-family: var(--hdr-font, "Cairo", "Noto Sans Arabic", system-ui, sans-serif);
   border: var(--hdr-frame-w, 0px) solid var(--hdr-frame-c, #ffd36a); }
 /* صورة خلفية اختيارية: صورة المالك + طبقة تعتيم بنسبة من الإعدادات */
+.hdr.has-bgcolor { background: var(--hdr-bg-color, transparent); }
 .hdr.has-bg { background-image: linear-gradient(rgba(18, 32, 74, var(--hdr-ov, .35)), rgba(18, 32, 74, var(--hdr-ov, .35))), var(--hdr-bg-img);
   background-size: cover; background-position: center; }
 .hdr .hdr-body { display: inline-block; position: relative; z-index: 1; padding: 4px 10px;
@@ -1207,3 +1208,63 @@ html.viewer-open body {
 .he-status.ok { color: var(--green); }
 .he-status.err { color: var(--danger); }
 .he-guard { text-align: center; padding: 28px 8px; }
+
+/* ===== حركات ومؤثرات الهيدر (نمط CapCut) ===== */
+/* كل الحركات CSS محلي، ومفيش أي مكتبة. الترتيب: دخول → خروج (رايح جاي) → لوب. */
+.hdr { opacity: var(--hdr-blend, 1); }
+/* نيون: هالة بلون الإعدادات حوالين الكلمات */
+.hdr.is-neon .hdr-line1 .w { filter: drop-shadow(0 0 5px var(--hdr-neon, #ff4fd8)) drop-shadow(0 0 12px var(--hdr-neon, #ff4fd8)); }
+.hdr.is-neon .hdr-line2 { text-shadow: 0 0 8px var(--hdr-neon, #ff4fd8); }
+/* ظل ثلاثي الأبعاد: طبقات ظل متتالية بعمق من الإعدادات */
+.hdr.is-3d .hdr-line1 .w { filter: drop-shadow(1px 1px 0 #000) drop-shadow(2px 2px 0 #000) drop-shadow(3px 3px 0 #000) drop-shadow(4px 4px 6px rgba(0, 0, 0, .5)); }
+.hdr.is-3d .hdr-line1 { filter: drop-shadow(var(--hdr-3d-x, 2px) var(--hdr-3d-y, 2px) 0 rgba(0, 0, 0, .55)); }
+/* تظليل خلف الكلمات (ماركر) */
+.hdr.is-highlight .hdr-body { box-shadow: inset 0 -.42em 0 var(--hdr-hl, #ffe066); }
+/* ===== حركات الدخول ===== */
+@keyframes hdrIn-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hdrIn-typewriter { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+@keyframes hdrIn-bounce_up { 0% { transform: translateY(28px); opacity: 0; } 60% { transform: translateY(-6px); opacity: 1; } 100% { transform: translateY(0); opacity: 1; } }
+@keyframes hdrIn-spring { 0% { transform: scale(.6); opacity: 0; } 55% { transform: scale(1.12); opacity: 1; } 80% { transform: scale(.96); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes hdrIn-zoom_in { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes hdrIn-blur_reveal { from { filter: blur(12px); opacity: 0; } to { filter: blur(0); opacity: 1; } }
+@keyframes hdrIn-split { from { letter-spacing: .6em; opacity: 0; } to { letter-spacing: var(--hdr-ls, 0); opacity: 1; } }
+@keyframes hdrIn-fold { from { transform: perspective(400px) rotateX(-85deg); opacity: 0; } to { transform: perspective(400px) rotateX(0); opacity: 1; } }
+@keyframes hdrIn-flip_up { from { transform: rotateX(90deg); opacity: 0; } to { transform: rotateX(0); opacity: 1; } }
+@keyframes hdrIn-slide_up { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes hdrIn-slide_side { from { transform: translateX(-60px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+/* ===== حركات الخروج (بتلف رايحة جاية) ===== */
+@keyframes hdrOut-fade { from { opacity: 1; } to { opacity: .1; } }
+@keyframes hdrOut-slide_down { from { transform: translateY(0); opacity: 1; } to { transform: translateY(24px); opacity: .15; } }
+@keyframes hdrOut-scale_down { from { transform: scale(1); opacity: 1; } to { transform: scale(.8); opacity: .15; } }
+@keyframes hdrOut-blur_out { from { filter: blur(0); opacity: 1; } to { filter: blur(10px); opacity: .15; } }
+@keyframes hdrOut-glitch { 0% { transform: translate(0); } 25% { transform: translate(-2px, 1px); } 50% { transform: translate(2px, -1px); } 75% { transform: translate(-1px, -1px); } 100% { transform: translate(0); opacity: .35; } }
+/* ===== اللوب ===== */
+@keyframes hdrLoop-wave { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes hdrLoop-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes hdrLoop-neon_flicker { 0%, 100% { opacity: 1; } 42% { opacity: 1; } 45% { opacity: .35; } 48% { opacity: 1; } 70% { opacity: .55; } 73% { opacity: 1; } }
+@keyframes hdrLoop-shine { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
+@keyframes hdrLoop-gradient { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+@keyframes hdrLoop-shake { 0%, 100% { transform: translate(0) rotate(0); } 25% { transform: translate(1.5px, -1px) rotate(-1deg); } 75% { transform: translate(-1.5px, 1px) rotate(1deg); } }
+@keyframes hdrLoop-zoom_loop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+/* الماركي: النص بيمشي أفقي على صندوقه */
+@keyframes hdrMarquee-rtl { from { transform: translateX(0); } to { transform: translateX(60%); } }
+@keyframes hdrMarquee-ltr { from { transform: translateX(0); } to { transform: translateX(-60%); } }
+/* ===== مؤثرات متحركة فوق الهيدر ===== */
+.hdr-particles { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; border-radius: inherit; }
+.hdr-pt { position: absolute; top: -14px; width: var(--hdr-pt-size, 14px); height: var(--hdr-pt-size, 14px);
+  color: var(--hdr-pt-color, currentColor); pointer-events: none; opacity: .85; }
+.hdr-pt--rain { width: 2px; height: calc(var(--hdr-pt-size, 14px) * 1.6); background: currentColor; border-radius: 2px; opacity: .55; animation: hdrPtFall linear infinite; }
+.hdr-pt--snow { border-radius: 50%; background: currentColor; animation: hdrPtFall linear infinite; }
+.hdr-pt--leaves { background: currentColor; border-radius: 0 60% 0 60%; animation: hdrPtSway linear infinite; }
+.hdr-pt--petals { background: currentColor; border-radius: 60% 0 60% 0; animation: hdrPtSway linear infinite; }
+.hdr-pt--confetti { background: currentColor; border-radius: 2px; animation: hdrPtSpin linear infinite; }
+.hdr-pt--balloons { background: currentColor; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; animation: hdrPtRise linear infinite; }
+.hdr-pt--fireworks { background: currentColor; border-radius: 50%; animation: hdrPtBurst ease-out infinite; }
+.hdr-pt--ramadan { background: currentColor; border-radius: 50%; box-shadow: -.35em 0 0 -.06em var(--hdr-bubble-bg, #16224a); animation: hdrPtRise linear infinite; }
+.hdr-pt--stars { background: currentColor; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); animation: hdrPtTwinkle ease-in-out infinite; top: auto; }
+@keyframes hdrPtFall { from { transform: translateY(-10px); } to { transform: translateY(140px); } }
+@keyframes hdrPtSway { 0% { transform: translateY(-10px) rotate(0deg); } 50% { transform: translateY(70px) rotate(180deg) translateX(10px); } 100% { transform: translateY(140px) rotate(360deg); } }
+@keyframes hdrPtSpin { 0% { transform: translateY(-10px) rotate(0deg); } 100% { transform: translateY(140px) rotate(720deg); } }
+@keyframes hdrPtRise { 0% { transform: translateY(140px) scale(.8); opacity: 0; } 20% { opacity: .9; } 100% { transform: translateY(-30px) scale(1.05); opacity: 0; } }
+@keyframes hdrPtBurst { 0% { transform: scale(.2); opacity: 1; } 70% { opacity: .8; } 100% { transform: scale(2.2); opacity: 0; } }
+@keyframes hdrPtTwinkle { 0%, 100% { transform: scale(.6); opacity: .3; } 50% { transform: scale(1.1); opacity: 1; } }

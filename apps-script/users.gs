@@ -1454,6 +1454,11 @@ var HEADER_FONTS = ['cairo', 'tajawal', 'almarai', 'changa', 'reemkufi', 'laleza
 var HEADER_STICKERS = ['star', 'sparkle', 'rose', 'leaf', 'heart', 'crescent', 'dots', 'line', 'flourish', 'ribbon', 'snow', 'confetti'];
 var HEADER_BUBBLES = ['none', 'pill', 'card', 'ribbon'];
 var HEADER_WEIGHTS = ['normal', 'bold', 'black'];
+var HEADER_ANIM_IN = ['none', 'fade', 'typewriter', 'bounce_up', 'spring', 'zoom_in', 'blur_reveal', 'split', 'fold', 'flip_up', 'slide_up', 'slide_side'];
+var HEADER_ANIM_OUT = ['none', 'fade', 'slide_down', 'scale_down', 'blur_out', 'glitch'];
+var HEADER_ANIM_LOOP = ['none', 'marquee', 'wave', 'pulse', 'neon_flicker', 'shine', 'gradient', 'shake', 'zoom_loop'];
+var HEADER_PARTICLES = ['rain', 'snow', 'leaves', 'petals', 'fireworks', 'balloons', 'confetti', 'ramadan', 'stars'];
+var HEADER_PARTICLES_DENSITY = ['low', 'medium', 'high'];
 var HEADER_KEYS = ['header_line1', 'header_line2', 'header_font', 'header_size',
   'header_line1_color', 'header_line2_color', 'header_line1_colors', 'header_line2_colors',
   'header_weight', 'header_italic', 'header_letter_spacing', 'header_opacity', 'header_direction', 'header_align', 'header_style',
@@ -1461,7 +1466,15 @@ var HEADER_KEYS = ['header_line1', 'header_line2', 'header_font', 'header_size',
   'header_rise', 'header_rise_speed', 'header_shake', 'header_shake_speed', 'header_fade', 'header_fade_speed',
   'header_ornament', 'header_stickers', 'header_bubble', 'header_bubble_color', 'header_bubble_alpha',
   'header_frame_width', 'header_frame_color', 'header_shadow_offset', 'header_shadow_color',
-  'header_bg_image', 'header_bg_overlay', 'header_extra_image', 'header_extra_where', 'header_extra_size', 'header_updated'];
+  'header_bg_image', 'header_bg_overlay', 'header_bg_color', 'header_extra_image', 'header_extra_where', 'header_extra_size',
+  'header_anim_in', 'header_anim_in_ms', 'header_anim_in_delay',
+  'header_anim_out', 'header_anim_out_ms', 'header_anim_out_delay',
+  'header_anim_loop', 'header_anim_loop_ms', 'header_anim_loop_delay', 'header_anim_loop2', 'header_anim_loop2_ms',
+  'header_marquee_dir', 'header_marquee_speed',
+  'header_neon', 'header_neon_color', 'header_shadow_3d', 'header_shadow_3d_depth',
+  'header_highlight', 'header_highlight_color', 'header_blend',
+  'header_particles', 'header_particles_density', 'header_particles_speed', 'header_particles_size', 'header_particles_color',
+  'header_updated'];
 
 function headerSheet_() {
   var book = bookOf();
@@ -1520,6 +1533,17 @@ function headerFlag_(value, fallback) {
   if (raw === 'on' || raw === '1' || raw === 'true' || raw === 'شغال') return 'on';
   if (raw === 'off' || raw === '0' || raw === 'false' || raw === 'مقفول') return 'off';
   return fallback;
+}
+
+// قايمة بارتيكل: مفاتيح معروفة بس، بدون تكرار.
+function headerParticles_(value) {
+  var parts = String(value == null ? '' : value).split(',');
+  var out = [];
+  for (var i = 0; i < parts.length; i += 1) {
+    var key = parts[i].trim().toLowerCase();
+    if (HEADER_PARTICLES.indexOf(key) >= 0 && out.indexOf(key) < 0) out.push(key);
+  }
+  return out.join(',');
 }
 
 function headerEnum_(value, allowed, fallback) {
@@ -1586,9 +1610,35 @@ function headerValues_(params) {
     header_shadow_color: headerHex_(params.header_shadow_color, '#000000'),
     header_bg_image: headerImage_(params.header_bg_image),
     header_bg_overlay: String(headerNumber_(params.header_bg_overlay, 0, 90, 35)),
+    header_bg_color: headerHex_(params.header_bg_color, ''),
     header_extra_image: headerImage_(params.header_extra_image),
     header_extra_where: headerEnum_(params.header_extra_where, ['above', 'beside'], 'above'),
-    header_extra_size: String(headerNumber_(params.header_extra_size, 18, 44, 28))
+    header_extra_size: String(headerNumber_(params.header_extra_size, 18, 44, 28)),
+    header_anim_in: headerEnum_(params.header_anim_in, HEADER_ANIM_IN, 'none'),
+    header_anim_in_ms: String(headerNumber_(params.header_anim_in_ms, 150, 3000, 600)),
+    header_anim_in_delay: String(headerNumber_(params.header_anim_in_delay, 0, 3000, 0)),
+    header_anim_out: headerEnum_(params.header_anim_out, HEADER_ANIM_OUT, 'none'),
+    header_anim_out_ms: String(headerNumber_(params.header_anim_out_ms, 150, 3000, 600)),
+    header_anim_out_delay: String(headerNumber_(params.header_anim_out_delay, 0, 3000, 0)),
+    header_anim_loop: headerEnum_(params.header_anim_loop, HEADER_ANIM_LOOP, 'none'),
+    header_anim_loop_ms: String(headerNumber_(params.header_anim_loop_ms, 300, 6000, 3000)),
+    header_anim_loop_delay: String(headerNumber_(params.header_anim_loop_delay, 0, 3000, 0)),
+    header_anim_loop2: headerEnum_(params.header_anim_loop2, HEADER_ANIM_LOOP, 'none'),
+    header_anim_loop2_ms: String(headerNumber_(params.header_anim_loop2_ms, 300, 6000, 3000)),
+    header_marquee_dir: headerEnum_(params.header_marquee_dir, ['rtl', 'ltr'], 'rtl'),
+    header_marquee_speed: String(headerNumber_(params.header_marquee_speed, 10, 200, 60)),
+    header_neon: headerFlag_(params.header_neon, 'off'),
+    header_neon_color: headerHex_(params.header_neon_color, '#ff4fd8'),
+    header_shadow_3d: headerFlag_(params.header_shadow_3d, 'off'),
+    header_shadow_3d_depth: String(headerNumber_(params.header_shadow_3d_depth, 0, 12, 4)),
+    header_highlight: headerFlag_(params.header_highlight, 'off'),
+    header_highlight_color: headerHex_(params.header_highlight_color, '#ffe066'),
+    header_blend: String(headerNumber_(params.header_blend, 0, 100, 100)),
+    header_particles: headerParticles_(params.header_particles),
+    header_particles_density: headerEnum_(params.header_particles_density, HEADER_PARTICLES_DENSITY, 'medium'),
+    header_particles_speed: String(headerNumber_(params.header_particles_speed, 1, 5, 3)),
+    header_particles_size: String(headerNumber_(params.header_particles_size, 8, 24, 14)),
+    header_particles_color: headerHex_(params.header_particles_color, '')
   };
 }
 

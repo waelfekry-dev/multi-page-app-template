@@ -82,11 +82,45 @@ export const HEADER_KEYS = {
   shadowColor: 'header_shadow_color',
   bgImage: 'header_bg_image',
   bgOverlay: 'header_bg_overlay',
+  bgColor: 'header_bg_color',
   extraImage: 'header_extra_image',
   extraWhere: 'header_extra_where',
   extraSize: 'header_extra_size',
+  animIn: 'header_anim_in',
+  animInMs: 'header_anim_in_ms',
+  animInDelay: 'header_anim_in_delay',
+  animOut: 'header_anim_out',
+  animOutMs: 'header_anim_out_ms',
+  animOutDelay: 'header_anim_out_delay',
+  animLoop: 'header_anim_loop',
+  animLoopMs: 'header_anim_loop_ms',
+  animLoopDelay: 'header_anim_loop_delay',
+  animLoop2: 'header_anim_loop2',
+  animLoop2Ms: 'header_anim_loop2_ms',
+  marqueeDir: 'header_marquee_dir',
+  marqueeSpeed: 'header_marquee_speed',
+  neon: 'header_neon',
+  neonColor: 'header_neon_color',
+  shadow3d: 'header_shadow_3d',
+  shadow3dDepth: 'header_shadow_3d_depth',
+  highlight: 'header_highlight',
+  highlightColor: 'header_highlight_color',
+  blend: 'header_blend',
+  particles: 'header_particles',
+  particlesDensity: 'header_particles_density',
+  particlesSpeed: 'header_particles_speed',
+  particlesSize: 'header_particles_size',
+  particlesColor: 'header_particles_color',
   updated: 'header_updated',
 };
+
+// حركات النص: دخول / خروج / لوب (ممكن لوبين مع بعض).
+export const HEADER_ANIM_IN = ['none', 'fade', 'typewriter', 'bounce_up', 'spring', 'zoom_in', 'blur_reveal', 'split', 'fold', 'flip_up', 'slide_up', 'slide_side'];
+export const HEADER_ANIM_OUT = ['none', 'fade', 'slide_down', 'scale_down', 'blur_out', 'glitch'];
+export const HEADER_ANIM_LOOP = ['none', 'marquee', 'wave', 'pulse', 'neon_flicker', 'shine', 'gradient', 'shake', 'zoom_loop'];
+export const HEADER_PARTICLES = ['rain', 'snow', 'leaves', 'petals', 'fireworks', 'balloons', 'confetti', 'ramadan', 'stars'];
+export const HEADER_PARTICLES_DENSITY = ['low', 'medium', 'high'];
+export const PARTICLE_COUNTS = { low: 8, medium: 16, high: 28 };
 
 export const HEADER_LIMITS = {
   text: 40, // أقصى طول لكل سطر
@@ -99,6 +133,14 @@ export const HEADER_LIMITS = {
   opacity: [40, 100],
   bubbleAlpha: [0, 100],
   extraSize: [18, 44],
+  animMs: [150, 3000],
+  animDelay: [0, 3000],
+  loopMs: [300, 6000],
+  marqueeSpeed: [10, 200],
+  shadow3dDepth: [0, 12],
+  blend: [0, 100],
+  particlesSpeed: [1, 5],
+  particlesSize: [8, 24],
   frameWidth: [0, 8],
   shadowOffset: [0, 12],
   bgOverlay: [0, 90],
@@ -139,9 +181,35 @@ export const HEADER_DEFAULTS = {
   shadowColor: '#000000',
   bgImage: '',
   bgOverlay: 35,
+  bgColor: '',
   extraImage: '',
   extraWhere: 'above',
   extraSize: 28,
+  animIn: 'none',
+  animInMs: 600,
+  animInDelay: 0,
+  animOut: 'none',
+  animOutMs: 600,
+  animOutDelay: 0,
+  animLoop: 'none',
+  animLoopMs: 3000,
+  animLoopDelay: 0,
+  animLoop2: 'none',
+  animLoop2Ms: 3000,
+  marqueeDir: 'rtl',
+  marqueeSpeed: 60,
+  neon: false,
+  neonColor: '#ff4fd8',
+  shadow3d: false,
+  shadow3dDepth: 4,
+  highlight: false,
+  highlightColor: '#ffe066',
+  blend: 100,
+  particles: [],
+  particlesDensity: 'medium',
+  particlesSpeed: 3,
+  particlesSize: 14,
+  particlesColor: '',
 };
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -216,6 +284,20 @@ export function colorForWord(colors, baseColor, index) {
   const list = Array.isArray(colors) ? colors.filter(isHexColor) : colorList(colors);
   if (!list.length) return isHexColor(baseColor) ? String(baseColor).toLowerCase() : HEADER_DEFAULTS.line1Color;
   return list[index % list.length];
+}
+
+// قيمة من قايمة مسموحة، وأي حاجة تانية بترجع للافتراضي.
+export function enumOf(value, allowed, fallback) {
+  const raw = String(value == null ? '' : value).trim().toLowerCase();
+  return allowed.includes(raw) ? raw : fallback;
+}
+
+export function particleList(value) {
+  return String(value == null ? '' : value)
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter((part) => HEADER_PARTICLES.includes(part))
+    .filter((part, index, list) => list.indexOf(part) === index);
 }
 
 export function boolOf(value, fallback) {
@@ -307,10 +389,37 @@ export function normalizeHeader(raw = {}) {
       : HEADER_DEFAULTS.shadowColor,
     bgImage: safeImageUrl(read('header_bg_image', 'bgImage')),
     bgOverlay: intOf(read('header_bg_overlay', 'bgOverlay'), HEADER_LIMITS.bgOverlay, HEADER_DEFAULTS.bgOverlay),
+    // لون خلفية الهيدر: فاضي = التدرّج الأزرق الافتراضي.
+    bgColor: isHexColor(read('header_bg_color', 'bgColor')) ? String(read('header_bg_color', 'bgColor')).toLowerCase() : '',
     // صورة زيادة (لوجو أو صورة صنف) فوق النص أو جنبه.
     extraImage: safeImageUrl(read('header_extra_image', 'extraImage')),
     extraWhere: String(read('header_extra_where', 'extraWhere') || '').trim().toLowerCase() === 'beside' ? 'beside' : 'above',
     extraSize: intOf(read('header_extra_size', 'extraSize'), HEADER_LIMITS.extraSize, HEADER_DEFAULTS.extraSize),
+    animIn: enumOf(read('header_anim_in', 'animIn'), HEADER_ANIM_IN, HEADER_DEFAULTS.animIn),
+    animInMs: intOf(read('header_anim_in_ms', 'animInMs'), HEADER_LIMITS.animMs, HEADER_DEFAULTS.animInMs),
+    animInDelay: intOf(read('header_anim_in_delay', 'animInDelay'), HEADER_LIMITS.animDelay, HEADER_DEFAULTS.animInDelay),
+    animOut: enumOf(read('header_anim_out', 'animOut'), HEADER_ANIM_OUT, HEADER_DEFAULTS.animOut),
+    animOutMs: intOf(read('header_anim_out_ms', 'animOutMs'), HEADER_LIMITS.animMs, HEADER_DEFAULTS.animOutMs),
+    animOutDelay: intOf(read('header_anim_out_delay', 'animOutDelay'), HEADER_LIMITS.animDelay, HEADER_DEFAULTS.animOutDelay),
+    animLoop: enumOf(read('header_anim_loop', 'animLoop'), HEADER_ANIM_LOOP, HEADER_DEFAULTS.animLoop),
+    animLoopMs: intOf(read('header_anim_loop_ms', 'animLoopMs'), HEADER_LIMITS.loopMs, HEADER_DEFAULTS.animLoopMs),
+    animLoopDelay: intOf(read('header_anim_loop_delay', 'animLoopDelay'), HEADER_LIMITS.animDelay, HEADER_DEFAULTS.animLoopDelay),
+    animLoop2: enumOf(read('header_anim_loop2', 'animLoop2'), HEADER_ANIM_LOOP, HEADER_DEFAULTS.animLoop2),
+    animLoop2Ms: intOf(read('header_anim_loop2_ms', 'animLoop2Ms'), HEADER_LIMITS.loopMs, HEADER_DEFAULTS.animLoop2Ms),
+    marqueeDir: String(read('header_marquee_dir', 'marqueeDir') || '').trim().toLowerCase() === 'ltr' ? 'ltr' : 'rtl',
+    marqueeSpeed: intOf(read('header_marquee_speed', 'marqueeSpeed'), HEADER_LIMITS.marqueeSpeed, HEADER_DEFAULTS.marqueeSpeed),
+    neon: boolOf(read('header_neon', 'neon'), HEADER_DEFAULTS.neon),
+    neonColor: isHexColor(read('header_neon_color', 'neonColor')) ? String(read('header_neon_color', 'neonColor')).toLowerCase() : HEADER_DEFAULTS.neonColor,
+    shadow3d: boolOf(read('header_shadow_3d', 'shadow3d'), HEADER_DEFAULTS.shadow3d),
+    shadow3dDepth: intOf(read('header_shadow_3d_depth', 'shadow3dDepth'), HEADER_LIMITS.shadow3dDepth, HEADER_DEFAULTS.shadow3dDepth),
+    highlight: boolOf(read('header_highlight', 'highlight'), HEADER_DEFAULTS.highlight),
+    highlightColor: isHexColor(read('header_highlight_color', 'highlightColor')) ? String(read('header_highlight_color', 'highlightColor')).toLowerCase() : HEADER_DEFAULTS.highlightColor,
+    blend: intOf(read('header_blend', 'blend'), HEADER_LIMITS.blend, HEADER_DEFAULTS.blend),
+    particles: particleList(read('header_particles', 'particles')),
+    particlesDensity: enumOf(read('header_particles_density', 'particlesDensity'), HEADER_PARTICLES_DENSITY, HEADER_DEFAULTS.particlesDensity),
+    particlesSpeed: intOf(read('header_particles_speed', 'particlesSpeed'), HEADER_LIMITS.particlesSpeed, HEADER_DEFAULTS.particlesSpeed),
+    particlesSize: intOf(read('header_particles_size', 'particlesSize'), HEADER_LIMITS.particlesSize, HEADER_DEFAULTS.particlesSize),
+    particlesColor: isHexColor(read('header_particles_color', 'particlesColor')) ? String(read('header_particles_color', 'particlesColor')).toLowerCase() : '',
   };
 }
 
@@ -357,9 +466,35 @@ export function headerPayload(config = {}) {
     [HEADER_KEYS.shadowColor]: value.shadowColor,
     [HEADER_KEYS.bgImage]: value.bgImage,
     [HEADER_KEYS.bgOverlay]: String(value.bgOverlay),
+    [HEADER_KEYS.bgColor]: value.bgColor,
     [HEADER_KEYS.extraImage]: value.extraImage,
     [HEADER_KEYS.extraWhere]: value.extraWhere,
     [HEADER_KEYS.extraSize]: String(value.extraSize),
+    [HEADER_KEYS.animIn]: value.animIn,
+    [HEADER_KEYS.animInMs]: String(value.animInMs),
+    [HEADER_KEYS.animInDelay]: String(value.animInDelay),
+    [HEADER_KEYS.animOut]: value.animOut,
+    [HEADER_KEYS.animOutMs]: String(value.animOutMs),
+    [HEADER_KEYS.animOutDelay]: String(value.animOutDelay),
+    [HEADER_KEYS.animLoop]: value.animLoop,
+    [HEADER_KEYS.animLoopMs]: String(value.animLoopMs),
+    [HEADER_KEYS.animLoopDelay]: String(value.animLoopDelay),
+    [HEADER_KEYS.animLoop2]: value.animLoop2,
+    [HEADER_KEYS.animLoop2Ms]: String(value.animLoop2Ms),
+    [HEADER_KEYS.marqueeDir]: value.marqueeDir,
+    [HEADER_KEYS.marqueeSpeed]: String(value.marqueeSpeed),
+    [HEADER_KEYS.neon]: onOff(value.neon),
+    [HEADER_KEYS.neonColor]: value.neonColor,
+    [HEADER_KEYS.shadow3d]: onOff(value.shadow3d),
+    [HEADER_KEYS.shadow3dDepth]: String(value.shadow3dDepth),
+    [HEADER_KEYS.highlight]: onOff(value.highlight),
+    [HEADER_KEYS.highlightColor]: value.highlightColor,
+    [HEADER_KEYS.blend]: String(value.blend),
+    [HEADER_KEYS.particles]: value.particles.join(','),
+    [HEADER_KEYS.particlesDensity]: value.particlesDensity,
+    [HEADER_KEYS.particlesSpeed]: String(value.particlesSpeed),
+    [HEADER_KEYS.particlesSize]: String(value.particlesSize),
+    [HEADER_KEYS.particlesColor]: value.particlesColor,
   };
 }
 

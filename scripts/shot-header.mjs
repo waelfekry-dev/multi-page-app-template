@@ -39,7 +39,20 @@ const HEADER = {
   header_shadow_color: '#000000',
   header_extra_image: 'https://drive.google.com/thumbnail?id=1cro49JbK-1lXWsSgVVB8y1geK47VQLbG&sz=w900',
   header_extra_where: 'beside',
-  header_extra_size: '40'
+  header_extra_size: '40',
+  header_bg_color: '#1a1230',
+  header_particles: 'snow,stars',
+  header_particles_density: 'medium',
+  header_particles_speed: '3',
+  header_particles_size: '12',
+  header_particles_color: '#ffffff',
+  header_neon: 'on',
+  header_neon_color: '#ff9db1',
+  header_anim_in: 'bounce_up',
+  header_anim_in_ms: '800',
+  header_anim_loop: 'pulse',
+  header_anim_loop_ms: '2400',
+  header_blend: '100'
 };
 
 function cdp(wsUrl) {

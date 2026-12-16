@@ -3,6 +3,7 @@
 // كل الزخارف SVG محلي في الكود، ومفيش أي مكتبة أو صورة خارجية غير صورة الخلفية اللي المالك يختارها.
 import {
   HEADER_DEFAULTS,
+  PARTICLE_COUNTS,
   colorForWord,
   headerFont,
   headerFontLink,
@@ -44,7 +45,13 @@ export function headerStyleText(config) {
     `--hdr-frame-c: ${value.frameColor}`,
     `--hdr-shadow: ${value.shadowOffset}px ${value.shadowOffset}px ${Math.max(2, value.shadowOffset * 2)}px ${value.shadowColor}`,
     `--hdr-ov: ${overlay}`,
+    `--hdr-bg-color: ${value.bgColor || 'transparent'}`,
     `--hdr-extra-size: ${value.extraSize}px`,
+    `--hdr-neon: ${value.neonColor}`,
+    `--hdr-hl: ${value.highlightColor}`,
+    `--hdr-blend: ${value.blend / 100}`,
+    `--hdr-pt-size: ${value.particlesSize}px`,
+    `--hdr-pt-color: ${value.particlesColor || 'currentColor'}`,
   ];
   if (value.bgImage) parts.push(`--hdr-bg-img: url("${value.bgImage}")`);
   return `${parts.join('; ')};`;
@@ -78,6 +85,23 @@ export function ensureHeaderFont(doc, config = {}) {
 export function wordAnimations(config, timing) {
   const value = normalizeHeader(config);
   const list = [];
+  // حركة الدخول: مرة واحدة، بمدة وتأخير من الإعدادات.
+  if (value.animIn !== 'none') {
+    list.push(`hdrIn-${value.animIn} ${value.animInMs}ms cubic-bezier(.2,.9,.25,1.05) ${value.animInDelay}ms both`);
+  }
+  // حركة الخروج: بتشتغل بعد الدخول ووقفة قصيرة، وبتلف رايحة جاية عشان الهيدر يفضل ظاهر.
+  if (value.animOut !== 'none') {
+    const start = value.animInDelay + value.animInMs + 1200 + value.animOutDelay;
+    list.push(`hdrOut-${value.animOut} ${value.animOutMs}ms ease-in-out ${start}ms infinite alternate`);
+  }
+  // لوبين ممكن يشتغلوا مع بعض.
+  // الماركي بيتحرك على صندوق النص كله (مش على كل كلمة)، فمش بيدخل في قايمة الكلمة.
+  if (value.animLoop !== 'none' && value.animLoop !== 'marquee') {
+    list.push(`hdrLoop-${value.animLoop} ${value.animLoopMs}ms ease-in-out ${value.animLoopDelay}ms infinite`);
+  }
+  if (value.animLoop2 !== 'none' && value.animLoop2 !== 'marquee') {
+    list.push(`hdrLoop-${value.animLoop2} ${value.animLoop2Ms}ms ease-in-out ${value.animLoopDelay}ms infinite`);
+  }
   if (value.sparkle) list.push(`brandSheen ${value.sparkleSpeed}ms linear infinite`);
   if (value.typing) list.push(`wordType ${timing.typing}ms steps(${timing.letters}) ${timing.start}ms both`);
   if (value.rise) list.push(`hdrRise ${value.riseSpeed}ms ease-out ${timing.start}ms both`);
@@ -146,6 +170,30 @@ function stickerLayer(doc, config) {
   return layer;
 }
 
+// مؤثرات متحركة فوق الهيدر (مطر/تلج/بالونات/...): عناصر خفيفة، وكلها pointer-events:none
+// فما بتعطّلش أي زرار. العدد بيتحدد من الكثافة، والسرعة والمقاس من الإعدادات.
+export function particleLayer(doc, config) {
+  if (!config.particles.length) return null;
+  const count = PARTICLE_COUNTS[config.particlesDensity] || PARTICLE_COUNTS.medium;
+  const layer = doc.createElement('span');
+  layer.className = 'hdr-particles';
+  layer.setAttribute('aria-hidden', 'true');
+  config.particles.forEach((type) => {
+    for (let index = 0; index < count; index += 1) {
+      const dot = doc.createElement('i');
+      dot.className = `hdr-pt hdr-pt--${type}`;
+      const left = Math.round((index / count) * 100 + (index % 3) * 3);
+      const delay = ((index * 7) % 20) / 10;
+      const duration = Math.max(1.2, 6 - config.particlesSpeed) + ((index % 5) / 4);
+      // النجوم بتلمع في مكانها، فبنوزّعها عموديًا بدل ما تتكدّس على الحافة.
+      const top = type === 'stars' ? `top:${8 + ((index * 13) % 78)}%;` : '';
+      dot.setAttribute('style', `${top}left:${left}%;animation-delay:${delay}s;animation-duration:${duration.toFixed(2)}s;--pt-rot:${(index * 37) % 360}deg`);
+      layer.appendChild(dot);
+    }
+  });
+  return layer;
+}
+
 // كارت الهيدر: السطر الأول (اسم المتجر) بكلمات ملوّنة، وتحته السطر التاني.
 export function renderHeaderCard(doc, rawConfig = {}) {
   const config = normalizeHeader(rawConfig);
@@ -157,6 +205,10 @@ export function renderHeaderCard(doc, rawConfig = {}) {
   box.classList.toggle('is-wave', config.wave);
   box.classList.toggle('is-plain', !config.ornament);
   box.classList.toggle('has-bg', Boolean(config.bgImage));
+  box.classList.toggle('has-bgcolor', Boolean(config.bgColor) && !config.bgImage);
+  box.classList.toggle('is-neon', config.neon);
+  box.classList.toggle('is-3d', config.shadow3d);
+  box.classList.toggle('is-highlight', config.highlight);
   box.classList.add(`bubble-${config.bubble}`);
   if (config.extraImage) box.classList.add(`extra-${config.extraWhere}`);
   box.classList.add(`align-${config.align}`);
@@ -173,6 +225,9 @@ export function renderHeaderCard(doc, rawConfig = {}) {
       box.appendChild(spark);
     });
   }
+
+  const particles = particleLayer(doc, config);
+  if (particles) box.appendChild(particles);
 
   const stickers = stickerLayer(doc, config);
   if (stickers) box.appendChild(stickers);
@@ -219,6 +274,12 @@ export function renderHeaderCard(doc, rawConfig = {}) {
     textBox.appendChild(line);
   }
 
+  // الماركي: النص بيمشي أفقي بسرعة البكسل/ثانية المختارة.
+  const marquee = [config.animLoop, config.animLoop2].includes('marquee');
+  if (marquee) {
+    const duration = Math.max(1200, Math.round((390 / Math.max(10, config.marqueeSpeed)) * 1000));
+    body.style.animation = `hdrMarquee-${config.marqueeDir} ${duration}ms linear infinite`;
+  }
   box.appendChild(body);
   return box;
 }

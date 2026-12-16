@@ -884,3 +884,74 @@ test('header_extra_where بيرجع above لأي قيمة غريبة', () => {
   const result = service.run('headerSave', { token, header_line1: 'روز', header_extra_where: 'under' });
   assert.equal(result.header.header_extra_where, 'above');
 });
+
+test('header.save بيحفظ حقول الحركات والبارتيكل، والقيم الغريبة ترجع للافتراضي', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('headerSave', {
+    token,
+    header_line1: 'روز سويتس',
+    header_anim_in: 'bounce_up',
+    header_anim_in_ms: '800',
+    header_anim_in_delay: '200',
+    header_anim_out: 'glitch',
+    header_anim_loop: 'marquee',
+    header_anim_loop2: 'pulse',
+    header_anim_loop2_ms: '2200',
+    header_marquee_dir: 'ltr',
+    header_marquee_speed: '120',
+    header_neon: 'on',
+    header_neon_color: '#00e5ff',
+    header_shadow_3d: 'on',
+    header_shadow_3d_depth: '6',
+    header_highlight: 'on',
+    header_blend: '80',
+    header_particles: 'snow,rain,snow,lava',
+    header_particles_density: 'high',
+    header_particles_speed: '4',
+    header_particles_size: '20',
+    header_particles_color: '#ffffff',
+  });
+  assert.equal(saved.ok, true, saved.error);
+  assert.equal(saved.header.header_anim_in, 'bounce_up');
+  assert.equal(saved.header.header_anim_in_ms, '800');
+  assert.equal(saved.header.header_anim_out, 'glitch');
+  assert.equal(saved.header.header_anim_loop2, 'pulse');
+  assert.equal(saved.header.header_anim_loop2_ms, '2200');
+  assert.equal(saved.header.header_marquee_dir, 'ltr');
+  assert.equal(saved.header.header_marquee_speed, '120');
+  assert.equal(saved.header.header_neon, 'on');
+  assert.equal(saved.header.header_shadow_3d_depth, '6');
+  assert.equal(saved.header.header_blend, '80');
+  assert.equal(saved.header.header_particles, 'snow,rain', 'المكرر والمش معروف بيتشالوا');
+  assert.equal(saved.header.header_particles_density, 'high');
+  assert.equal(saved.header.header_particles_color, '#ffffff');
+
+  const broken = service.run('headerSave', {
+    token,
+    header_line1: 'روز',
+    header_anim_in: 'explode',
+    header_anim_loop: 'teleport',
+    header_particles: 'lava',
+    header_particles_density: 'huge',
+    header_particles_speed: '99',
+    header_blend: '300',
+    header_anim_in_ms: '5',
+  });
+  assert.equal(broken.header.header_anim_in, 'none');
+  assert.equal(broken.header.header_anim_loop, 'none');
+  assert.equal(broken.header.header_particles, '');
+  assert.equal(broken.header.header_particles_density, 'medium');
+  assert.equal(broken.header.header_particles_speed, '5');
+  assert.equal(broken.header.header_blend, '100');
+  assert.equal(broken.header.header_anim_in_ms, '150');
+});
+
+test('header.save بيحفظ لون خلفية الهيدر، والفاضي بيمسحه', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('headerSave', { token, header_line1: 'روز', header_bg_color: '#7a1f3d' });
+  assert.equal(saved.header.header_bg_color, '#7a1f3d');
+  const broken = service.run('headerSave', { token, header_line1: 'روز', header_bg_color: 'red' });
+  assert.equal(broken.header.header_bg_color, '', 'قيمة غلط بترجع لفاضي');
+});

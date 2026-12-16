@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { loadPage } from './helpers/dom.mjs';
 import { renderStoreHeader } from '../assets/js/ui.js';
 import { writeHeaderCache, readHeaderCache, headerConfig } from '../assets/js/data/header.js';
@@ -230,4 +231,106 @@ test('صورة الزيادة من نطاق مش مسموح بتتشال', () =>
   writeHeaderCache(storage, { ...HEADER, header_extra_image: 'https://evil.example.com/a.png' });
   renderStoreHeader(document, storage);
   assert.equal(document.querySelector('#store-line .hdr-extra'), null);
+});
+
+/* ===== حركات النص والبارتيكل ===== */
+
+test('حركة الدخول والخروج واللوب بيتحطوا على الكلمة بمددهم وتأخيرهم', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_anim_in: 'bounce_up', header_anim_in_ms: '800', header_anim_in_delay: '200', header_anim_out: 'fade', header_anim_out_ms: '500', header_anim_loop: 'pulse', header_anim_loop_ms: '1500' });
+  renderStoreHeader(document, storage);
+  const animation = document.querySelector('#store-line .w').style.animation;
+  assert.match(animation, /hdrIn-bounce_up 800ms .* 200ms both/);
+  assert.match(animation, /hdrOut-fade 500ms/);
+  assert.match(animation, /hdrLoop-pulse 1500ms/);
+});
+
+test('لوبين مع بعض بيشتغلوا في نفس الوقت', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_anim_loop: 'shine', header_anim_loop2: 'zoom_loop', header_anim_loop2_ms: '2200' });
+  renderStoreHeader(document, storage);
+  const animation = document.querySelector('#store-line .w').style.animation;
+  assert.match(animation, /hdrLoop-shine/);
+  assert.match(animation, /hdrLoop-zoom_loop 2200ms/);
+});
+
+test('الماركي بيتحرك على صندوق النص بسرعة البكسل/ثانية', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_anim_loop: 'marquee', header_marquee_dir: 'ltr', header_marquee_speed: '100' });
+  renderStoreHeader(document, storage);
+  const body = document.querySelector('#store-line .hdr-body');
+  assert.match(body.style.animation, /hdrMarquee-ltr/);
+  assert.match(body.style.animation, /3900ms/, 'المدة محسوبة من السرعة');
+  const word = document.querySelector('#store-line .w').style.animation || '';
+  assert.equal(word.includes('hdrLoop-marquee'), false, 'الماركي مش على كل كلمة');
+});
+
+test('النيون والظل ثلاثي الأبعاد والتظليل بيتفعّلوا من الإعدادات', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_neon: 'on', header_neon_color: '#00e5ff', header_shadow_3d: 'on', header_highlight: 'on', header_blend: '80' });
+  renderStoreHeader(document, storage);
+  const box = document.querySelector('#store-line');
+  assert.ok(box.classList.contains('is-neon'));
+  assert.ok(box.classList.contains('is-3d'));
+  assert.ok(box.classList.contains('is-highlight'));
+  const style = box.getAttribute('style');
+  assert.match(style, /--hdr-neon: #00e5ff/);
+  assert.match(style, /--hdr-blend: 0.8/);
+});
+
+test('البارتيكل: العدد من الكثافة، والمقاس والسرعة من الإعدادات، وما بيعطّلش اللمس', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_particles: 'snow,rain,stars', header_particles_density: 'low', header_particles_size: '20', header_particles_speed: '5', header_particles_color: '#ffffff' });
+  renderStoreHeader(document, storage);
+  const layer = document.querySelector('#store-line .hdr-particles');
+  assert.ok(layer);
+  assert.equal(layer.querySelectorAll('.hdr-pt').length, 24, '٣ أنواع × ٨ (كثافة قليلة)');
+  assert.equal(layer.querySelectorAll('.hdr-pt--snow').length, 8);
+  const style = document.querySelector('#store-line').getAttribute('style');
+  assert.match(style, /--hdr-pt-size: 20px/);
+  assert.match(style, /--hdr-pt-color: #ffffff/);
+});
+
+test('البارتيكل طبقة من غير ما تمنع اللمس ولا تزوّد صور', () => {
+  const css = readFileSync(new URL('../assets/css/app.css', import.meta.url), 'utf8');
+  const layerRule = css.slice(css.indexOf('.hdr-particles'), css.indexOf('.hdr-particles') + 200);
+  assert.match(layerRule, /pointer-events:\s*none/);
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_particles: 'balloons' });
+  renderStoreHeader(document, storage);
+  assert.equal(document.querySelectorAll('#store-line img').length, 0, 'مفيش صور للبارتيكل');
+});
+
+test('قيم الحركات الغريبة بترجع للافتراضي', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_anim_in: 'explode', header_anim_loop: 'teleport', header_particles: 'lava', header_particles_density: 'huge' });
+  renderStoreHeader(document, storage);
+  const word = document.querySelector('#store-line .w').style.animation || '';
+  assert.equal(word.includes('hdrIn-explode'), false);
+  assert.equal(word.includes('hdrLoop-teleport'), false);
+  assert.equal(document.querySelectorAll('#store-line .hdr-pt').length, 0);
+});
+
+test('لون خلفية الهيدر: بيتحط على الكارت، وفاضي = التدرّج الافتراضي', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_bg_color: '#7a1f3d' });
+  renderStoreHeader(document, storage);
+  let box = document.querySelector('#store-line');
+  assert.ok(box.classList.contains('has-bgcolor'));
+  assert.match(box.getAttribute('style'), /--hdr-bg-color: #7a1f3d/);
+
+  writeHeaderCache(storage, { ...HEADER, header_bg_color: '' });
+  renderStoreHeader(document, storage);
+  box = document.querySelector('#store-line');
+  assert.equal(box.classList.contains('has-bgcolor'), false);
+  assert.match(box.getAttribute('style'), /--hdr-bg-color: transparent/);
+});
+
+test('صورة الخلفية بتغلب لون الخلفية', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_bg_color: '#7a1f3d', header_bg_image: 'https://drive.google.com/thumbnail?id=x&sz=w1200' });
+  renderStoreHeader(document, storage);
+  const box = document.querySelector('#store-line');
+  assert.ok(box.classList.contains('has-bg'));
+  assert.equal(box.classList.contains('has-bgcolor'), false);
 });
