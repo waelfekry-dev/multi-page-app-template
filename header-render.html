@@ -66,8 +66,15 @@
       return height;
     }
 
+    // ?still=1 بيوقف حركات الدخول والخروج واللوب: مفيد للقطات وللصور المصغّرة،
+    // لأن الحركة بتترصد في أول فريم (النص لسه مختفي) فأي لقطة سريعة تطلع فاضية.
+    const STILL = new URLSearchParams(location.search).get('still') === '1';
+
     function draw(raw, meta) {
-      const values = raw && typeof raw === 'object' && raw.header && typeof raw.header === 'object' ? raw.header : raw;
+      let values = raw && typeof raw === 'object' && raw.header && typeof raw.header === 'object' ? raw.header : raw;
+      if (STILL && values && typeof values === 'object') {
+        values = { ...values, header_anim_in: 'none', header_anim_out: 'none', header_anim_loop: 'none', header_anim_loop2: 'none' };
+      }
       if (!values || typeof values !== 'object') {
         say('مفيش إعدادات هيدر جاية للمعاينة.');
         post('hdr-rendered', { height: 0, empty: true });

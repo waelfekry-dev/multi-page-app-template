@@ -1127,7 +1127,7 @@ html.viewer-open body {
 .hdr.hdr-solid-l1 .hdr-line1 .w {
   background-image: none; color: var(--wc, #12204a); -webkit-text-fill-color: var(--wc, #12204a); }
 .hdr.has-bg { background-image: linear-gradient(rgba(18, 32, 74, var(--hdr-ov, .35)), rgba(18, 32, 74, var(--hdr-ov, .35))), var(--hdr-bg-img);
-  background-size: var(--hdr-bg-fit, contain); background-position: center; background-repeat: no-repeat; }
+  background-size: var(--hdr-bg-fit, contain); background-repeat: no-repeat; }
 /* خلفية وسائط: صورة أو GIF متحرك (الحركة من الملف نفسه) */
 .hdr.has-bg-media { background-image: linear-gradient(rgba(18, 32, 74, var(--hdr-ov, .35)), rgba(18, 32, 74, var(--hdr-ov, .35))), var(--hdr-bg-media);
   background-size: var(--hdr-bg-fit, contain); background-position: center; background-repeat: no-repeat; }
