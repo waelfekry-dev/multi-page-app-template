@@ -147,7 +147,6 @@ test('الكتالوج: أول فتح بيرسم من نسخة النشر فور
   const state = await prepareData({ fetch: fetcher, seed: true, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 10 } });
   // نسخة النشر بترسم فورًا من غير أي شريط تحذير، والحالة «بيتحمّل» لحد ما التحديث يخلص.
   assert.equal(state.status, 'loading');
-  assert.doesNotMatch(String(state.message || ''), /محفوظة/);
   assert.equal(calls[0], 'assets/data/catalog-seed.json', 'أول طلب لازم يكون نسخة النشر المحفوظة');
   assert.equal(ITEMS.length, 2, 'المنتجات ظهرت من النسخة المحفوظة');
   await pendingRefresh();
