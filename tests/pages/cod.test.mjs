@@ -67,7 +67,7 @@ test('الدفع عند الاستلام: سبب الفشل بيفضل مكتو�
   const { dom, document, storage } = loadPage('cod.html');
   ready(storage);
   // بنخلي الخدمة ترفض الطلب عشان نشوف الرسالة.
-  await init({ document, storage, load: noLoad, navigate: () => {}, fetchImpl: async () => ({ ok: true, json: async () => ({ ok: false, error: 'الخدمة رفضت الطلب' }) }) });
+  await init({ document, storage, load: noLoad, navigate: () => {}, fetchImpl: serviceReply({ ok: false, error: 'الخدمة رفضت الطلب' }) });
   storage.setItem('demo-app:token', 't'.repeat(64));
   click(dom, document.querySelector('[data-action="confirmPay"]'));
   await new Promise((r) => setTimeout(r, 60));

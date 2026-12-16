@@ -1047,10 +1047,19 @@ html.viewer-open body {
 }
 
 /* شريط الطلبات المتخزنة من غير نت: تنبيه + زرار إرسال بدوسة العميل */
-.outbox-banner { position: fixed; inset-inline: 12px; top: 12px; z-index: 60; box-shadow: var(--shadow, 0 10px 30px rgba(0,0,0,.18)); }
-.outbox-banner .btn { flex: 0 0 auto; }
-.outbox-row { align-items: center; gap: 10px; }
-.outbox-row .btn { flex: 0 0 auto; }
+.outbox-banner { margin: 0 0 12px; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+.outbox-banner .grow { flex: 1 1 100%; min-width: 0; }
+.outbox-row { align-items: stretch; gap: 10px; flex-wrap: wrap; }
+.outbox-row .grow { flex: 1 1 100%; min-width: 0; }
+/* كود الطلب يمين والحالة شمال، والأزرار في سطر لوحدها تحت النص */
+.outbox-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.outbox-head .title { min-width: 0; overflow-wrap: anywhere; }
+.outbox-actions { display: flex; gap: 8px; margin-top: 8px; flex: 1 1 100%; }
+.outbox-actions .btn { flex: 1 1 0; min-width: 0; padding-inline: 10px; }
+.outbox-banner .outbox-actions { margin-top: 0; }
+@media (max-width: 480px) {
+  .outbox-actions .btn { font-size: 12px; }
+}
 .pill.bad { background: color-mix(in srgb, #e5484d 16%, var(--surface)); color: #a32328; }
 .pill.warn { background: color-mix(in srgb, var(--gold) 26%, var(--surface)); color: #7a5600; }
 .pill.muted-pill { background: var(--surface-2); color: var(--muted); }

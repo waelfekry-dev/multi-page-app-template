@@ -5,6 +5,7 @@ import { cartLines, totals, deliveryFee } from './cart.js';
 import { escapeHtml, price, qtyLabel, toast } from '../ui.js';
 import { applyFreshItems, storeInfo, whatsappLink } from '../data/live.js';
 import { priceChangeLines, recheckPrices } from './price-check.js';
+import { catalogConfigured } from '../data/live.js';
 
 // طرق الدفع المعتمدة في المتجر.
 export const PAY_METHODS = {
@@ -321,6 +322,27 @@ export function renderPriceChangeBox(doc, check, options = {}) {
   return box;
 }
 
+// رسالة واضحة لما السعر ما يتأكدش قبل الإرسال (الكتالوج مش متاح).
+export function renderPriceUnknownBox(doc, message) {
+  let box = doc.querySelector('#pay-change');
+  if (!box) {
+    box = doc.createElement('div');
+    box.id = 'pay-change';
+  }
+  box.className = 'summary warn';
+  box.setAttribute('role', 'alert');
+  box.innerHTML = [
+    '<div class="strong" id="pay-change-title">مش قادرين نتأكد من السعر</div>',
+    `<p class="muted small" id="pay-change-line" style="margin:4px 0">${escapeHtml(message || '')}</p>`,
+  ].join('');
+  if (!box.parentElement) {
+    const err = doc.querySelector('#pay-err');
+    const host = err && err.parentElement ? err.parentElement : doc.querySelector('#pay');
+    if (host) host.insertBefore(box, err && err.parentElement ? err : null);
+  }
+  return box;
+}
+
 // الحقول المهمة قبل إعادة رسم الصفحة: رقم المحفظة ورقم التحويل وصورة الإيصال ما يضيعوش.
 function snapshotPayFields(doc) {
   const receiptInput = doc.querySelector('#pay-receipt');
@@ -402,9 +424,27 @@ export function wireConfirmPay(env = {}) {
         receipt = { number: transfer, photo: fromReceipt.photo, name: fromReceipt.name };
       }
     }
+    // أصناف من غير سعر: الرسالة الخاصة بيها أهم من رسالة الكتالوج، وبتظهر الأول.
+    const totalsNow = orderTotals(storage);
+    if (totalsNow.unpriced > 0 && !readPriceAck(storage)) {
+      const unpricedMessage = 'فيه أصناف سعرها لسه ما اتحددش. ارجع لصفحة تأكيد الطلب ووافق على تحديد السعر الأول.';
+      if (err) err.textContent = unpricedMessage;
+      toast(doc, unpricedMessage);
+      return;
+    }
     // ٥) التأكد من السعر والتوفر قبل تسجيل الطلب: بنقرا الكتالوج من جديد.
     // لو حاجة اتغيرت بنوقف هنا ونشرح التغيير، ومفيش طلب بيتسجل بسعر قديم.
     const priceCheck = await recheckPrices(storage, { fetchImpl: inner.fetchImpl, wait: inner.wait });
+    // الكتالوج ما اتقراش: مفيش إرسال من غير ما نتأكد من السعر، إلا لو المتجر مش مضبوط
+    // على كتالوج أصلاً (ساعتها السيرفر هو اللي بيراجع السعر بنفسه).
+    if (!priceCheck.ok && catalogConfigured()) {
+      const offline = inner.online === false
+        || (inner.online === undefined && globalThis.navigator && globalThis.navigator.onLine === false);
+      renderPriceUnknownBox(doc, offline
+        ? 'مفيش نت دلوقتي، فمش قادرين نتأكد من السعر. وصّل النت وأكد الطلب تاني — سلة الطلب زي ما هي.'
+        : 'مش قادر أتأكد من السعر دلوقتي. جرّب تأكد الطلب تاني بعد لحظة.');
+      return;
+    }
     if (priceCheck.ok && priceCheck.blocked.length) {
       renderPriceChangeBox(doc, priceCheck, { blocked: true });
       button.disabled = true;

@@ -36,20 +36,30 @@ export function renderOutboxBanner(doc, storage, env = {}) {
     box = doc.createElement('div');
     box.id = 'outbox-banner';
     box.className = 'banner warn outbox-banner';
-    const host = doc.body || doc.querySelector('main') || doc.documentElement;
-    if (!host) return null;
-    host.appendChild(box);
+    // الشريط جوه التدفق فوق المحتوى: مش ثابت فوق الهيدر عشان ما يغطيهوش على الموبايل.
+    const main = doc.querySelector('main');
+    if (main) main.insertBefore(box, main.firstChild);
+    else {
+      const host = doc.body || doc.documentElement;
+      if (!host) return null;
+      host.insertBefore(box, host.firstChild);
+    }
   }
   const first = entries[0];
   const extra = entries.length > 1 ? ` (وعندك ${entries.length} طلبات متخزنة)` : '';
   const changed = first.status === 'price';
+  const summary = changed
+    ? esc(first.error || changeSummary(first.changes || []))
+    : `<bdi>${esc(first.orderId || '')}</bdi> · ${money(totalOf(first.order))}${extra}`;
   box.innerHTML = [
-    '<span class="grow">',
+    '<div class="grow">',
     `<strong>${changed ? 'السعر اتغير قبل الإرسال' : 'طلبك جاهز للإرسال'}</strong>`,
-    `<span class="muted small" style="display:block">${changed ? esc(first.error || changeSummary(first.changes || [])) : `طلب ${esc(first.orderId || '')} · ${money(totalOf(first.order))}${extra}`}</span>`,
-    '</span>',
+    `<span class="muted small" style="display:block">${summary}</span>`,
+    '</div>',
+    '<div class="outbox-actions">',
     `<button class="btn btn-primary btn-sm" type="button" id="outbox-send" data-outbox-key="${esc(first.key)}" data-confirm="${changed ? '1' : '0'}">${changed ? 'موافق، ابعت' : 'إرسال الطلب'}</button>`,
     `<button class="btn btn-ghost btn-sm" type="button" id="outbox-delete" data-outbox-delete="${esc(first.key)}">حذف</button>`,
+    '</div>',
     '<span id="outbox-banner-note" class="small warn-text" style="flex-basis:100%"></span>',
   ].join('');
   if (!box.__wired) {
@@ -97,12 +107,13 @@ function runDelete(doc, storage, key, env, after) {
   return { ok: removed };
 }
 
-// تأكيد افتراضي: نافذة المتصفح لو موجودة، وإلا بنعتبر الدوسة نفسها موافقة.
+// تأكيد افتراضي: نافذة المتصفح. لو مش متاحة (متجر بيمنعها) مفيش حذف خالص —
+// الأمان هنا إن الطلب ما يتمسحش بالغلط.
 function defaultConfirm() {
   try {
     if (typeof globalThis.confirm === 'function') return globalThis.confirm('تحذف الطلب ده؟ مش هيتبعت للمحل.');
   } catch (error) { /* مش مدعوم */ }
-  return true;
+  return false;
 }
 
 async function runSend(doc, storage, key, confirmed, env, after) {
@@ -138,11 +149,15 @@ export function renderOutboxList(doc, storage, container, env = {}) {
     card.className = 'list-row outbox-row';
     card.dataset.outboxKey = entry.key;
     card.innerHTML = [
-      `<span class="grow"><span class="title">${esc(entry.orderId || 'طلب')}</span>`,
-      `<span class="muted small" style="display:block">${money(totalOf(entry.order))} · ${esc(status)}${entry.error ? ` — ${esc(entry.error)}` : ''}</span></span>`,
-      `<span class="pill ${cls}">${esc(status)}</span>`,
+      '<div class="grow">',
+      `<div class="outbox-head"><span class="title"><bdi>${esc(entry.orderId || 'طلب')}</bdi></span>`,
+      `<span class="pill ${cls}">${esc(status)}</span></div>`,
+      `<span class="muted small" style="display:block">${money(totalOf(entry.order))}${entry.error ? ` — ${esc(entry.error)}` : ''}</span>`,
+      '</div>',
+      '<div class="outbox-actions">',
       `<button class="btn btn-primary btn-sm" type="button" data-outbox-send="${esc(entry.key)}" data-confirm="${entry.status === 'price' ? '1' : '0'}">${entry.status === 'price' ? 'موافق، ابعت' : entry.status === 'failed' ? 'حاول تاني' : 'إرسال الطلب'}</button>`,
       `<button class="btn btn-ghost btn-sm" type="button" data-outbox-delete="${esc(entry.key)}" aria-label="حذف الطلب">حذف</button>`,
+      '</div>',
     ].join('');
     container.appendChild(card);
   });
@@ -181,9 +196,14 @@ export function renderOutboxList(doc, storage, container, env = {}) {
 
 // مراجعة الحالة (بدون إرسال) وتحديث الشريط/القائمة.
 export async function refreshOutboxView(doc, storage, env = {}) {
+  const paint = () => {
+    renderOutboxBanner(doc, storage, env);
+    const list = doc ? doc.querySelector('#outbox-list') : null;
+    if (list) renderOutboxList(doc, storage, list, env);
+  };
+  // بنرسم فوراً من اللي متخزن على الجهاز، وبعدين نراجع الأسعار ونرسم تاني.
+  paint();
   try { await checkOutbox({ ...env, storage }); } catch (error) { /* المراجعة اختيارية */ }
-  renderOutboxBanner(doc, storage, env);
-  const list = doc ? doc.querySelector('#outbox-list') : null;
-  if (list) renderOutboxList(doc, storage, list, env);
+  paint();
   return true;
 }

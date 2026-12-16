@@ -184,3 +184,18 @@ test('الصندوق الصادر: العميل يقدر يحذف الطلب ا�
   assert.equal(readOutbox(storage).length, 0, 'الطلب ما اتمسحش');
   assert.equal(list.hidden, true);
 });
+
+test('الصندوق الصادر: لو مفيش تأكيد متاح، الحذف مابيحصلش', () => {
+  const { document, storage } = loadPage('orders.html');
+  queueOrder(storage, { order, payload });
+  const list = document.querySelector('#outbox-list');
+  const saved = globalThis.confirm;
+  globalThis.confirm = undefined;
+  try {
+    renderOutboxList(document, storage, list, {});
+    list.querySelector('[data-outbox-delete]').click();
+    assert.equal(readOutbox(storage).length, 1, 'اتمسح من غير تأكيد متاح');
+  } finally {
+    globalThis.confirm = saved;
+  }
+});
