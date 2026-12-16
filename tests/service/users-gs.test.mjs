@@ -646,3 +646,109 @@ test('مدة الجلسة على الخادم مطابقة لمدة الجلسة
   assert.ok(match, 'مدة صلاحية التوكن مش واضحة في users.gs');
   assert.equal(Number(match[1]), SESSION_DAYS, 'مدة الجلسة على الخادم لازم تساوي SESSION_DAYS');
 });
+
+/* ===== ١٣) هيدر المتجر (محرر الهيدر) ===== */
+
+test('header.get مفتوح للعميل وبيرجع إعدادات الهيدر من تبويب الإعدادات', () => {
+  const service = serviceWith({
+    settings: {
+      delivery_fee: '20',
+      header_line1: 'حلويات روز ميت الديبه',
+      header_font: 'tajawal',
+      header_size: '26',
+    },
+  });
+  const result = service.run('headerGet', {});
+  assert.equal(result.ok, true);
+  assert.equal(result.header.header_line1, 'حلويات روز ميت الديبه');
+  assert.equal(result.header.header_font, 'tajawal');
+  assert.equal(result.header.header_line2, '', 'المفاتيح الغايبة بترجع فاضية');
+});
+
+test('إجراءات الهيدر متوصلة في الرابط: header.get مفتوح و header.save محتاج مالك', () => {
+  const service = serviceWith();
+  const open = JSON.parse(service.context.handle(null, { action: 'header.get' }).getContent());
+  assert.equal(open.ok, true);
+  const denied = JSON.parse(service.context.handle(null, { action: 'header.save', header_line1: 'اسم من حد غريب' }).getContent());
+  assert.equal(denied.ok, false);
+  assert.equal(service.run('headerGet', {}).header.header_line1, '');
+});
+
+test('header.save من غير مالك بيترفض ومش بيكتب حاجة', () => {
+  const service = serviceWith();
+  const result = service.run('headerSave', { header_line1: 'اسم من حد غريب' });
+  assert.equal(result.ok, false);
+  const read = service.run('headerGet', {});
+  assert.equal(read.header.header_line1, '');
+});
+
+test('header.save بتوكن المالك بيكتب في تبويب الإعدادات ويرجع القيم', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const result = service.run('headerSave', {
+    token,
+    header_line1: 'حلويات روز ميت الديبه',
+    header_line2: 'عام سعيد ٢٠٢٧',
+    header_font: 'changa',
+    header_size: '28',
+    header_line1_color: '#ffd36a',
+    header_line1_colors: '#ff0000,#00ff00',
+    header_typing: 'off',
+    header_typing_speed: '120',
+    header_wave: 'off',
+    header_sparkle: 'on',
+    header_ornament: 'off',
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.header.header_line1, 'حلويات روز ميت الديبه');
+  assert.equal(result.header.header_font, 'changa');
+  assert.equal(result.header.header_size, '28');
+  assert.equal(result.header.header_typing, 'off');
+  assert.equal(result.header.header_wave, 'off');
+  assert.equal(result.header.header_ornament, 'off');
+  assert.equal(result.header.header_line1_colors, '#ff0000,#00ff00');
+  assert.ok(result.header.header_updated, 'وقت الحفظ بيتسجل');
+
+  // القراءة من الشيت نفسه (مش من رد الحفظ).
+  assert.equal(service.run('headerGet', {}).header.header_line1, 'حلويات روز ميت الديبه');
+
+  // الحفظ التاني بيحدّث نفس الصفوف، ما بيكرّرهاش.
+  const again = service.run('headerSave', { token, header_line1: 'اسم تاني' });
+  assert.equal(again.ok, true);
+  const sheet = service.book.getSheetByName('الإعدادات');
+  const keys = sheet.data.slice(1).map((row) => row[0]);
+  assert.equal(new Set(keys).size, keys.length, 'مفيش مفاتيح مكررة');
+});
+
+test('header.save بينضف القيم البايظة قبل ما تكتب في الشيت', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const result = service.run('headerSave', {
+    token,
+    header_line1: '   اسم   المتجر  ',
+    header_font: 'comic-sans',
+    header_size: '900',
+    header_line1_color: 'red',
+    header_typing_speed: '5',
+    header_wave: 'يمكن',
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.header.header_line1, 'اسم المتجر');
+  assert.equal(result.header.header_font, 'cairo');
+  assert.equal(result.header.header_size, '44');
+  assert.equal(result.header.header_line1_color, '#ffd36a');
+  assert.equal(result.header.header_typing_speed, '30');
+  assert.equal(result.header.header_wave, 'on');
+});
+
+test('header.save مش بيلمس باقي إعدادات المتجر، والنص بيطلع آمن في الشيت', () => {
+  const service = serviceWith({ settings: { delivery_fee: '20' } });
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const result = service.run('headerSave', { token, header_line1: '=HYPERLINK("http://x")' });
+  assert.equal(result.ok, true, result.error);
+  const sheet = service.book.getSheetByName('الإعدادات');
+  const map = {};
+  sheet.data.slice(1).forEach((row) => { if (row[0]) map[row[0]] = row[1]; });
+  assert.equal(map.delivery_fee, '20', 'سعر التوصيل ما اتغيّرش');
+  assert.ok(String(map.header_line1).startsWith("'"), 'النص اللي بيبدأ بـ= بيتسبق بعلامة');
+});

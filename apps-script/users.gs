@@ -81,7 +81,8 @@ var GET_ACTIONS = {
   'catalog': 1, 'catalog.all': 1, 'items.list': 1, 'items': 1, 'products.list': 1, 'products': 1, 'listItems': 1,
   'categories.list': 1, 'categories': 1, 'listCategories': 1,
   'offers.list': 1, 'offers': 1, 'listOffers': 1, 'ads.list': 1, 'ads': 1, 'listAds': 1,
-  'settings.get': 1, 'settings': 1, 'getSettings': 1, 'store.settings': 1
+  'settings.get': 1, 'settings': 1, 'getSettings': 1, 'store.settings': 1,
+  'header.get': 1, 'header': 1, 'getHeader': 1
 };
 
 function getNeedsPost(params) {
@@ -132,6 +133,9 @@ function handle(e, params) {
     else if (action === 'offers.list' || action === 'offers' || action === 'listOffers') result = catalogSlice('offers', params);
     else if (action === 'ads.list' || action === 'ads' || action === 'listAds') result = catalogSlice('ads', params);
     else if (action === 'settings.get' || action === 'settings' || action === 'getSettings' || action === 'store.settings') result = catalogSlice('settings', params);
+    // هيدر المتجر: قراءة مفتوحة للعميل، وحفظ للمالك بس.
+    else if (action === 'header.get' || action === 'header' || action === 'getHeader') result = headerGet(params);
+    else if (action === 'header.save' || action === 'saveHeader') result = headerSave(params);
     else if (action === 'myOrders') result = myOrders(params);
     else if (action === 'order.get' || action === 'order') result = orderGet(params);
     else if (action === 'myNotifications') result = myNotifications(params);
@@ -1438,6 +1442,131 @@ function settingsMap() {
     if (key) map[key] = value;
   });
   return map;
+}
+
+// ===== هيدر المتجر (محرر الهيدر في تطبيق المالك) =====
+// الإعدادات بتتحفظ في تبويب «الإعدادات» (مفتاح/قيمة) زي باقي إعدادات المتجر،
+// والمتجر بيقراها من هنا. أي قيمة مش مفهومة بترجع للافتراضي بدل ما تكسر الشكل.
+var HEADER_SHEET = 'الإعدادات';
+var HEADER_FONTS = ['cairo', 'tajawal', 'almarai', 'changa', 'reemkufi', 'lalezar', 'amiri'];
+var HEADER_KEYS = ['header_line1', 'header_line2', 'header_font', 'header_size',
+  'header_line1_color', 'header_line2_color', 'header_line1_colors', 'header_line2_colors',
+  'header_typing', 'header_typing_speed', 'header_wave', 'header_sparkle', 'header_ornament', 'header_updated'];
+
+function headerSheet_() {
+  var book = bookOf();
+  var tab = book.getSheetByName(HEADER_SHEET);
+  if (!tab) {
+    tab = book.insertSheet(HEADER_SHEET);
+    tab.appendRow(['المفتاح', 'القيمة']);
+  }
+  if (tab.getLastRow() === 0) tab.appendRow(['المفتاح', 'القيمة']);
+  return tab;
+}
+
+// قراءة إعدادات الهيدر من الشيت زي ما هي (القيم الغايبة بترجع فاضية).
+function headerRead_() {
+  var map = settingsMap();
+  var out = {};
+  for (var i = 0; i < HEADER_KEYS.length; i += 1) {
+    var key = HEADER_KEYS[i];
+    out[key] = map[key] === undefined ? '' : String(map[key]);
+  }
+  return out;
+}
+
+function headerLine_(value) {
+  var text = String(value == null ? '' : value)
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.slice(0, 40);
+}
+
+function headerHex_(value, fallback) {
+  var raw = String(value == null ? '' : value).trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(raw) ? raw : fallback;
+}
+
+function headerColors_(value) {
+  var parts = String(value == null ? '' : value).split(',');
+  var out = [];
+  for (var i = 0; i < parts.length && out.length < 12; i += 1) {
+    var raw = parts[i].trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(raw)) out.push(raw);
+  }
+  return out.join(',');
+}
+
+function headerNumber_(value, min, max, fallback) {
+  var raw = String(value == null ? '' : value).replace(/[^0-9.-]/g, '');
+  var number = Number(raw);
+  if (!raw || !isFinite(number)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(number)));
+}
+
+function headerFlag_(value, fallback) {
+  var raw = String(value == null ? '' : value).trim().toLowerCase();
+  if (raw === 'on' || raw === '1' || raw === 'true' || raw === 'شغال') return 'on';
+  if (raw === 'off' || raw === '0' || raw === 'false' || raw === 'مقفول') return 'off';
+  return fallback;
+}
+
+// توحيد القيم الجاية من المحرر قبل ما تتكتب في الشيت.
+function headerValues_(params) {
+  var font = String(params.header_font == null ? '' : params.header_font).trim().toLowerCase();
+  if (HEADER_FONTS.indexOf(font) < 0) font = 'cairo';
+  return {
+    header_line1: headerLine_(params.header_line1),
+    header_line2: headerLine_(params.header_line2),
+    header_font: font,
+    header_size: String(headerNumber_(params.header_size, 18, 44, 24)),
+    header_line1_color: headerHex_(params.header_line1_color, '#ffd36a'),
+    header_line2_color: headerHex_(params.header_line2_color, '#fff3c4'),
+    header_line1_colors: headerColors_(params.header_line1_colors),
+    header_line2_colors: headerColors_(params.header_line2_colors),
+    header_typing: headerFlag_(params.header_typing, 'on'),
+    header_typing_speed: String(headerNumber_(params.header_typing_speed, 30, 200, 90)),
+    header_wave: headerFlag_(params.header_wave, 'on'),
+    header_sparkle: headerFlag_(params.header_sparkle, 'on'),
+    header_ornament: headerFlag_(params.header_ornament, 'on')
+  };
+}
+
+/** قراءة إعدادات الهيدر: نصوص وألوان المتجر بس — مفيش أي بيانات عملاء، عشان كده مفتوحة. */
+function headerGet() {
+  return { ok: true, header: headerRead_() };
+}
+
+/** حفظ إعدادات الهيدر: للمالك بس (توكن مالك أو رمز المالك). */
+function headerSave(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var values = headerValues_(params);
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var tab = headerSheet_();
+    var last = tab.getLastRow();
+    var width = Math.max(tab.getLastColumn(), 2);
+    var rows = last >= 2 ? tab.getRange(2, 1, last - 1, width).getValues() : [];
+    var at = {};
+    for (var i = 0; i < rows.length; i += 1) {
+      var key = String(rows[i][0] || '').trim();
+      if (key) at[key] = i + 2;
+    }
+    var now = new Date().toISOString();
+    for (var k = 0; k < HEADER_KEYS.length; k += 1) {
+      var name = HEADER_KEYS[k];
+      var value = name === 'header_updated' ? now : values[name];
+      if (value === undefined) continue;
+      var row = at[name];
+      if (row) tab.getRange(row, 1, 1, 2).setValues([[cellText(name), cellText(value)]]);
+      else tab.appendRow([cellText(name), cellText(value)]);
+    }
+    SpreadsheetApp.flush();
+    return { ok: true, header: headerRead_() };
+  } finally { lock.releaseLock(); }
 }
 
 function driverPhone() {

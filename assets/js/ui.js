@@ -8,6 +8,8 @@ import { dataSourceState, isDemoItem, onSettingsApplied, prepareData, renderData
 import { refreshOutboxView } from './pages/outbox-view.js';
 import { refreshNow, wirePullToRefresh } from './refresh.js';
 import { celebrate } from './fx.js';
+import { headerConfig, refreshHeader } from './data/header.js';
+import { ensureHeaderFont, renderHeaderCard } from './header-render.js';
 
 // صفحات مش بتقرا الكتالوج بنفسها: ريلها بيتصلح بعد ما الكتالوج يتحمّل.
 const RAIL_REFRESH_PAGES = new Set([
@@ -434,12 +436,32 @@ export function renderBrand(doc) {
 }
 
 // اسم المتجر والجملة تحته تحت الهيدر في الرئيسية (الهيدر بيفضل للوجو عشان الزراير متتزحمش).
-export function renderStoreHeader(doc) {
+export function renderStoreHeader(doc, storage = lastStorage) {
   if (doc) lastRenderedDoc = doc;
   const main = doc.querySelector('main');
   if (!main) return false;
   const info = storeInfo();
   const existing = doc.querySelector('#store-line');
+  // إعدادات الهيدر من تبويب «الإعدادات»: لو فيها نص، الهيدر بيترسم بيها.
+  // لو فاضية أو بايظة، بنكمل بنفس التصميم اللي كان شغال من غير أي تغيير.
+  const header = headerConfig(storage);
+  if (header.enabled) {
+    // نفس الإعدادات = نفس الكارت: مفيش إعادة رسم، عشان حركة الكتابة ما تبدأش من الأول
+    // كل ما إعدادات المتجر توصل أو الصفحة تتحدّث.
+    const stamp = JSON.stringify(header);
+    if (existing && existing.classList.contains('hdr') && existing.dataset.hdr === stamp) {
+      ensureHeaderFont(doc, header);
+      return true;
+    }
+    const card = renderHeaderCard(doc, header);
+    card.dataset.hdr = stamp;
+    ensureHeaderFont(doc, header);
+    if (existing) existing.replaceWith(card);
+    else main.insertBefore(card, main.firstChild);
+    return true;
+  }
+  // مفيش إعدادات: بنشيل لينك الخط لو كان محمّل من قبل، عشان مفيش تحميل زيادة.
+  ensureHeaderFont(doc, header);
   // سطر الاسم بيظهر بس لما يكون فيه اسم متسجل فعلًا في الإعدادات.
   // ممنوع نعرض الاسم الاحتياطي («روز سويتس») للعميل قبل ما البيانات توصل.
   if (!info.nameFromSettings || !info.name) {
@@ -478,14 +500,32 @@ export function renderStoreHeader(doc) {
 // روابط التواصل: بتتظبط من الإعدادات، ولو مفتاح فاضي العنصر بيختفي.
 // الإعدادات وصلت بعد الرسم الأول: بنعيد رسم اللوجو والاسم فورًا من غير تنقّل.
 let lastRenderedDoc = null;
+let lastStorage = null;
 onSettingsApplied(() => {
   const doc = lastRenderedDoc || globalThis.document;
   if (!doc || !doc.querySelector) return;
   try {
     renderBrand(doc);
-    renderStoreHeader(doc);
+    renderStoreHeader(doc, lastStorage);
   } catch (error) { /* الرسم الأولي كفاية */ }
 });
+
+// تحديث إعدادات الهيدر في الخلفية: الرسم بيحصل فورًا من آخر نسخة محفوظة على الجهاز،
+// والطلب بيروح للسيرفر بعد كده وبيعيد الرسم بس لو الإعدادات اتغيّرت فعلًا.
+export function refreshStoreHeader(doc = lastRenderedDoc, storage = lastStorage) {
+  const view = doc && doc.defaultView;
+  if (!view || typeof view.fetch !== 'function') return null;
+  const before = JSON.stringify(headerConfig(storage));
+  const run = refreshHeader({ storage, fetchImpl: view.fetch.bind(view) })
+    .then((result) => {
+      if (!result || !result.ok || result.cached) return result;
+      if (JSON.stringify(result.config) === before) return result;
+      try { renderStoreHeader(doc, storage); } catch (error) { /* الرسم القديم كفاية */ }
+      return result;
+    })
+    .catch(() => null);
+  return run;
+}
 
 export function wireSocial(doc) {
   const block = doc.querySelector('.social-block');
@@ -670,6 +710,7 @@ export function watchNetwork(doc) {
 
 export function boot(doc, storage, pageId, options = {}) {
   if (doc) lastRenderedDoc = doc;
+  if (storage) lastStorage = storage;
   if (doc && doc.documentElement) doc.documentElement.dataset.ready = '1';
   watchKeyboard(doc);
   watchNetwork(doc);
@@ -689,9 +730,13 @@ export function boot(doc, storage, pageId, options = {}) {
   }
   setActiveNav(doc, pageId);
   renderBrand(doc);
-  renderStoreHeader(doc);
+  // صفحات المالك (زي محرر الهيدر) مش محتاجة هيدر المتجر ولا عمود التصنيفات فوق الشغل نفسه.
+  if (options.storeHeader !== false) {
+    renderStoreHeader(doc, storage);
+    refreshStoreHeader(doc, storage);
+  }
   wireSocial(doc);
-  renderRail(doc, pageId, options.categoryId || '');
+  if (options.rail !== false) renderRail(doc, pageId, options.categoryId || '');
   // الصفحات اللي مش بتقرا الكتالوج بنفسها (الإعدادات، حذف البيانات، مسح الكاش) كانت بترسم
   // أقسام القالب في الريل. بنحمّل الكتالوج هنا ونعيد رسم الريل لو الأقسام اتغيّرت.
   // الصفحات اللي بتحمّل الكتالوج بنفسها (الرئيسية والأقسام...) مش محتاجة ده خالص.

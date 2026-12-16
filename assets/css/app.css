@@ -1107,6 +1107,26 @@ html.viewer-open body {
   background: radial-gradient(circle, #fff 0%, rgba(255, 211, 106, .9) 45%, rgba(255, 211, 106, 0) 70%);
   animation: brandTwinkle 3s ease-in-out infinite; }
 @keyframes brandSheen { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
+
+/* ===== هيدر المتجر من إعدادات المالك (محرر الهيدر) ===== */
+/* نفس كارت الهيدر، بس الخط والحجم وألوان الكلمات بقت من تبويب «الإعدادات».
+   الحركات (لمعة / كتابة حرف حرف / موجة) بتتحسب لكل كلمة في الكود وتتحط على العنصر نفسه،
+   فكل مفتاح بيتحكم في حركته لوحده، والمعاينة في المحرر بتستخدم نفس الحساب بالظبط. */
+.hdr { font-family: var(--hdr-font, "Cairo", "Noto Sans Arabic", system-ui, sans-serif); }
+.hdr .store-title { row-gap: 2px; }
+/* الكلمات بتلف على سطر تاني بدل ما تتقص عند حافة الكارت (min-width: 0 بتسمح للعنصر يقصر) */
+.hdr .hdr-line1 { font-size: var(--hdr-size, 24px); flex: 0 1 auto; min-width: 0; }
+.hdr .hdr-line1 .w { --wc: #ffd36a; --wc2: #fff8dc; color: transparent;
+  background-image: linear-gradient(100deg, var(--wc) 0%, var(--wc2) 45%, var(--wc) 100%);
+  background-size: 240% 100%; -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 1px 5px rgba(0, 0, 0, .28)); }
+.hdr .hdr-line2 { display: block; margin-top: 4px; font-size: calc(var(--hdr-size, 24px) * .56);
+  font-weight: 800; letter-spacing: .3px; line-height: 1.7; color: var(--hdr-c2, #fff3c4); }
+.hdr .hdr-line2 .w2 { display: inline-block; margin-inline-start: 5px; color: var(--wc, #fff3c4); }
+.hdr .hdr-line2 .w2:first-child { margin-inline-start: 0; }
+/* الزخرفة (النجمتين والإطار الذهبي) بتتقفل من الإعدادات */
+.hdr.is-plain::before, .hdr.is-plain::after { display: none; }
+.hdr.is-plain .orn { display: none; }
 /* الكتابة حرف حرف: القص من ناحية اليمين (اتجاه العربي) بخطوات بعدد حروف الكلمة */
 @keyframes wordType { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
 /* موجة البحر: طلوع ونزول ناعم متصل بنفس الشكل لكل الكلمات وبفرق بسيط بينهم */
@@ -1122,6 +1142,8 @@ html.viewer-open body {
 }
 @media (prefers-reduced-motion: reduce) {
   .store-line--festive .store-name .w { animation: none; clip-path: none; background-position: 30% 50%; }
+  /* الهيدر القابل للتخصيص بيحط الحركة على العنصر نفسه، فلازم !important عشان يوقفها */
+  .hdr .hdr-line1 .w { animation: none !important; clip-path: none !important; }
   .store-line--festive .season-line { animation: none; opacity: 1; }
   .store-line--festive .season-line .yr { animation: none; }
   .brand-spark, .store-line--festive .orn { animation: none; opacity: .55; }
@@ -1130,3 +1152,26 @@ html.viewer-open body {
 
 /* سطر هادي لوقت آخر تحديث: مفيش لون تحذير ولا زرار، عشان أول زائر مايتوسمش */
 .data-source-note { margin: 6px 2px 0; font-size: 11.5px; color: var(--muted); text-align: center; }
+
+/* ===== محرر الهيدر (للمالك) ===== */
+.he-preview-wrap { display: flex; align-items: flex-start; justify-content: center; overflow: hidden; padding: 6px 0 2px; }
+.he-phone { width: 390px; flex: 0 0 390px; transform-origin: top center; }
+.he-phone .store-line { margin: 0; }
+.he-hint { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+.he-fonts { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; }
+.he-font { flex: 0 0 auto; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+  border-radius: 14px; padding: 9px 16px; font-size: 17px; font-weight: 700; box-shadow: var(--shadow-soft); }
+.he-font.is-on { border-color: var(--gold); background: var(--gold-soft); color: var(--gold-ink);
+  box-shadow: 0 0 0 2px rgba(240, 169, 44, .25); }
+.he-words { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.he-word { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); }
+.he-word b { font-weight: 800; color: var(--ink); font-size: 12px; max-width: 86px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.he-word input[type="color"] { width: 36px; height: 32px; padding: 0; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); }
+.he-range { display: flex; align-items: center; gap: 10px; }
+.he-range input[type="range"] { flex: 1; accent-color: var(--gold); }
+.he-range output { font-weight: 800; font-size: 13px; min-width: 56px; text-align: center; }
+.he-actions { display: grid; gap: 10px; margin-top: 16px; }
+.he-status { font-size: 13px; font-weight: 800; margin-top: 10px; min-height: 20px; }
+.he-status.ok { color: var(--green); }
+.he-status.err { color: var(--danger); }
+.he-guard { text-align: center; padding: 28px 8px; }
