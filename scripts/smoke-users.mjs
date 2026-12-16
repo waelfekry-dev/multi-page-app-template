@@ -65,6 +65,19 @@ function record(step, ok, detail) {
   return ok;
 }
 
+// الصنف اللي الفحص بيطلب بيه: أول صنف متاح وسعره معروف في الكتالوج.
+// (صنف ثابت بالكود بيفشّل الفحص كذب لما صاحب المحل يوقف الصنف ده.)
+async function pickItem() {
+  const list = await post({ action: 'items.list' });
+  const items = Array.isArray(list.items) ? list.items : [];
+  const usable = items.filter((row) => {
+    const available = String(row.available == null ? '' : row.available).trim().toLowerCase();
+    const price = Number(String(row.price == null ? '' : row.price).replace(/[^0-9.]/g, ''));
+    return (available === '1' || available === 'true') && Number.isFinite(price) && price > 0;
+  });
+  return usable[0] || null;
+}
+
 try {
   if (expectedBuild) {
     const info = await post({ action: 'version.info' });
@@ -88,18 +101,24 @@ try {
   }
 
   const token = login.token || signup.token;
+  const item = await pickItem();
+  if (!item) {
+    record('٣. إنشاء طلب', false, 'مفيش ولا صنف متاح بسعر معروف في الكتالوج — ده حالة بيانات مش عطل في الكود');
+    rollbackHint('الفحص محتاج صنف واحد متاح على الأقل');
+    process.exit(1);
+  }
   const order = await post({
     action: 'createOrder',
     token,
     id: orderId,
-    items: JSON.stringify([{ id: '1', qty: 1 }]),
+    items: JSON.stringify([{ id: String(item.code), qty: 1 }]),
     payment: 'cod',
     customer_name: 'فحص نشر',
     customer_phone: phone,
     city: 'كفر الشيخ',
     address: 'فحص',
   });
-  if (!record('٣. إنشاء طلب', order.ok === true, order.error || order.id || '')) {
+  if (!record('٣. إنشاء طلب', order.ok === true, order.error || `${order.id || ''} (صنف: ${item.name || item.code})`)) {
     rollbackHint('إنشاء الطلب مش شغال');
     process.exit(1);
   }
