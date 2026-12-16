@@ -37,6 +37,8 @@ build_stage() {
   cp "$MANIFEST" "$STAGE/appsscript.json"
   # بصمة البناء: نفس البصمة اللي الفحص بيتأكد منها بعد النشر.
   sed "s/var BUILD_ID = '[^']*';/var BUILD_ID = '$sha';/" "$SOURCE" > "$STAGE/$REMOTE_FILE_NAME"
+  # صفحة معاينة الهيدر بتترفع مع نفس المشروع (بتتقدّم من ?page=header-render)
+  cp "$ROOT/apps-script/header-render.html" "$STAGE/header-render.html"
   printf '{\n  "scriptId": "%s",\n  "rootDir": "%s"\n}\n' "$SCRIPT_ID" "$STAGE" > "$ROOT/.clasp.json"
   echo "$sha"
 }

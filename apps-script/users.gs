@@ -97,6 +97,13 @@ function getNeedsPost(params) {
 
 function doGet(e) {
   var params = (e && e.parameter) || {};
+  // صفحة معاينة الهيدر: نفس ملف الرسم اللي المتجر بيستخدمه، متقدّمة من نفس الخدمة
+  // (مش محتاجة GitHub Pages). بتاخد الإعدادات من ?settings=<json> أو من postMessage.
+  if (String(params.page || '') === 'header-render') {
+    return HtmlService.createHtmlOutputFromFile('header-render')
+      .setTitle('معاينة هيدر المتجر')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
   var action = String(params.action || '');
   if (!GET_ACTIONS[action] || getNeedsPost(params)) {
     return ContentService.createTextOutput(JSON.stringify({
