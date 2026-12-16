@@ -152,7 +152,9 @@
         return;
       }
       if (urlParam) { fromUrl(urlParam, { source: 'query-url' }); return; }
-      if (wantLive) { fromUrl(`${LIVE_SERVICE}?action=header.get`, { source: 'live' }); }
+      // من غير أي باراميتر: بنعرض الهيدر الحالي من الخدمة، فالصفحة ما تفضلش بيضا
+      // لما تفتح لوحدها أو من متصفح عادي. التطبيق يقدر يبعث إعدادات غير محفوظة بعد كده.
+      fromUrl(`${LIVE_SERVICE}?action=header.get`, { source: wantLive ? 'live' : 'live-default' });
     });
   </script>
 </body>
