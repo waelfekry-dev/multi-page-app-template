@@ -1,4 +1,4 @@
-import { EGYPT_PHONE, readDelivery, readSession, readSessionToken, setUserName, setUserPhone, signIn, writeDelivery } from '../store.js';
+import { EGYPT_PHONE, isLocalUser, readDelivery, readSession, readSessionToken, setUserName, setUserPhone, signIn, writeDelivery } from '../store.js';
 import { updateProfileRequest, usersApiEnabled } from '../data/users-api.js';
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
@@ -66,6 +66,14 @@ export function saveProfile(env = {}) {
   const session = readSession(storage);
   clearErrors(doc);
   if (!session) return { ok: false, errors: { session: 'مش مسجل الدخول' } };
+  // حساب على الخدمة من غير توكن (جلسة قديمة): ممنوع نعدّل بيانات الجهاز ونقول «اتحفظ».
+  // بنطلب تسجيل دخول جديد عشان البيانات تتحفظ على الحساب الحقيقي.
+  if (usersApiEnabled() && !readSessionToken(storage) && !isLocalUser(storage, session.phone)) {
+    const message = 'لازم تسجّل الدخول تاني عشان نحفظ بياناتك على حسابك.';
+    const blocked = fail(doc, 'phone', message);
+    if (!env.onDone) navigate(`login.html?next=${encodeURIComponent('edit-profile.html')}`);
+    return { ...blocked, reason: 'auth' };
+  }
   const remote = saveProfileRemote({ ...env, document: doc, storage, navigate });
   if (remote) return remote;
   const name = value(doc, '#f-name');

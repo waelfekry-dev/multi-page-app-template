@@ -1,0 +1,210 @@
+// اختبار أوفلاين حقيقي في Chrome: بينزّل الموقع محلياً، يستنى الـservice worker يخزّن الملفات،
+// بعدين يقطع النت فعلياً (CDP offline) ويتأكد إن صفحة ما اتزارتش قبل كده بتفتح،
+// وإن الطلب المتخزن بيظهر «مش متبعت» ومفيش إرسال لوحده.
+import { spawn } from 'node:child_process';
+import { readFile, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+const PORT = Number(process.env.PORT || 8099);
+const DEBUG_PORT = Number(process.env.DEBUG_PORT || 9333);
+const BASE = `http://127.0.0.1:${PORT}`;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitFor(fn, { timeout = 20000, interval = 250, label = 'شرط' } = {}) {
+  const started = Date.now();
+  let last = null;
+  while (Date.now() - started < timeout) {
+    try {
+      const value = await fn();
+      if (value) return value;
+      last = value;
+    } catch (error) { last = error; }
+    await sleep(interval);
+  }
+  throw new Error(`انتهى الوقت وأنا مستني ${label} (آخر نتيجة: ${String(last)})`);
+}
+
+function cdp(url) {
+  const ws = new WebSocket(url);
+  let nextId = 1;
+  const pending = new Map();
+  const listeners = [];
+  ws.addEventListener('message', (event) => {
+    const data = JSON.parse(String(event.data));
+    if (data.id && pending.has(data.id)) {
+      const { resolve, reject } = pending.get(data.id);
+      pending.delete(data.id);
+      if (data.error) reject(new Error(data.error.message || 'cdp error'));
+      else resolve(data.result);
+      return;
+    }
+    if (data.method) listeners.forEach((fn) => fn(data));
+  });
+  const ready = new Promise((resolve, reject) => {
+    ws.addEventListener('open', () => resolve());
+    ws.addEventListener('error', (error) => reject(error));
+  });
+  return {
+    ready,
+    send(method, params = {}, sessionId) {
+      const id = nextId++;
+      const payload = { id, method, params };
+      if (sessionId) payload.sessionId = sessionId;
+      return new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        ws.send(JSON.stringify(payload));
+      });
+    },
+    on(fn) { listeners.push(fn); },
+    close() { try { ws.close(); } catch { /* مقفول */ } },
+  };
+}
+
+async function main() {
+  const manifest = JSON.parse(await readFile(new URL('../assets/sw-manifest.json', import.meta.url), 'utf8'));
+  const profile = await mkdtemp(path.join(tmpdir(), 'rose-offline-'));
+  const server = spawn('node', ['scripts/serve.mjs'], { env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
+  const chrome = spawn('google-chrome', [
+    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    `--user-data-dir=${profile}`, `--remote-debugging-port=${DEBUG_PORT}`, 'about:blank',
+  ], { stdio: 'ignore' });
+
+  const cleanup = () => { try { chrome.kill('SIGKILL'); } catch { /* مات */ } try { server.kill('SIGKILL'); } catch { /* مات */ } };
+  const report = { steps: [], ok: false };
+  try {
+    const version = await waitFor(async () => {
+      const response = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`);
+      if (!response.ok) return null;
+      return response.json();
+    }, { label: 'تشغيل كروم', timeout: 30000 });
+    const browser = cdp(version.webSocketDebuggerUrl);
+    await browser.ready;
+    const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true });
+    const send = (method, params) => browser.send(method, params, sessionId);
+    await send('Page.enable');
+    await send('Runtime.enable');
+    await send('Network.enable');
+
+    const evaluate = async (expression) => {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'استثناء في الصفحة');
+      return result.result.value;
+    };
+    const goto = async (url) => {
+      await send('Page.navigate', { url });
+      await waitFor(async () => {
+        try { return await evaluate('document.readyState === "complete"'); } catch { return false; }
+      }, { label: `تحميل ${url}` });
+    };
+
+    // ١) أول فتح مع النت: الـservice worker يتثبت ويخزّن قائمة الملفات.
+    await goto(`${BASE}/index.html`);
+    const swState = await waitFor(() => evaluate(`navigator.serviceWorker.ready.then((r) => r.active && r.active.state)`), { label: 'تثبيت service worker', timeout: 40000 });
+    const cached = await waitFor(async () => {
+      const count = await evaluate(`caches.keys().then((keys) => keys.length ? caches.open(keys[0]).then((c) => c.keys()).then((list) => list.length) : 0)`);
+      return count >= manifest.files.length ? count : 0;
+    }, { label: 'تخزين كل الملفات', timeout: 60000 });
+    report.steps.push({ step: 'precache', swState, cached, expected: manifest.files.length });
+
+    // ٢) قطع النت فعلياً من المتصفح.
+    await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
+    // فحص حقيقي للانقطاع: ملف مش موجود في الكاش + حالة المتصفح نفسه.
+    const offlineProbe = await evaluate(`(async () => {
+      const miss = await fetch('${BASE}/not-cached-' + Date.now() + '.txt')
+        .then((response) => (response && response.ok ? 'net' : 'offline'))
+        .catch(() => 'offline');
+      return miss;
+    })()`);
+    report.steps.push({ step: 'offline-confirmed', probe: offlineProbe });
+
+    // ٣) صفحة ما اتزارتش قبل كده لازم تفتح من الكاش.
+    await goto(`${BASE}/items.html`);
+    const page = await evaluate(`({
+      ready: document.documentElement.dataset.ready || '',
+      title: document.title,
+      heading: (document.querySelector('h1') || {}).textContent || '',
+      banner: Boolean(document.querySelector('#net-banner')),
+      bannerText: (document.querySelector('#net-banner') || {}).textContent || '',
+      cards: document.querySelectorAll('.card, .item-card, .grid > *').length
+    })`);
+    report.steps.push({ step: 'offline-page-open', page });
+
+    // ٤) طلب متخزن «مش متبعت» لازم يظهر في «طلباتي» ومفيش إرسال لوحده.
+    const order = {
+      id: 'R-OFFLINE001',
+      items: [{ id: 'p-1', name: 'تورتة', price: 100, qty: 1 }],
+      subtotal: 100,
+      delivery: 25,
+      total: 125,
+      payment: 'cod',
+      address: { name: 'وائل', phone: '01027478579', city: 'ميت الديبة', address: 'بجوار المستشفى' },
+    };
+    const payload = { id: order.id, items: JSON.stringify(order.items), idempotency_key: 'offline-key-0001', payment: 'cod' };
+    await evaluate(`(() => {
+      const entry = [{ key: 'offline-key-0001', orderId: '${order.id}', order: ${JSON.stringify(order)}, payload: ${JSON.stringify(payload)}, status: 'pending', attempts: 0, at: new Date().toISOString(), error: '', changes: [] }];
+      localStorage.setItem('demo-app:outbox', JSON.stringify(entry));
+      localStorage.setItem('demo-app:session', JSON.stringify({ phone: '01027478579', role: 'customer', name: 'وائل' }));
+      return true;
+    })()`);
+    await goto(`${BASE}/orders.html`);
+    const outbox = await evaluate(`({
+      rows: document.querySelectorAll('#outbox-list .outbox-row').length,
+      text: (document.querySelector('#outbox-list') || {}).textContent || '',
+      button: (document.querySelector('[data-outbox-send]') || {}).textContent || '',
+      banner: Boolean(document.querySelector('#outbox-banner'))
+    })`);
+    report.steps.push({ step: 'outbox-visible', outbox });
+
+    // ٥) دوسة الإرسال والنت واقف: مفيش إرسال، والحالة تفضل «مش متبعت».
+    await evaluate(`document.querySelector('[data-outbox-send]').click()`);
+    // الإرسال بيحاول يجيب الكتالوج الأول وبعدها يقف على سقف المهلة: بنستنى النتيجة الحقيقية.
+    await waitFor(async () => {
+      const note = await evaluate(`(document.querySelector('#outbox-note') || {}).textContent || ''`);
+      return note.length > 0;
+    }, { label: 'رسالة نتيجة الإرسال', timeout: 40000, interval: 500 });
+    const afterClick = await evaluate(`({
+      note: (document.querySelector('#outbox-note') || {}).textContent || '',
+      stored: JSON.parse(localStorage.getItem('demo-app:outbox') || '[]').map((e) => ({ status: e.status, attempts: e.attempts })),
+      rows: document.querySelectorAll('#outbox-list .outbox-row').length
+    })`);
+    report.steps.push({ step: 'send-while-offline', afterClick });
+
+    // ٦) النت رجع: الشريط بيتشال، ومفيش إرسال تلقائي.
+    await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await sleep(3000);
+    const afterOnline = await evaluate(`({
+      banner: Boolean(document.querySelector('#outbox-banner')),
+      note: (document.querySelector('#outbox-note') || {}).textContent || '',
+      stored: JSON.parse(localStorage.getItem('demo-app:outbox') || '[]').map((e) => e.status),
+      rows: document.querySelectorAll('#outbox-list .outbox-row').length
+    })`);
+    report.steps.push({ step: 'back-online-no-auto-send', afterOnline });
+
+    const checks = {
+      precachedAll: report.steps[0].cached >= manifest.files.length,
+      offlineConfirmed: report.steps[1].probe === 'offline',
+      offlinePageOpened: Boolean(report.steps[2].page.ready) && report.steps[2].page.heading.length > 0,
+      offlineBanner: report.steps[2].page.banner === true,
+      outboxListed: report.steps[3].outbox.rows === 1 && /مش متبعت/.test(report.steps[3].outbox.text),
+      outboxButton: /إرسال الطلب/.test(report.steps[3].outbox.button),
+      sendBlocked: /النت واقع|لسه متخزن|جرّب تبعته/.test(report.steps[4].afterClick.note)
+        && report.steps[4].afterClick.stored[0].status === 'pending'
+        && report.steps[4].afterClick.stored[0].attempts === 1,
+      noAutoSend: report.steps[5].afterOnline.stored[0] === 'pending' && report.steps[5].afterOnline.rows === 1,
+    };
+    report.checks = checks;
+    report.ok = Object.values(checks).every(Boolean);
+    browser.close();
+  } finally {
+    cleanup();
+  }
+  console.log(JSON.stringify(report, null, 2));
+  if (!report.ok) process.exitCode = 1;
+}
+
+main().catch((error) => {
+  console.error('فشل اختبار الأوفلاين:', error.message);
+  process.exitCode = 1;
+});

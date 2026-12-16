@@ -4,6 +4,7 @@ import { t } from './i18n.js';
 import { CATEGORIES } from './data/categories.js';
 import { ITEMS, findItem, itemsByCategory } from './data/items.js';
 import { dataSourceState, isDemoItem, prepareData, renderDataSourceBanner, storeInfo, whatsappLink } from './data/live.js';
+import { refreshOutboxView } from './pages/outbox-view.js';
 import { refreshNow, wirePullToRefresh } from './refresh.js';
 
 // صفحات مش بتقرا الكتالوج بنفسها: ريلها بيتصلح بعد ما الكتالوج يتحمّل.
@@ -68,6 +69,14 @@ export function safeHttpUrl(value) {
   return raw;
 }
 
+// روابط الصور من الكتالوج: https/http بس، أو صورة data:image مضمنة. أي مخطط تاني بيترفض.
+export function safeImageUrl(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!raw) return '';
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(raw)) return raw;
+  return safeHttpUrl(raw);
+}
+
 export function price(value) {
   if (value === null || value === undefined || value === '') return 'السعر عند الطلب';
   const number = Number(value);
@@ -86,6 +95,29 @@ export function setActiveNav(doc, pageId) {
   doc.querySelectorAll('[data-nav]').forEach((link) => {
     link.classList.toggle('is-active', link.dataset.page === pageId);
   });
+}
+
+// متابعة الطلبات اللي اتخزنت من غير نت: مراجعة الحالة بس وتنبيه العميل،
+// ومفيش إرسال تلقائي — الطلب بيتبعت بدوسة العميل على «إرسال الطلب».
+export function startOutbox(env = {}) {
+  const storage = env.storage ?? globalThis.localStorage;
+  const run = () => {
+    const doc = env.document ?? globalThis.document;
+    refreshOutboxView(doc, storage, { fetch: env.fetch, fetchImpl: env.fetchImpl })
+      .then(() => {
+        try { renderBadges(doc, storage); } catch (error) { /* الشارات اختيارية */ }
+      })
+      .catch(() => {});
+  };
+  run();
+  const view = env.view ?? globalThis;
+  try {
+    if (view && typeof view.addEventListener === 'function' && !view.__outboxWired) {
+      view.__outboxWired = true;
+      view.addEventListener('online', run);
+    }
+  } catch (error) { /* بيئة من غير أحداث */ }
+  return true;
 }
 
 export function renderBadges(doc, storage) {
@@ -252,7 +284,7 @@ export function itemCard(doc, item, category, storage) {
   const art = card.querySelector('[data-field="art"]');
   art.setAttribute('style', thumbStyle(category));
   art.innerHTML = item.photo
-    ? `<img class="thumb-img" src="${escapeHtml(imageAt(item.photo, 400))}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+    ? `<img class="thumb-img" src="${escapeHtml(safeImageUrl(imageAt(item.photo, 400)))}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
     : icon(category.icon);
   card.querySelector('[data-field="name"]').textContent = item.name;
   card.querySelector('[data-field="category"]').textContent = item.unit === 'كيلو' ? `${category.name} · كيلو` : category.name;
@@ -572,7 +604,7 @@ export function watchNetwork(doc) {
       bar.setAttribute('role', 'status');
       main.insertBefore(bar, main.firstChild);
     }
-    bar.innerHTML = '<span class="grow"><strong>النت واقف</strong><br><span class="small muted">اللي على الشاشة محفوظ من آخر مرة. أي طلب جديد أو تحديث محتاج نت.</span></span>';
+    bar.innerHTML = '<span class="grow"><strong>النت واقف</strong><br><span class="small muted">بتتصفح النسخة المحفوظة على جهازك. الطلب بيتحفظ «مش متبعت» وتبعته بنفسك من «طلباتي» لما النت يرجع.</span></span>';
     return true;
   };
   view.addEventListener('offline', paint);
@@ -642,6 +674,7 @@ export function boot(doc, storage, pageId, options = {}) {
   applyTheme(doc, storage);
   applyLang(doc, storage);
   renderDataSourceBanner(doc, options.retryHref || '');
+  startOutbox({ storage, document: doc, fetch: options.fetch, fetchImpl: options.fetchImpl });
   renderBadges(doc, storage);
   return readSettings(storage);
 }

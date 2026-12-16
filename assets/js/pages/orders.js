@@ -1,6 +1,7 @@
 import { loadCustomerOrders, readOrders, readSession, signOut, writeSessionToken } from '../store.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton, itemsCountLabel } from '../ui.js';
 import { applySheetData, liveSettings, prepareData } from '../data/live.js';
+import { renderOutboxList } from './outbox-view.js';
 
 const STATUS = {
   new: { label: 'جديد', cls: 'ok' },
@@ -16,6 +17,8 @@ export function renderOrders(env = {}) {
   const empty = doc.querySelector('#orders-empty');
   const gate = doc.querySelector('#login-required');
   const session = readSession(storage);
+  const outbox = doc.querySelector('#outbox-list');
+  if (outbox) renderOutboxList(doc, storage, outbox, env);
 
   if (!session) {
     if (gate) gate.hidden = false;

@@ -223,6 +223,13 @@ function readUserStore(storage) {
   return { passwords: raw && typeof raw === 'object' ? raw : {}, names: {}, extra: [] };
 }
 
+// هل الرقم ده حساب محلي على الجهاز بس (مش حساب على خدمة المستخدمين)؟
+export function isLocalUser(storage, phone) {
+  const clean = String(phone == null ? '' : phone).trim();
+  if (!clean) return false;
+  return readUsers(storage).some((user) => user && user.phone === clean);
+}
+
 export function readUsers(storage) {
   const store = readUserStore(storage);
   // ملاحظة أمنية: كلمة السر ما بتخرجش من هنا خالص — لا نص صريح ولا hash للواجهة.
@@ -457,17 +464,42 @@ export function readDelivery(storage) {
   };
 }
 
-// مفتاح إتمام الطلب (idempotency): واحد ثابت لكل محاولة دفع، فإعادة الإرسال ما تعملش طلب تاني.
+// مفتاح إتمام الطلب (idempotency): مربوط ببصمة المحاولة نفسها (أصناف + كميات + دفع + عنوان + إجمالي).
+// إعادة إرسال نفس المحاولة بترجع نفس المفتاح، وأي تغيير في السلة أو العنوان بيعمل مفتاح جديد
+// عشان ما نرجّعش طلب قديم ولا نرفض طلب صح باعتباره تكرار.
 const IDEM_KEY = 'demo-app:idem';
-export function readIdempotencyKey(storage) {
+
+export function orderFingerprint(order = {}) {
+  const items = ((order && order.items) || [])
+    .map((line) => `${String(line && line.id)}x${Number(line && line.qty) || 0}`)
+    .sort()
+    .join(',');
+  const address = order && order.address ? order.address : {};
+  const where = [address.city, address.address].map((part) => String(part || '').trim()).join('|');
+  const pay = String((order && order.payment) || '');
+  const total = order && order.total !== null && order.total !== undefined ? Number(order.total) : '?';
+  return `${items}#${pay}#${where}#${total}`;
+}
+
+function randomKey() {
+  const bytes = new Uint8Array(12);
+  if (globalThis.crypto && globalThis.crypto.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function readIdempotencyKey(storage, fingerprint) {
+  const fp = String(fingerprint || '');
   try {
-    const current = storage.getItem(IDEM_KEY);
-    if (current) return current;
-    const bytes = new Uint8Array(12);
-    if (globalThis.crypto && globalThis.crypto.getRandomValues) globalThis.crypto.getRandomValues(bytes);
-    else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
-    const key = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-    storage.setItem(IDEM_KEY, key);
+    const raw = storage.getItem(IDEM_KEY) || '';
+    if (raw) {
+      let parsed = null;
+      try { parsed = JSON.parse(raw); } catch (error) { parsed = null; }
+      if (parsed && parsed.key && String(parsed.fp || '') === fp) return String(parsed.key);
+      // مفتاح قديم مخزّن لوحده من غير بصمة: ما ينفعش نستخدمه لمحاولة جديدة.
+    }
+    const key = randomKey();
+    storage.setItem(IDEM_KEY, JSON.stringify({ key, fp }));
     return key;
   } catch {
     return '';

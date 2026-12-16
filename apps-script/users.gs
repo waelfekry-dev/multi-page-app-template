@@ -257,6 +257,38 @@ function versionInfo() {
   return { ok: true, build: BUILD_ID, time: new Date().toISOString() };
 }
 
+// أصناف الطلب بأسعار الخادم: العميل بيعرضها بدل أسعاره المحلية.
+function pricedItemsOf(lines) {
+  var out = [];
+  for (var i = 0; i < lines.length; i += 1) {
+    out.push({ id: lines[i].id, name: lines[i].name, price: lines[i].price, qty: lines[i].qty, total: lines[i].total });
+  }
+  return out;
+}
+
+// أصناف طلب مسجّل بالفعل (لما الطلب يتبعت مرتين بنفس المفتاح): بنرجع أسعار الصف المحفوظ.
+function storedOrderItems(id, account) {
+  var tab = ordersSheet();
+  var last = tab.getLastRow();
+  if (last < 2) return [];
+  var cols = orderColumns(tab);
+  var values = tab.getRange(2, 1, last - 1, cols.width).getValues();
+  var items = [];
+  for (var i = 0; i < values.length; i += 1) {
+    if (String(values[i][cols.map.id] == null ? '' : values[i][cols.map.id]).trim() !== String(id)) continue;
+    var rowAccount = cols.map.account >= 0 ? normalizePhone(values[i][cols.map.account]) : '';
+    var rowPhone = cols.map.phone >= 0 ? normalizePhone(values[i][cols.map.phone]) : '';
+    if (rowAccount ? rowAccount !== account : rowPhone !== account) continue;
+    items.push({
+      id: String(values[i][cols.map.itemId] == null ? '' : values[i][cols.map.itemId]),
+      name: String(values[i][cols.map.itemName] == null ? '' : values[i][cols.map.itemName]),
+      price: Number(values[i][cols.map.itemPrice]) || 0,
+      qty: Number(values[i][cols.map.itemQty]) || 0,
+    });
+  }
+  return items;
+}
+
 function createOrder(params) {
   // ١) الهوية: التوكن إجباري، ورقم الحساب هو مصدر الحقيقة مش رقم الفورم.
   var account = phoneFromToken(params.token);
@@ -334,9 +366,17 @@ function createOrder(params) {
   if (idemValid) {
     var knownBefore = idemLookup(account, idemKey);
     if (knownBefore) {
-      return { ok: true, id: knownBefore, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
+      return { ok: true, id: knownBefore, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced), items: storedOrderItems(knownBefore, account) };
     }
   }
+
+  // اسم صاحب الطلب من سجل الحساب نفسه (مش من المتصفح): حد ما يقدرش يبعت طلب باسم حد تاني.
+  // المدينة والعنوان عنوان توصيل لكل طلب، فبيتقبلوا من المتصفح بعد التقصير والحد،
+  // ولو مش موجودين بنرجع لبيانات الحساب.
+  var me = findUser(account) || {};
+  var accountName = String(me.name || '').trim();
+  var city = String(params.city || '').trim().slice(0, 60) || String(me.city || '').trim().slice(0, 60);
+  var addressLine = String(params.address || '').trim().slice(0, 300) || String(me.address || '').trim().slice(0, 300);
 
   var out = null;
   var lock = LockService.getScriptLock();
@@ -358,13 +398,13 @@ function createOrder(params) {
       if (mine) { sameId = true; break; }
     }
     if (sameId) {
-      return { ok: true, id: id, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
+      return { ok: true, id: id, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced), items: storedOrderItems(id, account) };
     }
     // فحص المفتاح تاني جوه القفل: ممكن طلبين بنفس المفتاح يوصلوا في نفس اللحظة.
     if (idemValid) {
       var knownInside = idemLookup(account, idemKey);
       if (knownInside) {
-        return { ok: true, id: knownInside, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
+        return { ok: true, id: knownInside, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced), items: storedOrderItems(knownInside, account) };
       }
     }
 
@@ -380,7 +420,8 @@ function createOrder(params) {
     var receipt = saveReceipt(params.receipt_data, params.receipt_name, id);
     if (receipt.error) return { ok: false, error: receipt.error };
     var deliveryPhone = normalizePhone(params.customer_phone) || account;
-    var addressText = String(params.address || '') + (params.notes ? ' — ملاحظات: ' + String(params.notes) : '');
+    var notes = String(params.notes || '').trim().slice(0, 200);
+    var addressText = addressLine + (notes ? ' — ملاحظات: ' + notes : '');
     // وقت الطلب من السيرفر: وقت العميل ممكن يتلعب بيه في نافذة منع التكرار.
     var stamp = new Date().toISOString();
     var values = lines.map(function (line) {
@@ -388,9 +429,9 @@ function createOrder(params) {
       for (var k = 0; k < width; k += 1) cells[k] = '';
       cells[cols.map.id] = cellText(id);
       cells[cols.map.created] = cellText(stamp);
-      cells[cols.map.name] = cellText(params.customer_name || '');
+      cells[cols.map.name] = cellText(accountName);
       cells[cols.map.phone] = cellText(deliveryPhone);
-      cells[cols.map.city] = cellText(params.city || '');
+      cells[cols.map.city] = cellText(city);
       cells[cols.map.address] = cellText(addressText);
       cells[cols.map.payment] = cellText(params.payment || 'cod');
       cells[cols.map.status] = 'new';
@@ -407,7 +448,7 @@ function createOrder(params) {
     range.setNumberFormat('@');
     range.setValues(values);
     if (idemValid) idemRemember(account, idemKey, id);
-    out = { ok: true, id: id, rows: values.length, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced) };
+    out = { ok: true, id: id, rows: values.length, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced), items: pricedItemsOf(lines) };
     return out;
   } catch (err) {
     return serviceError(err, 'تعذر تسجيل الطلب. حاول تاني.');
@@ -1235,12 +1276,22 @@ function sessionsSheet() {
   return tab;
 }
 
+// بصمة التوكن: اللي بيتخزن في الشيت بصمة SHA-256 مش التوكن نفسه.
+// أي حد يقرا التبويب ما يقدرش يستخدم الجلسات.
+function tokenHash(token) {
+  var clean = String(token || '').trim();
+  if (!clean) return '';
+  var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, clean, Utilities.Charset.UTF_8);
+  return digest.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+
 function issueToken(phone) {
   var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  var stored = tokenHash(token);
   var tab = sessionsSheet();
   pruneSessions(tab);
-  appendRowAsText(tab, [token, String(phone), new Date().toISOString(), String(Date.now() + TOKEN_TTL_MS)]);
-  try { CacheService.getScriptCache().put('tok:' + token, String(phone), 21600); } catch (err) { /* الكاش اختياري */ }
+  appendRowAsText(tab, [stored, String(phone), new Date().toISOString(), String(Date.now() + TOKEN_TTL_MS)]);
+  try { CacheService.getScriptCache().put('tok:' + stored, String(phone), 21600); } catch (err) { /* الكاش اختياري */ }
   return token;
 }
 
@@ -1251,9 +1302,10 @@ function issueOwnerToken() {
 function phoneFromToken(token) {
   var clean = String(token || '').trim();
   if (!clean || clean.length < 16 || clean.length > 128) return '';
+  var stored = tokenHash(clean);
   var cache = CacheService.getScriptCache();
   try {
-    var hit = cache.get('tok:' + clean);
+    var hit = cache.get('tok:' + stored);
     if (hit) return String(hit);
   } catch (err) { /* لو الكاش وقع بنكمل من الشيت */ }
   var tab = null;
@@ -1262,12 +1314,18 @@ function phoneFromToken(token) {
   var values = tab.getRange(2, 1, tab.getLastRow() - 1, 4).getValues();
   var now = Date.now();
   for (var i = 0; i < values.length; i += 1) {
-    if (String(values[i][0] || '') !== clean) continue;
+    var cell = String(values[i][0] || '');
+    // توافق: جلسة قديمة مخزّنة نص صريح بتتحول لبصمة أول ما صاحبها يستخدمها.
+    var legacy = cell !== stored && cell === clean;
+    if (cell !== stored && !legacy) continue;
     var expires = Number(values[i][3]);
     if (!isFinite(expires) || expires <= now) return '';
     var phone = normalizeStoredPhone(values[i][1]);
     if (phone) {
-      try { cache.put('tok:' + clean, phone, 21600); } catch (err) { /* الكاش اختياري */ }
+      if (legacy) {
+        try { tab.getRange(i + 2, 1).setNumberFormat('@').setValue(stored); } catch (err) { /* الترقية اختيارية */ }
+      }
+      try { cache.put('tok:' + stored, phone, 21600); } catch (err) { /* الكاش اختياري */ }
     }
     return phone;
   }
@@ -1278,13 +1336,15 @@ function phoneFromToken(token) {
 function revokeToken(token) {
   var clean = String(token || '').trim();
   if (!clean) return false;
-  try { CacheService.getScriptCache().remove('tok:' + clean); } catch (err) { /* الكاش اختياري */ }
+  var stored = tokenHash(clean);
+  try { CacheService.getScriptCache().remove('tok:' + stored); } catch (err) { /* الكاش اختياري */ }
   var tab = null;
   try { tab = bookOf().getSheetByName(SESSIONS_SHEET); } catch (err) { tab = null; }
   if (!tab || tab.getLastRow() < 2) return false;
   var values = tab.getRange(2, 1, tab.getLastRow() - 1, 4).getValues();
   for (var i = 0; i < values.length; i += 1) {
-    if (String(values[i][0] || '') !== clean) continue;
+    var cell = String(values[i][0] || '');
+    if (cell !== stored && cell !== clean) continue;
     tab.getRange(i + 2, 4).setValue('0');
     return true;
   }
@@ -1743,6 +1803,14 @@ function createFeedback(params) {
   var type = String(params.type || '').trim();
   if (type !== 'شكوى' && type !== 'اقتراح') type = 'اقتراح';
   var phone = String(params.phone || '').replace(/[^0-9+]/g, '');
+  var name = String(params.name || '').trim();
+  // لو العميل داخل بحساب، الاسم والرقم من الجلسة نفسها مش من اللي مكتوب في الفورم.
+  var sessionPhone = phoneFromToken(params.token);
+  if (sessionPhone) {
+    phone = sessionPhone;
+    var feedbackUser = findUser(sessionPhone);
+    if (feedbackUser && feedbackUser.name) name = String(feedbackUser.name);
+  }
   // حد معدل: 5 رسائل في الساعة للرقم و30 في الساعة للمتجر كله.
   pruneRateLimits();
   if (phone && !rateLimit('feedback-phone', phone, 5, 3600).ok) return { ok: false, error: 'بعثت رسائل كتير. جرّب بعد شوية.' };
@@ -1755,7 +1823,7 @@ function createFeedback(params) {
     appendRowAsText(tab, [
       cellText(params.created_at || new Date().toISOString()),
       type,
-      cellText(params.name || ''),
+      cellText(name),
       cellText(phone),
       cellText(text),
       cellText(code)

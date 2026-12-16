@@ -1,9 +1,12 @@
-// Service worker: بيحمي التطبيق من الشاشة السوداء.
-// - التنقل بين الصفحات: شبكة أولاً، ولو النت قطع بنخدم آخر نسخة محفوظة، ولو مفيش بنرد صفحة عربية فيها زرار إعادة محاولة.
-// - ملفات الكود: شبكة أولاً مع كاش احتياطي (عشان أول فتح في WebView ما يبقش فاضي).
+// Service worker: التطبيق بيفتح ويشتغل من غير نت.
+// - عند التثبيت: بينزّل كل صفحات التطبيق وملفاته في الكاش (قائمة من assets/sw-manifest.json).
+// - التنقل بين الصفحات: النسخة المحفوظة فوراً، والتحديث في الخلفية.
 // - الصور: كاش مع تحديث في الخلفية.
-const BUILD = 'safe-3';
+// - مفيش نسخة محفوظة للصفحة: صفحة عربية فيها زرار إعادة محاولة.
+const BUILD = 'v2.0.3-10';
 const CACHE = `store-${BUILD}`;
+const MANIFEST_URL = './assets/sw-manifest.json';
+const CORE = ['./', './index.html', './assets/css/app.css', './assets/js/app.js', './assets/favicon.svg'];
 const OFFLINE_HTML = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>تعذر التحميل</title>
 <style>body{font-family:system-ui,"Noto Sans Arabic",sans-serif;background:#eef2fb;color:#12204a;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center}
@@ -13,8 +16,41 @@ a{display:inline-block;background:linear-gradient(135deg,#ffd36a,#f0a92c);color:
 </head><body><div class="card"><h1>تعذر تحميل المتجر</h1>
 <p>اتأكد من اتصال النت وحاول تاني.</p><a href="./index.html">إعادة المحاولة</a></div></body></html>`;
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+function offlineResponse() {
+  return new Response(OFFLINE_HTML, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}
+
+// كل ملفات التطبيق من قائمة البناء. لو القائمة مش متاحة بنستخدم الأساسيات.
+async function shellFiles() {
+  try {
+    const response = await fetch(MANIFEST_URL, { cache: 'no-store' });
+    if (response && response.ok) {
+      const data = await response.json();
+      const files = Array.isArray(data && data.files) ? data.files : [];
+      if (files.length) return files.map((file) => `./${String(file).replace(/^\.?\//, '')}`);
+    }
+  } catch (error) { /* الكاش بيشتغل بالأساسيات */ }
+  return CORE;
+}
+
+async function precache() {
+  const cache = await caches.open(CACHE);
+  const files = await shellFiles();
+  // ملف واحد فاشل ما يوقفش التثبيت: الباقي بيتحفظ والملف بيتجاب أول ما النت يشتغل.
+  await Promise.all(files.map(async (file) => {
+    try {
+      const response = await fetch(file, { cache: 'no-store' });
+      if (response && response.ok) await cache.put(file, response);
+    } catch (error) { /* الملف بيتحمل بعدين */ }
+  }));
+  return files.length;
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    await precache();
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -22,17 +58,44 @@ self.addEventListener('activate', (event) => {
     const keys = await caches.keys();
     await Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)));
     await self.clients.claim();
+    // لو التثبيت كان من غير نت، بنكمّل التحميل هنا.
+    precache().catch(() => {});
   })());
 });
 
-async function fromCache(request, fallbackUrl) {
+async function cached(request, fallbackUrl) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(request);
+  const hit = await cache.match(request, { ignoreSearch: true });
   if (hit) return hit;
   if (fallbackUrl) {
-    const page = await cache.match(fallbackUrl);
+    const page = await cache.match(fallbackUrl, { ignoreSearch: true });
     if (page) return page;
   }
+  return null;
+}
+
+async function putCopy(request, response) {
+  try {
+    const cache = await caches.open(CACHE);
+    await cache.put(request, response.clone());
+  } catch (error) { /* الكاش اختياري */ }
+}
+
+// النسخة المحفوظة فوراً + تحديث في الخلفية (يفتح بسرعة، وبيتجدد لوحده).
+async function staleWhileRevalidate(event, request, fallbackUrl) {
+  const hit = await cached(request, fallbackUrl);
+  const network = fetch(request)
+    .then((response) => {
+      if (response && response.ok) putCopy(request, response);
+      return response;
+    })
+    .catch(() => null);
+  if (hit) {
+    event.waitUntil(network);
+    return hit;
+  }
+  const fresh = await network;
+  if (fresh && fresh.ok) return fresh;
   return null;
 }
 
@@ -41,63 +104,42 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   let url;
   try { url = new URL(request.url); } catch (error) { return; }
+  // طلبات الخدمة (Apps Script) برة الكاش: بيانات لازم تبقى طازة.
   if (url.origin !== self.location.origin) return;
 
   const isPage = request.mode === 'navigate' || /\.html$/i.test(url.pathname) || url.pathname.endsWith('/');
   if (isPage) {
     event.respondWith((async () => {
-      try {
-        const fresh = await fetch(request, { cache: 'no-store' });
-        if (fresh && fresh.ok) {
-          const copy = fresh.clone();
-          const cache = await caches.open(CACHE);
-          cache.put(request, copy).catch(() => {});
-          return fresh;
-        }
-        throw new Error('bad response');
-      } catch (error) {
-        const cached = await fromCache(request, './index.html');
-        if (cached) return cached;
-        return new Response(OFFLINE_HTML, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
-      }
+      const page = await staleWhileRevalidate(event, request, './index.html');
+      if (page) return page;
+      return offlineResponse();
     })());
     return;
   }
 
-  if (/\.(js|mjs|css|json|webmanifest)$/i.test(url.pathname)) {
+  if (/\.(js|mjs|css|json|webmanifest|svg)$/i.test(url.pathname)) {
     event.respondWith((async () => {
-      try {
-        const fresh = await fetch(request);
-        if (fresh && fresh.ok) {
-          const copy = fresh.clone();
-          const cache = await caches.open(CACHE);
-          cache.put(request, copy).catch(() => {});
-          return fresh;
-        }
-        throw new Error('bad response');
-      } catch (error) {
-        const cached = await fromCache(request);
-        if (cached) return cached;
-        return new Response('', { status: 503, statusText: 'offline' });
-      }
+      const hit = await staleWhileRevalidate(event, request);
+      if (hit) return hit;
+      return new Response('', { status: 503, statusText: 'offline' });
     })());
     return;
   }
 
   event.respondWith((async () => {
-    try {
-      const fresh = await fetch(request);
-      if (fresh && fresh.ok) {
-        const copy = fresh.clone();
-        const cache = await caches.open(CACHE);
-        cache.put(request, copy).catch(() => {});
-        return fresh;
-      }
-      throw new Error('bad response');
-    } catch (error) {
-      const cached = await fromCache(request);
-      if (cached) return cached;
-      return new Response('', { status: 503, statusText: 'offline' });
+    const hit = await cached(request);
+    const network = fetch(request)
+      .then((response) => {
+        if (response && response.ok) putCopy(request, response);
+        return response;
+      })
+      .catch(() => null);
+    if (hit) {
+      event.waitUntil(network);
+      return hit;
     }
+    const fresh = await network;
+    if (fresh && fresh.ok) return fresh;
+    return new Response('', { status: 503, statusText: 'offline' });
   })());
 });

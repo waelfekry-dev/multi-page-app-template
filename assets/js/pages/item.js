@@ -1,7 +1,7 @@
 import { CATEGORIES, findCategory } from '../data/categories.js';
 import { findItem } from '../data/items.js';
 import { addToCart, isFavorite, toggleFavorite } from '../store.js';
-import { discountBadge, boot, emptyState, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, stars, thumbStyle, toast } from '../ui.js';
+import { discountBadge, boot, emptyState, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, safeImageUrl, showSkeleton, hideSkeleton, stars, thumbStyle, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 import { openViewer } from '../viewer.js';
 
@@ -21,11 +21,11 @@ export function galleryMarkup(item, category) {
   if (photos.length === 0) {
     return `<div class="thumb lg" style="${thumbStyle(category)}">${icon(category.icon)}</div>`;
   }
-  const main = `<button class="thumb lg thumb-zoom" type="button" style="${thumbStyle(category)}" data-action="openViewer" data-index="0" aria-label="تكبير صورة ${escapeHtml(item.name)}"><img class="thumb-img" id="item-photo" src="${escapeHtml(photos[0])}" alt="${escapeHtml(item.name)}" referrerpolicy="no-referrer" loading="eager"></button>`;
+  const main = `<button class="thumb lg thumb-zoom" type="button" style="${thumbStyle(category)}" data-action="openViewer" data-index="0" aria-label="تكبير صورة ${escapeHtml(item.name)}"><img class="thumb-img" id="item-photo" src="${escapeHtml(safeImageUrl(photos[0]))}" alt="${escapeHtml(item.name)}" referrerpolicy="no-referrer" loading="eager"></button>`;
   if (photos.length === 1) return main;
   const thumbs = photos.map((url, index) => (
-    `<button class="photo-thumb${index === 0 ? ' is-active' : ''}" type="button" data-action="openViewer" data-index="${index}" data-src="${escapeHtml(url)}" aria-label="تكبير صورة ${index + 1}" aria-pressed="${index === 0 ? 'true' : 'false'}">`
-    + `<img src="${escapeHtml(url)}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async"></button>`
+    `<button class="photo-thumb${index === 0 ? ' is-active' : ''}" type="button" data-action="openViewer" data-index="${index}" data-src="${escapeHtml(safeImageUrl(url))}" aria-label="تكبير صورة ${index + 1}" aria-pressed="${index === 0 ? 'true' : 'false'}">`
+    + `<img src="${escapeHtml(safeImageUrl(url))}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async"></button>`
   )).join('');
   return `${main}<div class="photo-row" role="group" aria-label="صور الصنف">${thumbs}</div>`;
 }

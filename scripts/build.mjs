@@ -7,6 +7,8 @@ import { APP } from '../assets/js/config.js';
 export const ROOT = path.resolve(import.meta.dirname, '..');
 const DOCS_FILE = path.join(ROOT, 'docs', 'BUTTONS.md');
 const VERSION_FILE = path.join(ROOT, 'version.json');
+const SHELL_MANIFEST = path.join(ROOT, 'assets', 'sw-manifest.json');
+const SW_FILE = path.join(ROOT, 'sw.js');
 
 const escapeRe = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -211,7 +213,40 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
     process.exit(1);
   }
   await writeVersionFile();
-  console.log(`تم البناء: ${await pageFiles().then((files) => files.length)} صفحة، والجدول محدّث في docs/BUTTONS.md، وversion.json محدّث`);
+  const shell = await writeShellManifest();
+  console.log(`تم البناء: ${await pageFiles().then((files) => files.length)} صفحة، والجدول محدّث في docs/BUTTONS.md، وversion.json محدّث، وقائمة الكاش ${shell.files.length} ملف`);
+}
+
+// قائمة ملفات التطبيق للكاش: الـservice worker بينزّلها كلها عشان التطبيق يفتح من غير نت.
+async function walkFiles(dir, filter) {
+  const out = [];
+  let entries = [];
+  try { entries = await readdir(path.join(ROOT, dir), { withFileTypes: true }); } catch { return out; }
+  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...await walkFiles(rel, filter));
+    else if (filter(entry.name)) out.push(rel);
+  }
+  return out;
+}
+
+export async function writeShellManifest() {
+  const files = [...await pageFiles()];
+  files.push(...await walkFiles('assets/js', (name) => name.endsWith('.js')));
+  files.push(...await walkFiles('assets/css', (name) => name.endsWith('.css')));
+  for (const extra of ['assets/favicon.svg', 'manifest.webmanifest']) {
+    if (await exists(extra)) files.push(extra);
+  }
+  const unique = Array.from(new Set(files));
+  const version = `${APP.version}-${APP.versionCode}`;
+  await writeFile(SHELL_MANIFEST, `${JSON.stringify({ version, files: unique }, null, 2)}\n`, 'utf8');
+  // رقم البناء جوه الـservice worker: بيتغير مع كل إصدار عشان الكاش يتجدد تلقائي.
+  try {
+    const sw = await readFile(SW_FILE, 'utf8');
+    const next = sw.replace(/const BUILD = '[^']*';/, `const BUILD = 'v${version}';`);
+    if (next !== sw) await writeFile(SW_FILE, next, 'utf8');
+  } catch { /* sw.js مش موجود */ }
+  return { version, files: unique };
 }
 
 // ملف الإصدار المنشور للواجهة: مصدره الوحيد assets/js/config.js

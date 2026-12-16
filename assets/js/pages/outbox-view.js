@@ -1,0 +1,136 @@
+// عرض الطلبات المتخزنة على الجهاز (اتعملت والنت فاصل) وإرسالها بدوسة العميل.
+// مفيش إرسال تلقائي: كل طلب بيتحول من «مش متبعت» لـ«اتبعت» لما العميل يدوس بنفسه.
+import { OUTBOX_STATUS, changeSummary, checkOutbox, readOutbox, sendEntry } from '../data/outbox.js';
+
+function esc(value) {
+  return String(value === null || value === undefined ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function money(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '';
+  const text = Number.isInteger(number) ? String(number) : number.toFixed(2);
+  return `${text} ج.م`;
+}
+
+function totalOf(order) {
+  return ((order && order.items) || []).reduce((sum, line) => sum + (Number(line.price) || 0) * (Number(line.qty) || 0), 0);
+}
+
+function readyEntries(storage) {
+  return readOutbox(storage).filter((entry) => entry.status === 'pending' || entry.status === 'price');
+}
+
+// شريط ثابت فوق الصفحة: «طلبك جاهز للإرسال» + زرار إرسال.
+export function renderOutboxBanner(doc, storage, env = {}) {
+  if (!doc || typeof doc.createElement !== 'function') return null;
+  const entries = readyEntries(storage);
+  let box = doc.querySelector('#outbox-banner');
+  if (!entries.length) {
+    if (box) box.remove();
+    return null;
+  }
+  if (!box) {
+    box = doc.createElement('div');
+    box.id = 'outbox-banner';
+    box.className = 'banner warn outbox-banner';
+    const host = doc.body || doc.querySelector('main') || doc.documentElement;
+    if (!host) return null;
+    host.appendChild(box);
+  }
+  const first = entries[0];
+  const extra = entries.length > 1 ? ` (وعندك ${entries.length} طلبات متخزنة)` : '';
+  const changed = first.status === 'price';
+  box.innerHTML = [
+    '<span class="grow">',
+    `<strong>${changed ? 'السعر اتغير قبل الإرسال' : 'طلبك جاهز للإرسال'}</strong>`,
+    `<span class="muted small" style="display:block">${changed ? esc(first.error || changeSummary(first.changes || [])) : `طلب ${esc(first.orderId || '')} · ${money(totalOf(first.order))}${extra}`}</span>`,
+    '</span>',
+    `<button class="btn btn-primary btn-sm" type="button" id="outbox-send" data-outbox-key="${esc(first.key)}" data-confirm="${changed ? '1' : '0'}">${changed ? 'موافق، ابعت' : 'إرسال الطلب'}</button>`,
+    '<span id="outbox-banner-note" class="small warn-text" style="flex-basis:100%"></span>',
+  ].join('');
+  if (!box.__wired) {
+    box.__wired = true;
+    box.addEventListener('click', (event) => {
+      const button = event.target && event.target.closest ? event.target.closest('#outbox-send') : null;
+      if (!button) return;
+      event.preventDefault();
+      runSend(doc, storage, button.dataset.outboxKey, button.dataset.confirm === '1', env, () => {
+        renderOutboxBanner(doc, storage, env);
+        renderOutboxList(doc, storage, doc.querySelector('#outbox-list'), env);
+      });
+    });
+  }
+  return box;
+}
+
+async function runSend(doc, storage, key, confirmed, env, after) {
+  const button = doc.querySelector('#outbox-send');
+  if (button) { button.disabled = true; button.textContent = 'بيتبعت…'; }
+  const result = await sendEntry(storage, key, { ...env, confirmed });
+  if (button) button.disabled = false;
+  if (typeof after === 'function') after();
+  // الرسالة بتتكتب بعد إعادة الرسم عشان تفضل ظاهرة (العنصر بيتبني من جديد).
+  const text = result.ok ? 'طلبك اتبعت.' : (result.message || '');
+  const cls = result.ok ? 'ok-text' : 'warn-text';
+  ['#outbox-note', '#outbox-banner-note'].forEach((selector) => {
+    const note = doc.querySelector(selector);
+    if (!note) return;
+    note.textContent = text;
+    note.className = `small ${cls}`;
+  });
+  if (typeof env.toast === 'function' && text) env.toast(doc, text);
+  return result;
+}
+
+// قائمة الطلبات المتخزنة داخل صفحة «طلباتي»، كل طلب بحالته وزرار إرسال.
+export function renderOutboxList(doc, storage, container, env = {}) {
+  if (!doc || !container) return 0;
+  const entries = readOutbox(storage).filter((entry) => entry.status !== 'sent');
+  container.innerHTML = '';
+  if (!entries.length) { container.hidden = true; return 0; }
+  container.hidden = false;
+  entries.forEach((entry) => {
+    const status = OUTBOX_STATUS[entry.status] || OUTBOX_STATUS.pending;
+    const cls = entry.status === 'failed' ? 'bad' : entry.status === 'price' ? 'warn' : 'muted-pill';
+    const card = doc.createElement('div');
+    card.className = 'list-row outbox-row';
+    card.dataset.outboxKey = entry.key;
+    card.innerHTML = [
+      `<span class="grow"><span class="title">${esc(entry.orderId || 'طلب')}</span>`,
+      `<span class="muted small" style="display:block">${money(totalOf(entry.order))} · ${esc(status)}${entry.error ? ` — ${esc(entry.error)}` : ''}</span></span>`,
+      `<span class="pill ${cls}">${esc(status)}</span>`,
+      `<button class="btn btn-primary btn-sm" type="button" data-outbox-send="${esc(entry.key)}" data-confirm="${entry.status === 'price' ? '1' : '0'}">${entry.status === 'price' ? 'موافق، ابعت' : entry.status === 'failed' ? 'حاول تاني' : 'إرسال الطلب'}</button>`,
+    ].join('');
+    container.appendChild(card);
+  });
+  const note = doc.createElement('p');
+  note.id = 'outbox-note';
+  note.className = 'small muted';
+  container.appendChild(note);
+  if (!container.__wired) {
+    container.__wired = true;
+    container.addEventListener('click', (event) => {
+      const button = event.target && event.target.closest ? event.target.closest('[data-outbox-send]') : null;
+      if (!button) return;
+      event.preventDefault();
+      button.disabled = true;
+      runSend(doc, storage, button.dataset.outboxSend, button.dataset.confirm === '1', env, () => {
+        renderOutboxList(doc, storage, container, env);
+        renderOutboxBanner(doc, storage, env);
+      });
+    });
+  }
+  return entries.length;
+}
+
+// مراجعة الحالة (بدون إرسال) وتحديث الشريط/القائمة.
+export async function refreshOutboxView(doc, storage, env = {}) {
+  try { await checkOutbox({ ...env, storage }); } catch (error) { /* المراجعة اختيارية */ }
+  renderOutboxBanner(doc, storage, env);
+  const list = doc ? doc.querySelector('#outbox-list') : null;
+  if (list) renderOutboxList(doc, storage, list, env);
+  return true;
+}

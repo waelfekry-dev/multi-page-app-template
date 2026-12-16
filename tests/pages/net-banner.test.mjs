@@ -29,5 +29,5 @@ test('النت واقف: الصفحة اللي بتفتح من غير نت بت�
   const { dom, document } = loadPage('items.html');
   setOnline(dom, false);
   watchNetwork(document);
-  assert.match(document.querySelector('#net-banner').textContent, /محفوظ من آخر مرة/);
+  assert.match(document.querySelector('#net-banner').textContent, /النسخة المحفوظة على جهازك/);
 });

@@ -1,5 +1,6 @@
-import { readSession, readDelivery, readSessionToken, addOrder, nextOrderId, signOut, writeDelivery, writeSessionToken, readPriceAck, readIdempotencyKey, clearIdempotencyKey } from '../store.js';
+import { readSession, readDelivery, readSessionToken, addOrder, nextOrderId, signOut, writeDelivery, writeSessionToken, readPriceAck, readIdempotencyKey, clearIdempotencyKey, orderFingerprint } from '../store.js';
 import { createOrderRequest, usersApiEnabled } from '../data/users-api.js';
+import { queueOrder } from '../data/outbox.js';
 import { cartLines, totals, deliveryFee } from './cart.js';
 import { escapeHtml, price, qtyLabel, toast } from '../ui.js';
 import { applyFreshItems, storeInfo, whatsappLink } from '../data/live.js';
@@ -131,13 +132,6 @@ async function submitOrderOnce(env, method) {
     toast(doc, 'السلة فاضية');
     return { ok: false, reason: 'empty' };
   }
-  // النت واقف: بنقولها صريحة قبل أي محاولة إرسال، والسلة بتفضل زي ما هي.
-  const netOffline = env.online === false
-    || (env.online === undefined && typeof globalThis.navigator !== 'undefined' && globalThis.navigator.onLine === false);
-  if (netOffline) {
-    toast(doc, 'النت واقف. وصّل النت واضغط تأكيد تاني — طلبك لسه في السلة.');
-    return { ok: false, reason: 'offline' };
-  }
   const money = orderTotals(storage);
   // مفيش طلب بإجمالي ٠ من غير موافقة صريحة إن السعر يتحدد مع المحل.
   if (money.unpriced > 0 && !readPriceAck(storage)) {
@@ -189,12 +183,39 @@ async function submitOrderOnce(env, method) {
       receipt_data: order.receiptPhoto || '',
       items: JSON.stringify(order.items),
       // مفتاح واحد ثابت لكل محاولة دفع: إعادة الإرسال بعد timeout ما تعملش طلب تاني.
-      idempotency_key: readIdempotencyKey(storage),
+      idempotency_key: readIdempotencyKey(storage, orderFingerprint(order)),
     };
     let sent = null;
+    // مفيش نت خالص: بنحفظ الطلب في الصندوق الصادر بدل ما نضيّع اللي العميل كتبه.
+    const offline = typeof env.online === 'boolean' ? !env.online : Boolean(globalThis.navigator && globalThis.navigator.onLine === false);
+    if (offline) {
+      const queued = queueOrder(storage, { order, payload });
+      if (!queued.ok) {
+        toast(doc, queued.error || 'مش قادرين نحفظ الطلب على الجهاز.');
+        return { ok: false, reason: 'storage' };
+      }
+      if (env.clearCart !== false) {
+        try { storage.setItem('demo-app:cart', JSON.stringify([])); } catch (error) { /* السلة تتفضى بعدين */ }
+      }
+      toast(doc, 'مفيش نت دلوقتي. طلبك محفوظ وحالته «مش متبعت» — هتلاقي زرار إرسال في «طلباتي» أول ما النت يرجع.');
+      if (env.onDone) env.onDone(order);
+      else navigate('orders.html');
+      return { ok: true, queued: true, order };
+    }
     try {
-      sent = await withTimeout(createOrderRequest(payload, { fetchImpl: env.fetchImpl }), env.timeoutMs || 25000);
+      sent = await withTimeout(createOrderRequest(payload, { fetchImpl: env.fetchImpl }), env.timeoutMs || 12000);
     } catch (error) {
+      // الشبكة وقعت في نص الإرسال: بنحفظه في الطابور بدل ما نضيّع الطلب.
+      const queued = queueOrder(storage, { order, payload });
+      if (queued.ok) {
+        if (env.clearCart !== false) {
+          try { storage.setItem('demo-app:cart', JSON.stringify([])); } catch (error2) { /* السلة تتفضى بعدين */ }
+        }
+        toast(doc, 'النت قطع. طلبك محفوظ وحالته «مش متبعت» — ابعتُه بنفسك من «طلباتي».');
+        if (env.onDone) env.onDone(order);
+        else navigate('orders.html');
+        return { ok: true, queued: true, order };
+      }
       toast(doc, 'الطلب ما اتبعتش. راجع النت واضغط تأكيد تاني.');
       return { ok: false, reason: 'network' };
     }
@@ -207,11 +228,32 @@ async function submitOrderOnce(env, method) {
         if (!env.onDone) navigate(`login.html?next=${encodeURIComponent('cart.html')}`);
         return { ok: false, reason: 'auth', sessionExpired: true };
       }
+      // الشبكة قطعت والخدمة ما استلمتش: بنحفظ الطلب في الطابور بدل ما نضيّعه.
+      if (sent && sent.code === 'network') {
+        const queued = queueOrder(storage, { order, payload });
+        if (queued.ok) {
+          if (env.clearCart !== false) {
+            try { storage.setItem('demo-app:cart', JSON.stringify([])); } catch (error2) { /* السلة تتفضى بعدين */ }
+          }
+          toast(doc, 'النت ضعيف. طلبك محفوظ وحالته «مش متبعت» — ابعتُه بنفسك من «طلباتي».');
+          if (env.onDone) env.onDone(order);
+          else navigate('orders.html');
+          return { ok: true, queued: true, order };
+        }
+      }
       const message = (sent && sent.error) || 'الخدمة ما استلمتش الطلب. جرّب تاني.';
       toast(doc, message);
       return { ok: false, reason: 'remote', error: message };
     }
-    // السيرفر هو مصدر الحقيقة في الأسعار: لو رجّع إجمالي محسوب، بنحفظه هو.
+    // السيرفر هو مصدر الحقيقة في الأسعار: بنحفظ أصنافه وأسعاره هو، مش نسخة العميل.
+    if (Array.isArray(sent.items) && sent.items.length) {
+      order.items = sent.items.map((line) => ({
+        id: line.id,
+        name: line.name,
+        price: Number(line.price) || 0,
+        qty: Number(line.qty) || 0,
+      }));
+    }
     if (sent.subtotal !== undefined && sent.subtotal !== null) order.subtotal = Number(sent.subtotal);
     if (sent.total !== undefined && sent.total !== null) order.total = Number(sent.total);
   }
@@ -409,6 +451,14 @@ export function wireConfirmPay(env = {}) {
 // أقصى مقاس بنبعته: صور الموبايل بتيجي 4000 بكسل وبتخلي الطلب تقيل أو يفشل.
 export const RECEIPT_MAX_PX = 1000;
 export const RECEIPT_QUALITY = 0.7;
+// نفس سقف الخدمة: ٢ ميجا للنص المرمّز. أي صورة أكبر بتترفض على الجهاز برسالة واضحة
+// بدل ما تتبعت وتفشل بعد انتظار طويل على نت ضعيف.
+export const RECEIPT_MAX_BYTES = 2 * 1024 * 1024;
+export const RECEIPT_MAX_FILE_BYTES = 8 * 1024 * 1024;
+
+function tooBig(photo) {
+  return String(photo || '').length > RECEIPT_MAX_BYTES;
+}
 
 function readAsDataUrl(file, env) {
   return new Promise((resolve) => {
@@ -438,7 +488,18 @@ export function compressImage(file, options = {}) {
   const env = options.env || globalThis;
   const max = options.max || RECEIPT_MAX_PX;
   const quality = options.quality || RECEIPT_QUALITY;
-  const fallback = () => readAsDataUrl(file, env);
+  // ملف ضخم من الأول: بنرفضه قبل ما نقراه في الذاكرة.
+  if (file && Number(file.size || 0) > RECEIPT_MAX_FILE_BYTES) {
+    return Promise.resolve({ photo: '', name: file.name || '', error: 'الصورة كبيرة جداً (أكبر من ٨ ميجا). صغّرها أو ابعت التحويل على واتساب المحل.' });
+  }
+  // لو ضغط المتصفح مش متاح، بنقرا الأصل بس بنرفضه لو عدّى سقف الخدمة.
+  const fallback = async () => {
+    const result = await readAsDataUrl(file, env);
+    if (result && tooBig(result.photo)) {
+      return { photo: '', name: result.name || '', error: 'الصورة كبيرة جداً على الإرسال. جرّب صورة أصغر أو ابعت التحويل على واتساب المحل.' };
+    }
+    return result;
+  };
   if (!file || !canvasReady(env)) return fallback();
   return new Promise((resolve) => {
     let settled = false;
@@ -456,9 +517,13 @@ export function compressImage(file, options = {}) {
         canvas.width = Math.max(1, Math.round((image.width || 1) * scale));
         canvas.height = Math.max(1, Math.round((image.height || 1) * scale));
         canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-        const photo = canvas.toDataURL('image/jpeg', quality);
+        const photo = String(canvas.toDataURL('image/jpeg', quality) || '');
         try { env.URL.revokeObjectURL(url); } catch (error) { /* مش مشكلة */ }
-        done({ photo: String(photo || ''), name: file.name || '' });
+        if (tooBig(photo)) {
+          done({ photo: '', name: file.name || '', error: 'الصورة كبيرة جداً على الإرسال. جرّب صورة أصغر أو ابعت التحويل على واتساب المحل.' });
+          return;
+        }
+        done({ photo, name: file.name || '' });
       } catch (error) {
         fallback().then(done);
       }
@@ -512,7 +577,7 @@ export function wireReceipt(doc, env = {}) {
     if (nameBox) nameBox.textContent = `الصورة المختارة: ${file.name}`;
     const result = await compressImage(file, { env: doc.defaultView || globalThis });
     if (!result || !result.photo) {
-      setState('failed', 'تعذر قراءة الصورة دي. جرّب صورة تانية، أو ابعت التحويل على واتساب المحل.');
+      setState('failed', (result && result.error) || 'تعذر قراءة الصورة دي. جرّب صورة تانية، أو ابعت التحويل على واتساب المحل.');
       if (preview) { preview.hidden = true; preview.removeAttribute('src'); }
       return;
     }

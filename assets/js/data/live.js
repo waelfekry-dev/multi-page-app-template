@@ -1,4 +1,5 @@
 // يربط بيانات الورقة بصفحات التطبيق: يحمّلها مرة عند فتح الصفحة، ويحفظ نسخة مؤقتة،
+import { NET_TIMEOUT_MS, fetchWithTimeout } from './net.js';
 // ولو فشل المصدر يكمل التطبيق ببيانات العرض ويظهر شريط خطأ واضح للمستخدم.
 import { DATA, SOCIAL } from '../config.js';
 import { ITEMS } from './items.js';
@@ -349,7 +350,7 @@ async function fetchCatalogPayload(config, env) {
   let lastError = null;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      const response = await fetcher(url, { method: 'GET' });
+      const response = await fetchWithTimeout(fetcher, url, { method: 'GET' }, config.timeoutMs || NET_TIMEOUT_MS);
       const payload = await response.json();
       if (!payload || payload.ok !== true) {
         throw new SheetError('products', [(payload && payload.error) || 'رد غير مفهوم من كتالوج المتجر']);

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage, noLoad, click, flush } from '../helpers/dom.mjs';
 import { addToCart, readOrders, signIn, writeDelivery, writeSessionToken } from '../../assets/js/store.js';
+import { readOutbox } from '../../assets/js/data/outbox.js';
 import { applySheetData } from '../../assets/js/data/live.js';
 import { init } from '../../assets/js/pages/cod.js';
 
@@ -83,15 +84,37 @@ test('تأكيد الطلب: صنف خلص من المتجر → الزرار ب
   assert.ok(document.querySelector('#pay-change a[href="cart.html"]'), 'فيه لينك للسلة');
 });
 
-test('تأكيد الطلب والنت واقف: رسالة واضحة ومفيش طلب ولا تكرار', async () => {
+test('تأكيد الطلب والنت واقف: الطلب بيتحفظ «مش متبعت» ومفيش إرسال لوحده', async () => {
   seed(100);
   const { dom, document, storage } = loadPage('cod.html');
   ready(storage);
   writeSessionToken(storage, 'tok-test-0123456789abcdef');
-  await init({ document, storage, load: noLoad, navigate: () => {}, fetchImpl: flowFetch({ price: 100 }), online: false });
+  let posts = 0;
+  const fetchImpl = async (url) => {
+    if (String(url).includes('action=public.catalog')) {
+      return {
+        ok: true,
+        json: async () => ({
+          ok: true,
+          data: {
+            categories: [{ code: 'c-1', name: 'شرقي' }],
+            items: [{ code: 'p-1', name: 'تورتة', category: 'c-1', price: '100', unit: 'قطعة', available: '1', images: [] }],
+            offers: [], ads: [], settings: {},
+          },
+        }),
+      };
+    }
+    posts += 1;
+    throw new Error('offline');
+  };
+  await init({ document, storage, load: noLoad, navigate: () => {}, fetchImpl, online: false });
   click(dom, document.querySelector('[data-action="confirmPay"]'));
   await flush();
-  assert.equal(readOrders(storage).length, 0, 'مفيش طلب والنت واقف');
-  assert.match(document.querySelector('#pay-err').textContent, /النت واقف/);
-  assert.equal(JSON.parse(storage.getItem('demo-app:cart')).length, 1, 'السلة زي ما هي');
+  assert.equal(readOrders(storage).length, 0, 'مفيش طلب متسجل على الخدمة والنت واقف');
+  assert.equal(posts, 0, 'مفيش أي محاولة إرسال والنت واقف');
+  const queued = readOutbox(storage);
+  assert.equal(queued.length, 1, 'الطلب اتخزن على الجهاز');
+  assert.equal(queued[0].status, 'pending', 'حالته «مش متبعت»');
+  assert.match(document.querySelector('#toast').textContent, /مش متبعت/);
+  assert.equal(JSON.parse(storage.getItem('demo-app:cart')).length, 0, 'السلة اتحولت لطلب محفوظ');
 });

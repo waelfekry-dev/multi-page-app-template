@@ -3,6 +3,27 @@ import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData, storeInfo } from '../data/live.js';
 
 // «نسيت كلمة السر»: بيفتح واتساب المحل برسالة جاهزة فيها رقم العميل بس — مفيش أي كلمة سر.
+// صفحات مسموح الرجوع ليها بعد الدخول. أي حاجة تانية بترجع للصفحة الرئيسية للحساب.
+const NEXT_PAGES = new Set([
+  'cart.html', 'checkout.html', 'account.html', 'orders.html', 'order.html',
+  'favorites.html', 'items.html', 'notifications.html', 'settings.html',
+  'edit-profile.html', 'feedback.html', 'change-password.html',
+]);
+
+export function safeNext(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return '';
+  let url = null;
+  try { url = new URL(text, 'https://app.local/'); } catch (error) { return ''; }
+  const page = url.pathname.replace(/^\/+/, '');
+  if (!NEXT_PAGES.has(page)) return '';
+  if (page === 'order.html') {
+    const id = String(url.searchParams.get('id') || '').trim();
+    return id ? `order.html?id=${encodeURIComponent(id)}` : '';
+  }
+  return page;
+}
+
 export function forgotPasswordMessage(phone) {
   const value = String(phone == null ? '' : phone).trim();
   return value
@@ -68,9 +89,9 @@ export async function submitLogin(env = {}) {
   }
   writeSessionToken(storage, check.token || '');
   const session = signIn(storage, { phone: check.user.phone, role: check.user.role, name: check.user.name });
-  const next = new URLSearchParams(search || '').get('next');
+  const next = safeNext(new URLSearchParams(search || '').get('next'));
   const fallback = ROLE_HOME[session.role] || 'account.html';
-  const url = next && /^[a-z-]+\.html/.test(next) ? next : fallback;
+  const url = next || fallback;
   navigate(url);
   return { ok: true, session, url };
 }

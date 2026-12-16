@@ -1,7 +1,7 @@
 import { CATEGORIES, findCategory } from '../data/categories.js';
 import { findItem } from '../data/items.js';
 import { readCart, removeFromCart, readSession, setLineQty } from '../store.js';
-import { boot, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, thumbStyle, toast, emptyState } from '../ui.js';
+import { boot, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, safeImageUrl, showSkeleton, hideSkeleton, thumbStyle, toast, emptyState } from '../ui.js';
 import { prepareData, storeInfo } from '../data/live.js';
 
 // الاحتياطي لو «سعر التوصيل» مش متظبط في الإعدادات.
@@ -111,7 +111,7 @@ export function renderCart(env = {}) {
     const art = row.querySelector('[data-field="art"]');
     art.setAttribute('style', thumbStyle(category));
     art.innerHTML = line.item.photo
-      ? `<img class="thumb-img" src="${escapeHtml(line.item.photo)}" alt="${escapeHtml(line.item.name)}" referrerpolicy="no-referrer">`
+      ? `<img class="thumb-img" src="${escapeHtml(safeImageUrl(line.item.photo))}" alt="${escapeHtml(line.item.name)}" referrerpolicy="no-referrer">`
       : icon(category.icon);
     row.querySelector('[data-field="name"]').textContent = line.item.name;
     row.querySelector('[data-field="price"]').textContent = line.priced ? price(line.item.price) : 'السعر عند الطلب';
