@@ -1127,7 +1127,7 @@ html.viewer-open body {
 .hdr .hdr-bg-veil { position: absolute; inset: 0; z-index: 0; pointer-events: none;
   background: rgba(18, 32, 74, var(--hdr-ov, .35)); }
 .hdr .hdr-body { display: inline-block; position: relative; z-index: 1; padding: 4px 10px;
-  top: var(--hdr-v-offset, 0px); left: var(--hdr-text-x, 0px);
+
   opacity: var(--hdr-op, 1); filter: drop-shadow(var(--hdr-shadow, 0 0 0 transparent)); }
 .hdr.align-center { text-align: center; }
 .hdr.align-right { text-align: right; }

@@ -353,6 +353,13 @@ export function renderHeaderCard(doc, rawConfig = {}) {
   if (config.extraMedia) box.classList.add(`extra-${config.extraWhere}`);
   box.classList.add(`align-${config.align}`);
   box.setAttribute('style', headerStyleText(config));
+  // إزاحة الكلام بقت حشو على الكارت نفسه (مش top/left على النص): الحشو بيكبّر الكارت
+  // وبيزوّد المساحة في الاتجاه اللي الكلام بيتحرك ناحيته، فالنص ما يتقطعش من أي حد.
+  const basePad = { top: 12, bottom: 12, inline: 14 };
+  if (config.vOffset > 0) box.style.paddingBottom = `${basePad.bottom + config.vOffset}px`;
+  if (config.vOffset < 0) box.style.paddingTop = `${basePad.top + Math.abs(config.vOffset)}px`;
+  if (config.textX < 0) box.style.paddingInlineStart = `${basePad.inline + Math.abs(config.textX)}px`;
+  if (config.textX > 0) box.style.paddingInlineEnd = `${basePad.inline + config.textX}px`;
   if (config.direction === 'ltr') box.setAttribute('dir', 'ltr');
   if (config.opacity < 100) box.classList.add('is-faded');
 
@@ -389,12 +396,6 @@ export function renderHeaderCard(doc, rawConfig = {}) {
   body.className = 'hdr-body';
   // الإزاحة (رأسي/أفقي) بتتحرك بـtop/left، ولوحدها الكارت ما بيكبرش فالنص بيتقطع من الحد.
   // عشان كده بنضيف حشو بنفس مقدار الإزاحة في الاتجاه المقابل، فالكارت بيكبر والنص بيفضل جوّه.
-  // الإزاحة بتتحرك بـtop/left، وده مش بيأثر على ارتفاع الكارت، فالمحتوى كان بيتقطع.
-  // الحل: هامش بنفس المقدار في الاتجاه المقابل — الهامش بيدخل في حساب ارتفاع/عرض الكارت.
-  if (config.vOffset > 0) body.style.marginBottom = `${config.vOffset}px`;
-  if (config.vOffset < 0) body.style.marginTop = `${Math.abs(config.vOffset)}px`;
-  if (config.textX < 0) body.style.marginInlineStart = `${Math.abs(config.textX)}px`;
-  if (config.textX > 0) body.style.marginInlineEnd = `${config.textX}px`;
 
   // صورة زيادة: لوجو أو صورة صنف، فوق النص أو جنبه (حجمها من الإعدادات).
   // لو فيه وسائط متحركة (GIF/فيديو) هي اللي بتتعرض بدل الصورة الثابتة.

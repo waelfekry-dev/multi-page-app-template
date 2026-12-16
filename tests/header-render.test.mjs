@@ -382,7 +382,8 @@ test('CSS بيغطي مقاسات السطور ٣/٤/٥ ومكان الكلام'
   assert.match(css, /\.hdr \.hdr-line3 \{[^}]*--hdr-size3/);
   assert.match(css, /\.hdr \.hdr-line4 \{[^}]*--hdr-size4/);
   assert.match(css, /\.hdr \.hdr-line5 \{[^}]*--hdr-size5/);
-  assert.match(css, /\.hdr \.hdr-body \{[^}]*top: var\(--hdr-v-offset, 0px\)/);
+  assert.match(css, /\.hdr \.hdr-body \{/, 'ستايل كتلة النص موجود');
+  assert.doesNotMatch(css, /top: var\(--hdr-v-offset/, 'الإزاحة بقت حشو على الكارت مش top');
 });
 
 /* ===== الملصقات المخصصة والوسائط المتحركة في الرسم ===== */
@@ -533,15 +534,15 @@ test('من غير إحداثيات: الصورة الزيادة تفضل فوق 
 
 /* ===== النص بيتسحب أفقيًا + تسلسل الحركات ===== */
 
-test('header_text_x بيزح النص أفقيًا والرأسي بيفضل من v_offset', () => {
+test('header_text_x و v_offset بقوا حشو على الكارت (مش إزاحة على النص)', () => {
   const { document, storage } = loadPage('index.html');
   writeHeaderCache(storage, { ...HEADER, header_text_x: '-60', header_v_offset: '12' });
   renderStoreHeader(document, storage);
-  const style = document.querySelector('#store-line').getAttribute('style');
-  assert.match(style, /--hdr-text-x: -60px/);
-  assert.match(style, /--hdr-v-offset: 12px/);
+  const box = document.querySelector('#store-line');
+  assert.equal(box.style.paddingInlineStart, '74px');
+  assert.equal(box.style.paddingBottom, '24px');
   const css = readFileSync(new URL('../assets/css/app.css', import.meta.url), 'utf8');
-  assert.match(css, /left: var\(--hdr-text-x, 0px\)/);
+  assert.doesNotMatch(css, /left: var\(--hdr-text-x/, 'مفيش left على النص');
 });
 
 test('تسلسل الحركات بيشتغل بالترتيب، ولو موجود بيلغي الماركي القديم', () => {
@@ -616,29 +617,30 @@ test('نداء الخدمة بيستخدم cache-buster في الجسم بس، �
 
 /* ===== الإزاحة ما بتقطعش النص: الكارت بيكبر معاها ===== */
 
-test('v_offset الموجب بيزوّد حشو تحت، والسالب بيزوّد حشو فوق، والنص ما يتقطعش', () => {
+test('v_offset بيتحول لحشو على الكارت نفسه فالارتفاع بيكبر والنص ما يتقطعش', () => {
   const { document, storage } = loadPage('index.html');
   writeHeaderCache(storage, { ...HEADER, header_v_offset: '52' });
   renderStoreHeader(document, storage);
-  let body = document.querySelector('#store-line .hdr-body');
-  assert.equal(body.style.marginBottom, '52px', 'الكارت بيكبر ٥٢ تحت');
-  assert.equal(body.style.marginTop, '');
+  let box = document.querySelector('#store-line');
+  assert.equal(box.style.paddingBottom, '64px', 'الكارت بيكبر ٥٢ تحت + الحشو الأصلي');
+  assert.equal(box.style.paddingTop, '');
+  assert.equal(box.querySelector('.hdr-body').style.top, '', 'مفيش إزاحة top على النص');
 
   writeHeaderCache(storage, { ...HEADER, header_v_offset: '-40' });
   renderStoreHeader(document, storage);
-  body = document.querySelector('#store-line .hdr-body');
-  assert.equal(body.style.marginTop, '40px', 'الكارت بيكبر ٤٠ فوق');
-  assert.equal(body.style.marginBottom, '');
+  box = document.querySelector('#store-line');
+  assert.equal(box.style.paddingTop, '52px', 'الكارت بيكبر ٤٠ فوق + الحشو الأصلي');
+  assert.equal(box.style.paddingBottom, '');
 });
 
-test('text_x بيزوّد حشو في الاتجاه المقابل عشان النص ما يخرجش من الكارت', () => {
+test('text_x بيتحول لحشو أفقي على الكارت', () => {
   const { document, storage } = loadPage('index.html');
   writeHeaderCache(storage, { ...HEADER, header_text_x: '-93' });
   renderStoreHeader(document, storage);
-  let body = document.querySelector('#store-line .hdr-body');
-  assert.equal(body.style.marginInlineStart, '93px');
+  let box = document.querySelector('#store-line');
+  assert.equal(box.style.paddingInlineStart, '107px');
   writeHeaderCache(storage, { ...HEADER, header_text_x: '60' });
   renderStoreHeader(document, storage);
-  body = document.querySelector('#store-line .hdr-body');
-  assert.equal(body.style.marginInlineEnd, '60px');
+  box = document.querySelector('#store-line');
+  assert.equal(box.style.paddingInlineEnd, '74px');
 });
