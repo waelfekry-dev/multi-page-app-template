@@ -21,20 +21,26 @@ export function syncForm(doc, storage) {
 
 // قيم الفورم الحالية. الحفظ نفسه في صفحة «حفظ الإعدادات» و«إعادة الضبط» في صفحتها.
 export function formValues(doc) {
-  return {
+  const values = {
     theme: doc.querySelector('#theme-dark').checked ? 'dark' : 'light',
     notifyOffers: doc.querySelector('#set-offers').checked,
     notifyOrders: doc.querySelector('#set-orders').checked,
-    shopName: doc.querySelector('#set-shop-name') ? doc.querySelector('#set-shop-name').value.trim() : '',
-    shopPhone: doc.querySelector('#set-shop-phone') ? doc.querySelector('#set-shop-phone').value.trim() : '',
   };
+  // حقول اسم المتجر والتليفون مش موجودة في صفحة الإعدادات الحالية. لو كتبناهم فاضيين
+  // كنا بنمسح الاسم والتليفون المحفوظين على الجهاز مع كل حفظ. بنكتبهم بس لو الحقل موجود.
+  const shopName = doc.querySelector('#set-shop-name');
+  if (shopName) values.shopName = shopName.value.trim();
+  const shopPhone = doc.querySelector('#set-shop-phone');
+  if (shopPhone) values.shopPhone = shopPhone.value.trim();
+  return values;
 }
 
 // زرار «حفظ» رابط لصفحة الحفظ: بنسجّل اللي اختاره المستخدم في مسودة قبل ما الصفحة تتغيّر.
 export function saveDraft(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
-  return writeSettingsDraft(storage, formValues(doc));
+  // المسودة بتبني على المحفوظ: أي حقل مش في الصفحة بيفضل زي ما هو مش فاضي.
+  return writeSettingsDraft(storage, { ...readSettings(storage), ...formValues(doc) });
 }
 
 export async function init(env = {}) {

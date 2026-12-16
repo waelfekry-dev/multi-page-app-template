@@ -1122,7 +1122,7 @@ html.viewer-open body {
 /* فوق صورة: ظل مزدوج (غامق + هالة فاتحة) عشان أي لون نص يتقرأ على أي صورة */
 .hdr.hdr-solid-l1 .hdr-body, .hdr.hdr-solid-l1 .hdr-body * {
   /* ظل واحد نضيف من غير هالة: النص يفضل حاد. التقوية من حدود رفيعة مش من blur. */
-  text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
 /* والسطر الأول بلونه السادة بدل الجراديينت عشان ما يبهتش على الصورة */
 .hdr.hdr-solid-l1 .hdr-line1 .w {
   background-image: none; color: var(--wc, #12204a); -webkit-text-fill-color: var(--wc, #12204a); }
