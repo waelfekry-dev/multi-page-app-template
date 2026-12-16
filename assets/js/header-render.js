@@ -387,6 +387,12 @@ export function renderHeaderCard(doc, rawConfig = {}) {
 
   const body = doc.createElement('span');
   body.className = 'hdr-body';
+  // الإزاحة (رأسي/أفقي) بتتحرك بـtop/left، ولوحدها الكارت ما بيكبرش فالنص بيتقطع من الحد.
+  // عشان كده بنضيف حشو بنفس مقدار الإزاحة في الاتجاه المقابل، فالكارت بيكبر والنص بيفضل جوّه.
+  if (config.vOffset > 0) body.style.paddingBottom = `${4 + config.vOffset}px`;
+  if (config.vOffset < 0) body.style.paddingTop = `${4 + Math.abs(config.vOffset)}px`;
+  if (config.textX < 0) body.style.paddingInlineStart = `${10 + Math.abs(config.textX)}px`;
+  if (config.textX > 0) body.style.paddingInlineEnd = `${10 + config.textX}px`;
 
   // صورة زيادة: لوجو أو صورة صنف، فوق النص أو جنبه (حجمها من الإعدادات).
   // لو فيه وسائط متحركة (GIF/فيديو) هي اللي بتتعرض بدل الصورة الثابتة.

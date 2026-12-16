@@ -613,3 +613,32 @@ test('نداء الخدمة بيستخدم cache-buster في الجسم بس، �
   assert.deepEqual(names, ['content-type'], 'هيدر واحد بس: Content-Type');
   assert.match(String(seen.body), /_t=\d+/, 'فيه بصمة وقت في الجسم');
 });
+
+/* ===== الإزاحة ما بتقطعش النص: الكارت بيكبر معاها ===== */
+
+test('v_offset الموجب بيزوّد حشو تحت، والسالب بيزوّد حشو فوق، والنص ما يتقطعش', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_v_offset: '52' });
+  renderStoreHeader(document, storage);
+  let body = document.querySelector('#store-line .hdr-body');
+  assert.equal(body.style.paddingBottom, '56px', 'الكارت بيكبر ٥٢ تحت');
+  assert.equal(body.style.paddingTop, '');
+
+  writeHeaderCache(storage, { ...HEADER, header_v_offset: '-40' });
+  renderStoreHeader(document, storage);
+  body = document.querySelector('#store-line .hdr-body');
+  assert.equal(body.style.paddingTop, '44px', 'الكارت بيكبر ٤٠ فوق');
+  assert.equal(body.style.paddingBottom, '');
+});
+
+test('text_x بيزوّد حشو في الاتجاه المقابل عشان النص ما يخرجش من الكارت', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_text_x: '-93' });
+  renderStoreHeader(document, storage);
+  let body = document.querySelector('#store-line .hdr-body');
+  assert.equal(body.style.paddingInlineStart, '103px');
+  writeHeaderCache(storage, { ...HEADER, header_text_x: '60' });
+  renderStoreHeader(document, storage);
+  body = document.querySelector('#store-line .hdr-body');
+  assert.equal(body.style.paddingInlineEnd, '70px');
+});
