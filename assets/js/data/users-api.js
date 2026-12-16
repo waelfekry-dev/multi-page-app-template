@@ -24,19 +24,17 @@ export async function callUsers(action, payload = {}, options = {}) {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   if (!url) return { ok: false, code: 'config', error: 'خدمة المستخدمين غير مضبوطة.' };
   if (typeof fetchImpl !== 'function') return { ok: false, code: 'network', error: 'لا يمكن الاتصال بالخدمة الآن.' };
-  // منع أي كاش على طلبات الخدمة: كل نداء لازم يوصل للسيرفر بنسخة جديدة.
+  // منع أي كاش على طلبات الخدمة: كل نداء بياخد بصمة وقت في الجسم نفسه (_t)،
+  // وده بيكفي لأن الطلب POST ومفيش متصفح بيكاش POST. مهم: ممنوع نضيف هيدرز
+  // زي Cache-Control أو نستخدم cache:'no-store'، لأن ده بيجبر المتصفح يعمل
+  // preflight (OPTIONS) والخدمة ما بتردش عليه، فالطلب كله بيفشل والهيدر بيرجع للتصميم القديم.
   const body = encodeBody({ action, ...payload });
   if (options.cacheBust) body.set('_t', String(Date.now()));
   let response;
   try {
     response = await fetchWithTimeout(fetchImpl, url, {
       method: 'POST',
-      cache: 'no-store',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-        'Cache-Control': 'no-store, no-cache, must-revalidate',
-        Pragma: 'no-cache',
-      },
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
       body: body.toString(),
     });
   } catch (error) {

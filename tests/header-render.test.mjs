@@ -600,3 +600,20 @@ test('إزاحة/تكبير السطر بتتطبق كـtransform على الس�
   const line2 = box.querySelector('.hdr-line2');
   assert.equal(line2.style.transform, '', 'السطر من غير إعدادات ما بيتلمسش');
 });
+
+/* ===== طلبات الخدمة: مفيش هيدرز بتجبر preflight (كانت بتكسر الهيدر على المتجر الحي) ===== */
+
+test('نداء الخدمة بيستخدم cache-buster في الجسم بس، من غير هيدرز Cache-Control أو cache:no-store', async () => {
+  const { callUsers } = await import('../assets/js/data/users-api.js');
+  let seen = null;
+  const fetchImpl = async (url, options) => {
+    seen = options;
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  await callUsers('header.get', {}, { url: 'https://example.test/exec', fetchImpl, cacheBust: true });
+  assert.ok(seen, 'الطلب اتبعت');
+  assert.equal(seen.cache, undefined, 'مفيش cache:no-store لأنه بيجبر preflight');
+  const names = Object.keys(seen.headers || {}).map((key) => key.toLowerCase());
+  assert.deepEqual(names, ['content-type'], 'هيدر واحد بس: Content-Type');
+  assert.match(String(seen.body), /_t=\d+/, 'فيه بصمة وقت في الجسم');
+});
