@@ -17,7 +17,9 @@ var LOGIN_LOCK_MS = 15 * 60 * 1000;
 // (حماية من حقن المعادلات: =IMPORTXML و HYPERLINK وأمثالها).
 function cellText(value) {
   var text = String(value == null ? '' : value);
-  if (/^[=+\-@\t\r]/.test(text)) return "'" + text;
+  if (/^[=+@\t\r]/.test(text)) return "'" + text;
+  // السالب: رقم عادي زي -40 بيتكتب زي ما هو، وأي حاجة تانية زي -A1 بتتحول لنص.
+  if (/^-/.test(text) && !/^-?\d+(\.\d+)?$/.test(text)) return "'" + text;
   return text;
 }
 
@@ -1459,14 +1461,19 @@ var HEADER_ANIM_OUT = ['none', 'fade', 'slide_down', 'scale_down', 'blur_out', '
 var HEADER_ANIM_LOOP = ['none', 'marquee', 'wave', 'pulse', 'neon_flicker', 'shine', 'gradient', 'shake', 'zoom_loop'];
 var HEADER_PARTICLES = ['rain', 'snow', 'leaves', 'petals', 'fireworks', 'balloons', 'confetti', 'ramadan', 'stars'];
 var HEADER_PARTICLES_DENSITY = ['low', 'medium', 'high'];
-var HEADER_KEYS = ['header_line1', 'header_line2', 'header_font', 'header_size',
-  'header_line1_color', 'header_line2_color', 'header_line1_colors', 'header_line2_colors',
+var HEADER_KEYS = ['header_line1', 'header_line2', 'header_line3', 'header_line4', 'header_line5', 'header_font', 'header_size',
+  'header_size2', 'header_size3', 'header_size4', 'header_size5', 'header_v_offset',
+  'header_line1_color', 'header_line2_color', 'header_line3_color', 'header_line4_color', 'header_line5_color',
+  'header_line1_colors', 'header_line2_colors', 'header_line3_colors', 'header_line4_colors', 'header_line5_colors',
   'header_weight', 'header_italic', 'header_letter_spacing', 'header_opacity', 'header_direction', 'header_align', 'header_style',
   'header_typing', 'header_typing_speed', 'header_wave', 'header_wave_speed', 'header_sparkle', 'header_sparkle_speed',
   'header_rise', 'header_rise_speed', 'header_shake', 'header_shake_speed', 'header_fade', 'header_fade_speed',
   'header_ornament', 'header_stickers', 'header_bubble', 'header_bubble_color', 'header_bubble_alpha',
+  'header_sticker_custom', 'header_sticker_custom2', 'header_sticker_custom3',
+  'header_sticker_custom_size', 'header_sticker_custom_size2', 'header_sticker_custom_size3',
   'header_frame_width', 'header_frame_color', 'header_shadow_offset', 'header_shadow_color',
   'header_bg_image', 'header_bg_overlay', 'header_bg_color', 'header_extra_image', 'header_extra_where', 'header_extra_size',
+  'header_bg_media', 'header_bg_media_type', 'header_extra_media', 'header_extra_media_type',
   'header_anim_in', 'header_anim_in_ms', 'header_anim_in_delay',
   'header_anim_out', 'header_anim_out_ms', 'header_anim_out_delay',
   'header_anim_loop', 'header_anim_loop_ms', 'header_anim_loop_delay', 'header_anim_loop2', 'header_anim_loop2_ms',
@@ -1528,6 +1535,15 @@ function headerNumber_(value, min, max, fallback) {
   return Math.min(max, Math.max(min, Math.round(number)));
 }
 
+// مقاس سطر/ملصق اختياري: فاضي = مفيش قيمة، والمتجر بيحسبها بنفسه.
+function headerSizeOrEmpty_(value, max) {
+  var raw = String(value == null ? '' : value).replace(/[^0-9.-]/g, '');
+  if (!raw) return '';
+  var number = Number(raw);
+  if (!isFinite(number)) return '';
+  return String(Math.min(max || 44, Math.max(18, Math.round(number))));
+}
+
 function headerFlag_(value, fallback) {
   var raw = String(value == null ? '' : value).trim().toLowerCase();
   if (raw === 'on' || raw === '1' || raw === 'true' || raw === 'شغال') return 'on';
@@ -1561,6 +1577,12 @@ function headerImage_(value) {
   return ok ? raw.slice(0, 500) : '';
 }
 
+// رابط وسائط (صورة/فيديو/GIF) للهيدر: https بس، وبطول محدود.
+function headerMediaUrl_(value) {
+  var raw = String(value == null ? '' : value).trim();
+  return /^https:\/\//i.test(raw) ? raw.slice(0, 500) : '';
+}
+
 // توحيد القيم الجاية من المحرر قبل ما تتكتب في الشيت.
 function headerValues_(params) {
   var font = String(params.header_font == null ? '' : params.header_font).trim().toLowerCase();
@@ -1574,12 +1596,26 @@ function headerValues_(params) {
   return {
     header_line1: headerLine_(params.header_line1),
     header_line2: headerLine_(params.header_line2),
+    header_line3: headerLine_(params.header_line3),
+    header_line4: headerLine_(params.header_line4),
+    header_line5: headerLine_(params.header_line5),
     header_font: font,
     header_size: String(headerNumber_(params.header_size, 18, 44, 24)),
+    header_size2: headerSizeOrEmpty_(params.header_size2),
+    header_size3: headerSizeOrEmpty_(params.header_size3),
+    header_size4: headerSizeOrEmpty_(params.header_size4),
+    header_size5: headerSizeOrEmpty_(params.header_size5),
+    header_v_offset: String(headerNumber_(params.header_v_offset, -40, 80, 0)),
     header_line1_color: headerHex_(params.header_line1_color, '#ffd36a'),
     header_line2_color: headerHex_(params.header_line2_color, '#fff3c4'),
+    header_line3_color: headerHex_(params.header_line3_color, '#fff3c4'),
+    header_line4_color: headerHex_(params.header_line4_color, '#fff3c4'),
+    header_line5_color: headerHex_(params.header_line5_color, '#fff3c4'),
     header_line1_colors: headerColors_(params.header_line1_colors),
     header_line2_colors: headerColors_(params.header_line2_colors),
+    header_line3_colors: headerColors_(params.header_line3_colors),
+    header_line4_colors: headerColors_(params.header_line4_colors),
+    header_line5_colors: headerColors_(params.header_line5_colors),
     header_weight: headerEnum_(params.header_weight, HEADER_WEIGHTS, 'black'),
     header_italic: headerFlag_(params.header_italic, 'off'),
     header_letter_spacing: String(headerNumber_(params.header_letter_spacing, -2, 8, 0)),
@@ -1601,6 +1637,12 @@ function headerValues_(params) {
     header_fade_speed: String(headerNumber_(params.header_fade_speed, 300, 6000, 3600)),
     header_ornament: headerFlag_(params.header_ornament, 'on'),
     header_stickers: stickers.join(','),
+    header_sticker_custom: headerMediaUrl_(params.header_sticker_custom),
+    header_sticker_custom2: headerMediaUrl_(params.header_sticker_custom2),
+    header_sticker_custom3: headerMediaUrl_(params.header_sticker_custom3),
+    header_sticker_custom_size: String(headerNumber_(params.header_sticker_custom_size, 18, 64, 36)),
+    header_sticker_custom_size2: headerSizeOrEmpty_(params.header_sticker_custom_size2, 64),
+    header_sticker_custom_size3: headerSizeOrEmpty_(params.header_sticker_custom_size3, 64),
     header_bubble: headerEnum_(params.header_bubble, HEADER_BUBBLES, 'none'),
     header_bubble_color: headerHex_(params.header_bubble_color, '#12204a'),
     header_bubble_alpha: String(headerNumber_(params.header_bubble_alpha, 0, 100, 55)),
@@ -1614,6 +1656,10 @@ function headerValues_(params) {
     header_extra_image: headerImage_(params.header_extra_image),
     header_extra_where: headerEnum_(params.header_extra_where, ['above', 'beside'], 'above'),
     header_extra_size: String(headerNumber_(params.header_extra_size, 18, 44, 28)),
+    header_bg_media: headerMediaUrl_(params.header_bg_media),
+    header_bg_media_type: headerEnum_(params.header_bg_media_type, ['image', 'video', 'gif'], 'image'),
+    header_extra_media: headerMediaUrl_(params.header_extra_media),
+    header_extra_media_type: headerEnum_(params.header_extra_media_type, ['image', 'video', 'gif'], 'image'),
     header_anim_in: headerEnum_(params.header_anim_in, HEADER_ANIM_IN, 'none'),
     header_anim_in_ms: String(headerNumber_(params.header_anim_in_ms, 150, 3000, 600)),
     header_anim_in_delay: String(headerNumber_(params.header_anim_in_delay, 0, 3000, 0)),
@@ -1701,7 +1747,8 @@ function headerImageSave_(params) {
 // رفع صور الهيدر اللي جاية Data URL (خلفية + صورة زيادة) لمجلد درايف، وبرجّع روابطها.
 function headerUploadImages_(params) {
   var out = {};
-  var pairs = [['header_bg_image', 'bg'], ['header_extra_image', 'extra']];
+  var pairs = [['header_bg_image', 'bg'], ['header_extra_image', 'extra'],
+    ['header_sticker_custom', 'stk1'], ['header_sticker_custom2', 'stk2'], ['header_sticker_custom3', 'stk3']];
   for (var i = 0; i < pairs.length; i += 1) {
     var raw = String(params[pairs[i][0]] == null ? '' : params[pairs[i][0]]);
     if (raw.indexOf('data:') !== 0) continue;
@@ -1722,6 +1769,9 @@ function headerSave(params) {
   var values = headerValues_(params);
   if (images.bg) values.header_bg_image = images.bg;
   if (images.extra) values.header_extra_image = images.extra;
+  if (images.stk1) values.header_sticker_custom = images.stk1;
+  if (images.stk2) values.header_sticker_custom2 = images.stk2;
+  if (images.stk3) values.header_sticker_custom3 = images.stk3;
   var lock = LockService.getScriptLock();
   try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
   try {

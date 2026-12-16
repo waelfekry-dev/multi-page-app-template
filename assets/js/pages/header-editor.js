@@ -42,12 +42,34 @@ export function readForm(doc, base = blankHeader()) {
   return normalizeHeader({
     line1: value('#he-line1'),
     line2: value('#he-line2'),
+    line3: value('#he-line3'),
+    line4: value('#he-line4'),
+    line5: value('#he-line5'),
     font: value('#he-font') || base.font,
     size: value('#he-size') || base.size,
+    size2: value('#he-size2'),
+    size3: value('#he-size3'),
+    size4: value('#he-size4'),
+    size5: value('#he-size5'),
+    vOffset: value('#he-voffset'),
     line1Color: value('#he-c1') || base.line1Color,
     line2Color: value('#he-c2') || base.line2Color,
+    line3Color: value('#he-c3') || base.line3Color,
+    line4Color: value('#he-c4') || base.line4Color,
+    line5Color: value('#he-c5') || base.line5Color,
     line1Colors: colors('#he-words1 input[type="color"]').join(','),
     line2Colors: colors('#he-words2 input[type="color"]').join(','),
+    line3Colors: colors('#he-words3 input[type="color"]').join(','),
+    line4Colors: colors('#he-words4 input[type="color"]').join(','),
+    line5Colors: colors('#he-words5 input[type="color"]').join(','),
+    stickerCustom: value('#he-stk1'),
+    stickerCustom2: value('#he-stk2'),
+    stickerCustom3: value('#he-stk3'),
+    stickerCustomSize: value('#he-stk-size') || base.stickerCustomSize,
+    bgMedia: value('#he-bg-media'),
+    bgMediaType: value('#he-bg-media-type') || base.bgMediaType,
+    extraMedia: value('#he-extra-media'),
+    extraMediaType: value('#he-extra-media-type') || base.extraMediaType,
     typing: checked('#he-typing'),
     speed: value('#he-speed') || base.speed,
     wave: checked('#he-wave'),
@@ -65,9 +87,28 @@ export function fillForm(doc, config) {
   set('#he-font', value.font);
   set('#he-line1', value.line1);
   set('#he-line2', value.line2);
+  set('#he-line3', value.line3);
+  set('#he-line4', value.line4);
+  set('#he-line5', value.line5);
   set('#he-size', String(value.size));
+  set('#he-size2', value.size2 == null ? '' : String(value.size2));
+  set('#he-size3', value.size3 == null ? '' : String(value.size3));
+  set('#he-size4', value.size4 == null ? '' : String(value.size4));
+  set('#he-size5', value.size5 == null ? '' : String(value.size5));
+  set('#he-voffset', String(value.vOffset));
   set('#he-c1', value.line1Color);
   set('#he-c2', value.line2Color);
+  set('#he-c3', value.line3Color);
+  set('#he-c4', value.line4Color);
+  set('#he-c5', value.line5Color);
+  set('#he-stk1', value.stickerCustom);
+  set('#he-stk2', value.stickerCustom2);
+  set('#he-stk3', value.stickerCustom3);
+  set('#he-stk-size', String(value.stickerCustomSize));
+  set('#he-bg-media', value.bgMedia);
+  set('#he-bg-media-type', value.bgMediaType);
+  set('#he-extra-media', value.extraMedia);
+  set('#he-extra-media-type', value.extraMediaType);
   set('#he-speed', String(value.speed));
   const check = (selector, on) => {
     const field = doc.querySelector(selector);
@@ -105,7 +146,10 @@ export function renderWordColors(doc, config) {
   const value = normalizeHeader(config);
   const first = build('#he-words1', value.line1, value.line1Colors, value.line1Color, '1');
   const second = build('#he-words2', value.line2, value.line2Colors, value.line2Color, '2');
-  return first + second;
+  const third = build('#he-words3', value.line3, value.line3Colors, value.line3Color, '3');
+  const fourth = build('#he-words4', value.line4, value.line4Colors, value.line4Color, '4');
+  const fifth = build('#he-words5', value.line5, value.line5Colors, value.line5Color, '5');
+  return first + second + third + fourth + fifth;
 }
 
 // المعاينة: كارت الهيدر الحقيقي جوه إطار بعرض 390، مصغّر لو الشاشة أضيق.
@@ -152,6 +196,10 @@ export function refresh(doc, base = blankHeader()) {
   renderPreview(doc, state);
   const sizeOut = doc.querySelector('#he-size-out');
   if (sizeOut) sizeOut.textContent = `${state.size}px`;
+  const vOut = doc.querySelector('#he-voffset-out');
+  if (vOut) vOut.textContent = `${state.vOffset}px`;
+  const stkOut = doc.querySelector('#he-stk-size-out');
+  if (stkOut) stkOut.textContent = `${state.stickerCustomSize}px`;
   const speedOut = doc.querySelector('#he-speed-out');
   if (speedOut) speedOut.textContent = `${state.speed} مللي/حرف`;
   return state;
@@ -216,10 +264,10 @@ export async function load(env = {}) {
 
 // «رجّع التصميم الحالي»: بيفضّي النص في الفورم بس — الحفظ هو اللي بيغيّر المتجر.
 export function resetHeader(doc = globalThis.document) {
-  const line1 = doc.querySelector('#he-line1');
-  const line2 = doc.querySelector('#he-line2');
-  if (line1) line1.value = '';
-  if (line2) line2.value = '';
+  ['#he-line1', '#he-line2', '#he-line3', '#he-line4', '#he-line5'].forEach((selector) => {
+    const field = doc.querySelector(selector);
+    if (field) field.value = '';
+  });
   const state = refresh(doc);
   status(doc, 'النص اتشال من الفورم. دوس «حفظ» عشان المتجر يرجع للتصميم الحالي.', 'ok');
   return state;
@@ -228,13 +276,53 @@ export function resetHeader(doc = globalThis.document) {
 // «لون واحد لكل الكلمات»: بيرجّع ألوان الكلمات للون السطر.
 export function sameColor(doc = globalThis.document) {
   const base = readForm(doc);
-  [...doc.querySelectorAll('#he-words1 input[type="color"]')]
-    .forEach((field) => { field.value = base.line1Color; });
-  [...doc.querySelectorAll('#he-words2 input[type="color"]')]
-    .forEach((field) => { field.value = base.line2Color; });
+  const pairs = [
+    ['#he-words1', base.line1Color],
+    ['#he-words2', base.line2Color],
+    ['#he-words3', base.line3Color],
+    ['#he-words4', base.line4Color],
+    ['#he-words5', base.line5Color],
+  ];
+  pairs.forEach(([selector, color]) => {
+    [...doc.querySelectorAll(`${selector} input[type="color"]`)]
+      .forEach((field) => { field.value = color; });
+  });
   const state = refresh(doc, base);
   status(doc, 'كل الكلمات بقت بلون السطر. دوس «حفظ» عشان يثبت.', 'ok');
   return state;
+}
+
+// «امسح الملصق»: بيفضّي الصورة المرفوعة من الفورم (الحفظ هو اللي بيشيلها من المتجر).
+export function clearSticker(doc, targetId) {
+  const field = doc.querySelector(`#${targetId}`);
+  if (field) field.value = '';
+  const file = doc.querySelector(`#${targetId}-file`);
+  if (file) file.value = '';
+  const state = refresh(doc);
+  status(doc, 'الملصق اتشال من الفورم. دوس «حفظ» عشان يختفي من المتجر.', 'ok');
+  return state;
+}
+
+// قراءة صورة من تليفون المالك كـData URL وتخزينها في الحقل المخفي (الخدمة بترفعها درايف وقت الحفظ).
+export function readStickerFile(doc, input) {
+  const target = input && input.id ? input.id.replace(/-file$/, '') : '';
+  const file = input && input.files ? input.files[0] : null;
+  if (!target || !file) return Promise.resolve(null);
+  const view = doc.defaultView || globalThis;
+  if (typeof view.FileReader !== 'function') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const reader = new view.FileReader();
+    reader.onload = () => {
+      const field = doc.querySelector(`#${target}`);
+      if (field) field.value = String(reader.result || '');
+      resolve(refresh(doc));
+    };
+    reader.onerror = () => {
+      status(doc, 'مقدرتش أقرا الصورة دي. جرّب صورة تانية.', 'err');
+      resolve(null);
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 // اسم الإجراء اللي في الصفحة (data-action="saveHeader") بيفضل زي ما هو، والدالة هنا.
@@ -265,14 +353,21 @@ export async function init(env = {}) {
       resetHeader(doc);
     } else if (action === 'sameColor') {
       sameColor(doc);
+    } else if (action === 'clearSticker') {
+      clearSticker(doc, button.dataset.target);
     }
   });
   const onInput = (event) => {
     const target = event.target;
     if (!target || !target.closest || !target.closest('#he-form')) return;
-    if (target.id === 'he-line1' || target.id === 'he-line2') {
+    if (target.id === 'he-line1' || target.id === 'he-line2' || target.id === 'he-line3'
+      || target.id === 'he-line4' || target.id === 'he-line5') {
       const state = refresh(doc);
       renderFonts(doc, state.font);
+      return;
+    }
+    if (target.type === 'file' && target.id && target.id.endsWith('-file')) {
+      readStickerFile(doc, target);
       return;
     }
     if (target.type === 'color' && target.dataset && target.dataset.line) {

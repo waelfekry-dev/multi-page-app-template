@@ -1117,7 +1117,17 @@ html.viewer-open body {
 .hdr.has-bgcolor { background: var(--hdr-bg-color, transparent); }
 .hdr.has-bg { background-image: linear-gradient(rgba(18, 32, 74, var(--hdr-ov, .35)), rgba(18, 32, 74, var(--hdr-ov, .35))), var(--hdr-bg-img);
   background-size: cover; background-position: center; }
+/* خلفية وسائط: صورة أو GIF متحرك (الحركة من الملف نفسه) */
+.hdr.has-bg-media { background-image: linear-gradient(rgba(18, 32, 74, var(--hdr-ov, .35)), rgba(18, 32, 74, var(--hdr-ov, .35))), var(--hdr-bg-media);
+  background-size: cover; background-position: center; }
+/* خلفية فيديو: عنصر video ساكت بيلف لوحده جوه الكارت، وطبقة تعتيم فوقه */
+.hdr.has-bg-video { overflow: hidden; }
+.hdr .hdr-bg-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  z-index: 0; pointer-events: none; border-radius: inherit; }
+.hdr .hdr-bg-veil { position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: rgba(18, 32, 74, var(--hdr-ov, .35)); }
 .hdr .hdr-body { display: inline-block; position: relative; z-index: 1; padding: 4px 10px;
+  top: var(--hdr-v-offset, 0px);
   opacity: var(--hdr-op, 1); filter: drop-shadow(var(--hdr-shadow, 0 0 0 transparent)); }
 .hdr.align-center { text-align: center; }
 .hdr.align-right { text-align: right; }
@@ -1143,10 +1153,17 @@ html.viewer-open body {
 .hdr.extra-beside .hdr-body { display: inline-flex; align-items: center; gap: 10px; }
 .hdr.extra-beside .hdr-extra { margin: 0; flex: 0 0 auto; }
 .hdr.extra-beside .hdr-text { display: block; text-align: inherit; }
-.hdr .hdr-line2 { display: block; margin-top: 4px; font-size: calc(var(--hdr-size, 24px) * .56);
-  font-weight: 800; line-height: 1.7; color: var(--hdr-c2, #fff3c4); }
-.hdr .hdr-line2 .w2 { display: inline-block; margin-inline-start: 5px; color: var(--wc, #fff3c4); letter-spacing: var(--hdr-ls, 0); }
-.hdr .hdr-line2 .w2:first-child { margin-inline-start: 0; }
+/* السطور ٢–٥: مقاس كل سطر من --hdr-sizeN، ولو مش محدد بياخد نسبة من حجم السطر الأول */
+.hdr .hdr-line2, .hdr .hdr-line3, .hdr .hdr-line4, .hdr .hdr-line5 { display: block; margin-top: 4px;
+  font-weight: 800; line-height: 1.7; }
+.hdr .hdr-line2 { font-size: var(--hdr-size2, calc(var(--hdr-size, 24px) * .56)); color: var(--hdr-c2, #fff3c4); }
+.hdr .hdr-line3 { font-size: var(--hdr-size3, calc(var(--hdr-size, 24px) * .5)); color: var(--hdr-c3, #fff3c4); }
+.hdr .hdr-line4 { font-size: var(--hdr-size4, calc(var(--hdr-size, 24px) * .46)); color: var(--hdr-c4, #fff3c4); }
+.hdr .hdr-line5 { font-size: var(--hdr-size5, calc(var(--hdr-size, 24px) * .42)); color: var(--hdr-c5, #fff3c4); }
+.hdr .hdr-line2 .w2, .hdr .hdr-line3 .w3, .hdr .hdr-line4 .w4, .hdr .hdr-line5 .w5 {
+  display: inline-block; margin-inline-start: 5px; color: var(--wc, #fff3c4); letter-spacing: var(--hdr-ls, 0); }
+.hdr .hdr-line2 .w2:first-child, .hdr .hdr-line3 .w3:first-child,
+.hdr .hdr-line4 .w4:first-child, .hdr .hdr-line5 .w5:first-child { margin-inline-start: 0; }
 /* الزخارف (النجمتين والإطار الذهبي) بتتقفل من الإعدادات */
 .hdr.is-plain::before, .hdr.is-plain::after { display: none; }
 .hdr.is-plain .orn { display: none; }
@@ -1156,6 +1173,10 @@ html.viewer-open body {
   animation: brandTwinkle 3.4s ease-in-out infinite; }
 .hdr-sticker--line, .hdr-sticker--flourish { width: 34px; }
 .hdr-sticker svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .35)); }
+/* ملصقات المالك المرفوعة: طبقة زخرفة فوق النص، مش بتعطّل أي ضغطة ومش صور أصناف */
+.hdr-custom-stickers { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.hdr-custom-sticker { position: absolute; object-fit: contain; pointer-events: none;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .3)); animation: brandTwinkle 4s ease-in-out infinite; }
 @keyframes hdrRise { from { transform: translateY(16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes hdrShake { 0%, 100% { transform: translate(0, 0) rotate(0deg); } 25% { transform: translate(1.5px, -1px) rotate(-1.2deg); } 75% { transform: translate(-1.5px, 1px) rotate(1.2deg); } }
 @keyframes hdrFade { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
@@ -1214,13 +1235,15 @@ html.viewer-open body {
 .hdr { opacity: var(--hdr-blend, 1); }
 /* نيون: هالة بلون الإعدادات حوالين الكلمات */
 .hdr.is-neon .hdr-line1 .w { filter: drop-shadow(0 0 5px var(--hdr-neon, #ff4fd8)) drop-shadow(0 0 12px var(--hdr-neon, #ff4fd8)); }
-.hdr.is-neon .hdr-line2 { text-shadow: 0 0 8px var(--hdr-neon, #ff4fd8); }
+.hdr.is-neon .hdr-line2, .hdr.is-neon .hdr-line3, .hdr.is-neon .hdr-line4, .hdr.is-neon .hdr-line5 { text-shadow: 0 0 8px var(--hdr-neon, #ff4fd8); }
 /* ظل ثلاثي الأبعاد: طبقات ظل متتالية بعمق من الإعدادات */
 .hdr.is-3d .hdr-line1 .w { filter: drop-shadow(1px 1px 0 #000) drop-shadow(2px 2px 0 #000) drop-shadow(3px 3px 0 #000) drop-shadow(4px 4px 6px rgba(0, 0, 0, .5)); }
 .hdr.is-3d .hdr-line1 { filter: drop-shadow(var(--hdr-3d-x, 2px) var(--hdr-3d-y, 2px) 0 rgba(0, 0, 0, .55)); }
 /* تظليل خلف الكلمات (ماركر): شريط ورا السطر نفسه، مش شريط عريض على الكارت كله */
-.hdr.is-highlight .hdr-line1, .hdr.is-highlight .hdr-line2 { position: relative; isolation: isolate; }
-.hdr.is-highlight .hdr-line1::after, .hdr.is-highlight .hdr-line2::after {
+.hdr.is-highlight .hdr-line1, .hdr.is-highlight .hdr-line2, .hdr.is-highlight .hdr-line3,
+.hdr.is-highlight .hdr-line4, .hdr.is-highlight .hdr-line5 { position: relative; isolation: isolate; }
+.hdr.is-highlight .hdr-line1::after, .hdr.is-highlight .hdr-line2::after, .hdr.is-highlight .hdr-line3::after,
+.hdr.is-highlight .hdr-line4::after, .hdr.is-highlight .hdr-line5::after {
   content: ''; position: absolute; inset-inline: -2px; bottom: .08em; height: .42em; border-radius: 4px;
   background: var(--hdr-hl, #ffe066); opacity: .85; z-index: -1; }
 /* ===== حركات الدخول ===== */

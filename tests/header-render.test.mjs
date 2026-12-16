@@ -334,3 +334,133 @@ test('صورة الخلفية بتغلب لون الخلفية', () => {
   assert.ok(box.classList.contains('has-bg'));
   assert.equal(box.classList.contains('has-bgcolor'), false);
 });
+
+/* ===== السطور ٣/٤/٥ + مكان الكلام ===== */
+
+test('خمس سطور بتترسم بالترتيب تحت بعض بنفس التنسيق', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, {
+    ...HEADER,
+    header_line3: 'توصيل لكل المناطق',
+    header_line4: 'من ١٠ ص لـ١٢ بالليل',
+    header_line5: 'الدفع كاش أو فودافون كاش',
+    header_size3: '20',
+    header_v_offset: '-18',
+  });
+  renderStoreHeader(document, storage);
+  const box = document.querySelector('#store-line');
+  const lines = [...box.querySelectorAll('.hdr-line2, .hdr-line3, .hdr-line4, .hdr-line5')];
+  assert.deepEqual(lines.map((line) => line.className), ['hdr-line2', 'hdr-line3', 'hdr-line4', 'hdr-line5']);
+  const wordsOf = (line) => [...line.querySelectorAll('span')].map((word) => word.textContent).join(' ');
+  assert.equal(wordsOf(lines[1]), 'توصيل لكل المناطق');
+  assert.equal(wordsOf(lines[3]), 'الدفع كاش أو فودافون كاش');
+  assert.equal(lines[1].querySelectorAll('.w3').length, 3, 'كل كلمة في السطر التالت عنصر لوحده');
+  const style = box.getAttribute('style');
+  assert.match(style, /--hdr-size3: 20px/);
+  assert.match(style, /--hdr-v-offset: -18px/);
+  assert.doesNotMatch(style, /--hdr-size4/, 'المقاس غير المحدد ما بيتكتبش، فـCSS بيحسبه نسبةً');
+});
+
+test('سطر فاضي ما بيرسمش عنصر، ولون كل كلمة في السطور الجديدة بيشتغل', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, {
+    ...HEADER,
+    header_line3: 'أهلا بيكم',
+    header_line3_colors: '#ff0000,#00ff00',
+    header_line5: '',
+  });
+  renderStoreHeader(document, storage);
+  const box = document.querySelector('#store-line');
+  assert.equal(box.querySelector('.hdr-line4'), null);
+  assert.equal(box.querySelector('.hdr-line5'), null);
+  const words = [...box.querySelectorAll('.hdr-line3 .w3')].map((word) => word.style.getPropertyValue('--wc'));
+  assert.deepEqual(words, ['#ff0000', '#00ff00']);
+});
+
+test('CSS بيغطي مقاسات السطور ٣/٤/٥ ومكان الكلام', () => {
+  const css = readFileSync(new URL('../assets/css/app.css', import.meta.url), 'utf8');
+  assert.match(css, /\.hdr \.hdr-line3 \{[^}]*--hdr-size3/);
+  assert.match(css, /\.hdr \.hdr-line4 \{[^}]*--hdr-size4/);
+  assert.match(css, /\.hdr \.hdr-line5 \{[^}]*--hdr-size5/);
+  assert.match(css, /\.hdr \.hdr-body \{[^}]*top: var\(--hdr-v-offset, 0px\)/);
+});
+
+/* ===== الملصقات المخصصة والوسائط المتحركة في الرسم ===== */
+
+test('الملصق المخصص بيتحط في طبقة زخرفة فوق النص بـpointer-events: none', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, {
+    ...HEADER,
+    header_sticker_custom: 'https://drive.google.com/thumbnail?id=stk&sz=w400',
+    header_sticker_custom2: 'https://drive.google.com/thumbnail?id=stk2&sz=w400',
+    header_sticker_custom_size: '44',
+  });
+  renderStoreHeader(document, storage);
+  const box = document.querySelector('#store-line');
+  const layer = box.querySelector('.hdr-custom-stickers');
+  assert.ok(layer, 'طبقة الملصقات موجودة');
+  assert.equal(layer.getAttribute('aria-hidden'), 'true');
+  const imgs = [...layer.querySelectorAll('.hdr-custom-sticker')];
+  assert.equal(imgs.length, 2);
+  assert.equal(imgs[0].getAttribute('src'), 'https://drive.google.com/thumbnail?id=stk&sz=w400');
+  assert.match(imgs[0].getAttribute('style'), /width:44px/);
+  // الملصق مش صورة صنف: مفيش أي لينك صنف ولا عنصر بيتنقر.
+  assert.equal(box.querySelectorAll('a').length, 0);
+  assert.equal(imgs[0].closest('a'), null);
+  const css = readFileSync(new URL('../assets/css/app.css', import.meta.url), 'utf8');
+  assert.match(css, /\.hdr-custom-stickers \{[^}]*pointer-events: none/);
+  assert.match(css, /\.hdr-custom-sticker \{[^}]*pointer-events: none/);
+});
+
+test('خلفية فيديو: عنصر video ساكت بيلف لوحده + طبقة تعتيم', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, {
+    ...HEADER,
+    header_bg_media: 'https://drive.google.com/file/d/vid/preview',
+    header_bg_media_type: 'video',
+  });
+  renderStoreHeader(document, storage);
+  const box = document.querySelector('#store-line');
+  const video = box.querySelector('video.hdr-bg-video');
+  assert.ok(video, 'الفيديو اتحط جوه الكارت');
+  assert.equal(video.getAttribute('src'), 'https://drive.google.com/file/d/vid/preview');
+  assert.equal(video.muted, true);
+  assert.equal(video.loop, true);
+  assert.equal(video.autoplay, true);
+  assert.equal(video.getAttribute('playsinline'), '');
+  assert.equal(video.getAttribute('preload'), 'metadata');
+  assert.ok(box.querySelector('.hdr-bg-veil'), 'طبقة التعتيم فوق الفيديو');
+  assert.ok(box.classList.contains('has-bg-video'));
+  const css = readFileSync(new URL('../assets/css/app.css', import.meta.url), 'utf8');
+  assert.match(css, /\.hdr \.hdr-bg-video \{[^}]*pointer-events: none/);
+});
+
+test('خلفية GIF/صورة متحركة بتتحط كخلفية CSS من غير عنصر video', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, {
+    ...HEADER,
+    header_bg_media: 'https://cdn.example.test/anim.gif',
+    header_bg_media_type: 'gif',
+  });
+  renderStoreHeader(document, storage);
+  const box = document.querySelector('#store-line');
+  assert.equal(box.querySelector('video'), null);
+  assert.ok(box.classList.contains('has-bg-media'));
+  assert.match(box.getAttribute('style'), /--hdr-bg-media: url\("https:\/\/cdn\.example\.test\/anim\.gif"\)/);
+});
+
+test('الصورة الزيادة لو بقت فيديو بتتعرض video، ولو صورة/GIF بتفضل img', () => {
+  const { document, storage } = loadPage('index.html');
+  writeHeaderCache(storage, { ...HEADER, header_extra_media: 'https://x.test/logo.mp4', header_extra_media_type: 'video' });
+  renderStoreHeader(document, storage);
+  let extra = document.querySelector('#store-line .hdr-extra');
+  assert.equal(extra.tagName.toLowerCase(), 'video');
+  assert.equal(extra.muted, true);
+  assert.equal(extra.loop, true);
+
+  writeHeaderCache(storage, { ...HEADER, header_extra_media: 'https://x.test/logo.gif', header_extra_media_type: 'gif' });
+  renderStoreHeader(document, storage);
+  extra = document.querySelector('#store-line .hdr-extra');
+  assert.equal(extra.tagName.toLowerCase(), 'img');
+  assert.equal(extra.getAttribute('src'), 'https://x.test/logo.gif');
+});

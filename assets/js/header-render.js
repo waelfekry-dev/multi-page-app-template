@@ -37,6 +37,10 @@ export function headerStyleText(config) {
     `--hdr-font: "${font.family}", "Noto Sans Arabic", system-ui, sans-serif`,
     `--hdr-size: ${value.size}px`,
     `--hdr-c2: ${value.line2Color}`,
+    `--hdr-c3: ${value.line3Color}`,
+    `--hdr-c4: ${value.line4Color}`,
+    `--hdr-c5: ${value.line5Color}`,
+    `--hdr-v-offset: ${value.vOffset}px`,
     `--hdr-weight: ${weight.value}`,
     `--hdr-ls: ${value.letterSpacing}px`,
     `--hdr-op: ${value.opacity / 100}`,
@@ -52,8 +56,16 @@ export function headerStyleText(config) {
     `--hdr-blend: ${value.blend / 100}`,
     `--hdr-pt-size: ${value.particlesSize}px`,
     `--hdr-pt-color: ${value.particlesColor || 'currentColor'}`,
+    `--hdr-stk-size: ${value.stickerCustomSize}px`,
   ];
   if (value.bgImage) parts.push(`--hdr-bg-img: url("${value.bgImage}")`);
+  // خلفية وسائط (صورة/GIF): بتتحط كخلفية CSS، والفيديو ليه عنصر <video> في الكارت.
+  if (value.bgMedia && value.bgMediaType !== 'video') parts.push(`--hdr-bg-media: url("${value.bgMedia}")`);
+  // مقاسات السطور ٢–٥: بتتحط بس لو المالك حددها؛ غير كده CSS بيحسبها نسبةً من حجم السطر الأول.
+  if (value.size2 != null) parts.push(`--hdr-size2: ${value.size2}px`);
+  if (value.size3 != null) parts.push(`--hdr-size3: ${value.size3}px`);
+  if (value.size4 != null) parts.push(`--hdr-size4: ${value.size4}px`);
+  if (value.size5 != null) parts.push(`--hdr-size5: ${value.size5}px`);
   return `${parts.join('; ')};`;
 }
 
@@ -194,6 +206,57 @@ export function particleLayer(doc, config) {
   return layer;
 }
 
+// ملصقات المالك المرفوعة (حتى ٣): طبقة زخرفة فوق النص، pointer-events: none،
+// ومش صورة صنف ولا رابط لصفحة صنف — مجرد ديكور بيلف مع الموج زي باقي الزخارف.
+const CUSTOM_STICKER_POSITIONS = [[4, 6], [92, 10], [88, 78]];
+
+function customStickerLayer(doc, config) {
+  const items = [
+    [config.stickerCustom, config.stickerCustomSize],
+    [config.stickerCustom2, config.stickerCustomSize2 == null ? config.stickerCustomSize : config.stickerCustomSize2],
+    [config.stickerCustom3, config.stickerCustomSize3 == null ? config.stickerCustomSize : config.stickerCustomSize3],
+  ].filter(([url]) => Boolean(url));
+  if (!items.length) return null;
+  const layer = doc.createElement('span');
+  layer.className = 'hdr-custom-stickers';
+  layer.setAttribute('aria-hidden', 'true');
+  items.forEach(([url, size], index) => {
+    const img = doc.createElement('img');
+    img.className = 'hdr-custom-sticker';
+    img.src = url;
+    img.alt = '';
+    img.setAttribute('referrerpolicy', 'no-referrer');
+    img.setAttribute('decoding', 'async');
+    img.setAttribute('loading', 'lazy');
+    const [left, top] = CUSTOM_STICKER_POSITIONS[index % CUSTOM_STICKER_POSITIONS.length];
+    img.setAttribute('style', `left:${left}%;top:${top}%;width:${size}px;height:${size}px;animation-delay:${index * 0.5}s`);
+    layer.appendChild(img);
+  });
+  return layer;
+}
+
+// خلفية فيديو: من غير صوت، بيلف لوحده، ومش بيعطّل الصفحة (preload=metadata + poster لو فيه صورة).
+function backgroundVideo(doc, config) {
+  if (!config.bgMedia || config.bgMediaType !== 'video') return null;
+  const video = doc.createElement('video');
+  video.className = 'hdr-bg-video';
+  video.src = config.bgMedia;
+  video.muted = true;
+  video.defaultMuted = true;
+  video.loop = true;
+  video.autoplay = true;
+  video.playsInline = true;
+  video.setAttribute('muted', '');
+  video.setAttribute('playsinline', '');
+  video.setAttribute('webkit-playsinline', '');
+  video.setAttribute('preload', 'metadata');
+  video.setAttribute('disablepictureinpicture', '');
+  video.setAttribute('aria-hidden', 'true');
+  video.setAttribute('tabindex', '-1');
+  if (config.bgImage) video.setAttribute('poster', config.bgImage);
+  return video;
+}
+
 // كارت الهيدر: السطر الأول (اسم المتجر) بكلمات ملوّنة، وتحته السطر التاني.
 export function renderHeaderCard(doc, rawConfig = {}) {
   const config = normalizeHeader(rawConfig);
@@ -204,17 +267,30 @@ export function renderHeaderCard(doc, rawConfig = {}) {
   box.classList.toggle('is-typing', config.typing);
   box.classList.toggle('is-wave', config.wave);
   box.classList.toggle('is-plain', !config.ornament);
-  box.classList.toggle('has-bg', Boolean(config.bgImage));
-  box.classList.toggle('has-bgcolor', Boolean(config.bgColor) && !config.bgImage);
+  box.classList.toggle('has-bg', Boolean(config.bgImage) && !config.bgMedia);
+  box.classList.toggle('has-bg-media', Boolean(config.bgMedia) && config.bgMediaType !== 'video');
+  box.classList.toggle('has-bg-video', Boolean(config.bgMedia) && config.bgMediaType === 'video');
+  box.classList.toggle('has-bgcolor', Boolean(config.bgColor) && !config.bgImage && !config.bgMedia);
   box.classList.toggle('is-neon', config.neon);
   box.classList.toggle('is-3d', config.shadow3d);
   box.classList.toggle('is-highlight', config.highlight);
   box.classList.add(`bubble-${config.bubble}`);
   if (config.extraImage) box.classList.add(`extra-${config.extraWhere}`);
+  if (config.extraMedia) box.classList.add(`extra-${config.extraWhere}`);
   box.classList.add(`align-${config.align}`);
   box.setAttribute('style', headerStyleText(config));
   if (config.direction === 'ltr') box.setAttribute('dir', 'ltr');
   if (config.opacity < 100) box.classList.add('is-faded');
+
+  const video = backgroundVideo(doc, config);
+  if (video) {
+    box.appendChild(video);
+    // طبقة تعتيم فوق الفيديو عشان الكلام يفضل مقروء (نسبة التعتيم من الإعدادات).
+    const veil = doc.createElement('span');
+    veil.className = 'hdr-bg-veil';
+    veil.setAttribute('aria-hidden', 'true');
+    box.appendChild(veil);
+  }
 
   if (config.sparkle) {
     SPARK_POSITIONS.forEach(([left, top], index) => {
@@ -232,15 +308,35 @@ export function renderHeaderCard(doc, rawConfig = {}) {
   const stickers = stickerLayer(doc, config);
   if (stickers) box.appendChild(stickers);
 
+  const customStickers = customStickerLayer(doc, config);
+  if (customStickers) box.appendChild(customStickers);
+
   const body = doc.createElement('span');
   body.className = 'hdr-body';
 
   // صورة زيادة: لوجو أو صورة صنف، فوق النص أو جنبه (حجمها من الإعدادات).
-  const extra = config.extraImage ? doc.createElement('img') : null;
+  // لو فيه وسائط متحركة (GIF/فيديو) هي اللي بتتعرض بدل الصورة الثابتة.
+  const extraTag = config.extraMedia
+    ? (config.extraMediaType === 'video' ? 'video' : 'img')
+    : (config.extraImage ? 'img' : null);
+  const extra = extraTag ? doc.createElement(extraTag) : null;
   if (extra) {
     extra.className = 'hdr-extra';
-    extra.src = config.extraImage;
-    extra.alt = '';
+    if (extraTag === 'video') {
+      extra.src = config.extraMedia;
+      extra.muted = true;
+      extra.defaultMuted = true;
+      extra.loop = true;
+      extra.autoplay = true;
+      extra.playsInline = true;
+      extra.setAttribute('muted', '');
+      extra.setAttribute('playsinline', '');
+      extra.setAttribute('preload', 'metadata');
+      extra.setAttribute('aria-hidden', 'true');
+    } else {
+      extra.src = config.extraMedia || config.extraImage;
+      extra.alt = '';
+    }
     extra.setAttribute('referrerpolicy', 'no-referrer');
     extra.setAttribute('decoding', 'async');
     if (config.extraWhere === 'above') body.appendChild(extra);
@@ -265,14 +361,20 @@ export function renderHeaderCard(doc, rawConfig = {}) {
     textBox.appendChild(title);
   }
 
-  if (config.line2) {
+  // السطور من التاني للخامس: ثابتة (من غير حركة) عشان تفضل مقروءة، وبس ألوانها ومقاسها بيتغيروا.
+  const extraLines = [
+    [config.line2, config.line2Colors, config.line2Color, 'hdr-line2', 'w2'],
+    [config.line3, config.line3Colors, config.line3Color, 'hdr-line3', 'w3'],
+    [config.line4, config.line4Colors, config.line4Color, 'hdr-line4', 'w4'],
+    [config.line5, config.line5Colors, config.line5Color, 'hdr-line5', 'w5'],
+  ];
+  extraLines.forEach(([text, colors, color, className, wordClass]) => {
+    if (!text) return;
     const line = doc.createElement('span');
-    line.className = 'hdr-line2';
-    // السطر التاني ثابت (من غير حركة) عشان يفضل مقروء، وبس ألوانه بتتغيّر.
-    wordsOf(doc, config.line2, config.line2Colors, config.line2Color, config, 'w2', false)
-      .forEach((span) => line.appendChild(span));
+    line.className = className;
+    wordsOf(doc, text, colors, color, config, wordClass, false).forEach((span) => line.appendChild(span));
     textBox.appendChild(line);
-  }
+  });
 
   // الماركي: النص بيمشي أفقي بسرعة البكسل/ثانية المختارة.
   const marquee = [config.animLoop, config.animLoop2].includes('marquee');

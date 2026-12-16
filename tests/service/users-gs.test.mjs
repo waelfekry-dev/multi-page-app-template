@@ -955,3 +955,94 @@ test('header.save بيحفظ لون خلفية الهيدر، والفاضي ب�
   const broken = service.run('headerSave', { token, header_line1: 'روز', header_bg_color: 'red' });
   assert.equal(broken.header.header_bg_color, '', 'قيمة غلط بترجع لفاضي');
 });
+
+test('header.save بيحفظ السطور ٣/٤/٥ ومقاسها ومكان الكلام، وheader.get بيرجّعهم', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('headerSave', {
+    token,
+    header_line1: 'حلويات روز ميت الديبه',
+    header_line3: 'توصيل لكل المناطق',
+    header_line4: 'من ١٠ ص لـ١٢ بالليل',
+    header_line5: 'الدفع كاش',
+    header_line3_color: '#FF0000',
+    header_line3_colors: '#00ff00,#0000ff',
+    header_size2: '20',
+    header_size3: '9',
+    header_size4: '',
+    header_v_offset: '-40',
+  });
+  assert.equal(saved.ok, true, saved.error);
+  const read = service.run('headerGet', {}).header;
+  assert.equal(read.header_line3, 'توصيل لكل المناطق');
+  assert.equal(read.header_line4, 'من ١٠ ص لـ١٢ بالليل');
+  assert.equal(read.header_line5, 'الدفع كاش');
+  assert.equal(read.header_line3_color, '#ff0000');
+  assert.equal(read.header_line3_colors, '#00ff00,#0000ff');
+  assert.equal(read.header_size2, '20');
+  assert.equal(read.header_size3, '18', 'أقل من ١٨ بيرجع لـ١٨');
+  assert.equal(read.header_size4, '', 'فاضي = نسبة من السطر الأول');
+  assert.equal(read.header_v_offset, '-40');
+});
+
+test('header.save بيرفض القيم الغلط للسطور الجديدة بدل ما يكسر الشكل', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('headerSave', {
+    token,
+    header_line3: 'ا'.repeat(60),
+    header_line3_color: 'red',
+    header_line3_colors: 'blue,#00ff00',
+    header_size2: 'كبير',
+    header_v_offset: '500',
+  });
+  assert.equal(saved.header.header_line3.length, 40);
+  assert.equal(saved.header.header_line3_color, '#fff3c4');
+  assert.equal(saved.header.header_line3_colors, '#00ff00');
+  assert.equal(saved.header.header_size2, '');
+  assert.equal(saved.header.header_v_offset, '80');
+});
+
+test('header.save بيحفظ الملصقات المخصصة ومقاسها، وبيرفع الـData URL درايف', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/wD/1uHmAAAAAElFTkSuQmCC';
+  const saved = service.run('headerSave', {
+    token,
+    header_line1: 'روز',
+    header_sticker_custom: png,
+    header_sticker_custom2: 'https://drive.google.com/thumbnail?id=abc&sz=w400',
+    header_sticker_custom_size: '200',
+    header_sticker_custom_size2: '20',
+  });
+  assert.equal(saved.ok, true, saved.error);
+  const read = service.run('headerGet', {}).header;
+  assert.match(read.header_sticker_custom, /^https:\/\/drive\.google\.com\/thumbnail\?id=/,
+    'الملصق المرفوع اتحول لرابط درايف');
+  assert.equal(read.header_sticker_custom2, 'https://drive.google.com/thumbnail?id=abc&sz=w400');
+  assert.equal(read.header_sticker_custom_size, '64', 'أقصى مقاس ٦٤');
+  assert.equal(read.header_sticker_custom_size2, '20');
+});
+
+test('header.save بيحفظ وسائط الخلفية والصورة الزيادة وأنواعها', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('headerSave', {
+    token,
+    header_line1: 'روز',
+    header_bg_media: 'https://drive.google.com/file/d/vid/preview',
+    header_bg_media_type: 'video',
+    header_extra_media: 'https://cdn.example.test/anim.gif',
+    header_extra_media_type: 'gif',
+  });
+  assert.equal(saved.ok, true, saved.error);
+  const read = service.run('headerGet', {}).header;
+  assert.equal(read.header_bg_media, 'https://drive.google.com/file/d/vid/preview');
+  assert.equal(read.header_bg_media_type, 'video');
+  assert.equal(read.header_extra_media, 'https://cdn.example.test/anim.gif');
+  assert.equal(read.header_extra_media_type, 'gif');
+
+  const bad = service.run('headerSave', { token, header_line1: 'روز', header_bg_media: 'javascript:alert(1)', header_bg_media_type: 'flash' });
+  assert.equal(bad.header.header_bg_media, '', 'الرابط الغلط بيتمسح');
+  assert.equal(bad.header.header_bg_media_type, 'image');
+});

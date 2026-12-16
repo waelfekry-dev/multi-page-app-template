@@ -109,7 +109,19 @@
               <label for="he-line2">السطر الثاني</label>
               <input id="he-line2" class="input" type="text" maxlength="40" placeholder="عام سعيد ٢٠٢٧" autocomplete="off">
             </div>
-            <p class="he-hint">سيب السطرين فاضيين لو عايز المتجر يرجع للتصميم الحالي.</p>
+            <div class="field">
+              <label for="he-line3">السطر الثالث</label>
+              <input id="he-line3" class="input" type="text" maxlength="40" placeholder="سيب السطر الثالث فاضي لو مش عايزه" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="he-line4">السطر الرابع</label>
+              <input id="he-line4" class="input" type="text" maxlength="40" placeholder="سيب السطر الرابع فاضي لو مش عايزه" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="he-line5">السطر الخامس</label>
+              <input id="he-line5" class="input" type="text" maxlength="40" placeholder="سيب السطر الخامس فاضي لو مش عايزه" autocomplete="off">
+            </div>
+            <p class="he-hint">سيب السطور فاضية لو عايز المتجر يرجع للتصميم الحالي.</p>
           </div>
 
           <div class="summary">
@@ -123,6 +135,23 @@
                 <output id="he-size-out" for="he-size">24px</output>
               </div>
             </div>
+            <div class="field" style="margin-top:10px">
+              <label>حجم السطر الثاني والتالت والرابع والخامس</label>
+              <div class="he-range" style="gap:8px;flex-wrap:wrap">
+                <input id="he-size2" class="input" type="number" min="18" max="44" step="1" placeholder="٢" style="width:74px" aria-label="حجم السطر الثاني">
+                <input id="he-size3" class="input" type="number" min="18" max="44" step="1" placeholder="٣" style="width:74px" aria-label="حجم السطر الثالث">
+                <input id="he-size4" class="input" type="number" min="18" max="44" step="1" placeholder="٤" style="width:74px" aria-label="حجم السطر الرابع">
+                <input id="he-size5" class="input" type="number" min="18" max="44" step="1" placeholder="٥" style="width:74px" aria-label="حجم السطر الخامس">
+              </div>
+            </div>
+            <div class="field" style="margin-top:10px">
+              <label for="he-voffset">مكان الكلام فوق/تحت</label>
+              <div class="he-range">
+                <input id="he-voffset" type="range" min="-40" max="80" step="2" value="0">
+                <output id="he-voffset-out" for="he-voffset">0px</output>
+              </div>
+            </div>
+            <p class="he-hint">سيب مقاس أي سطر فاضي وهو هياخد نسبة من مقاس السطر الأول تلقائيًا.</p>
           </div>
 
           <div class="summary">
@@ -137,7 +166,76 @@
               <input id="he-c2" type="color" value="#fff3c4" style="width:56px;height:38px;padding:0;border-radius:10px">
             </div>
             <div class="he-words" id="he-words2" aria-label="ألوان كلمات السطر الثاني"></div>
+            <div class="field" style="margin-top:12px">
+              <label for="he-c3">لون السطر الثالث</label>
+              <input id="he-c3" type="color" value="#fff3c4" style="width:56px;height:38px;padding:0;border-radius:10px">
+            </div>
+            <div class="he-words" id="he-words3" aria-label="ألوان كلمات السطر الثالث"></div>
+            <div class="field" style="margin-top:12px">
+              <label for="he-c4">لون السطر الرابع</label>
+              <input id="he-c4" type="color" value="#fff3c4" style="width:56px;height:38px;padding:0;border-radius:10px">
+            </div>
+            <div class="he-words" id="he-words4" aria-label="ألوان كلمات السطر الرابع"></div>
+            <div class="field" style="margin-top:12px">
+              <label for="he-c5">لون السطر الخامس</label>
+              <input id="he-c5" type="color" value="#fff3c4" style="width:56px;height:38px;padding:0;border-radius:10px">
+            </div>
+            <div class="he-words" id="he-words5" aria-label="ألوان كلمات السطر الخامس"></div>
             <button class="btn btn-ghost btn-sm" type="button" data-action="sameColor" style="margin-top:10px">لون واحد لكل الكلمات</button>
+          </div>
+
+          <div class="summary">
+            <div class="strong">ملصقات وصور متحركة</div>
+            <p class="he-hint">الملصقات دي زخرفة فوق النص، ومش بتعطّل أي ضغطة على المتجر.</p>
+            <div class="field">
+              <label for="he-stk1-file">ملصق ١</label>
+              <input id="he-stk1-file" type="file" accept="image/png,image/jpeg,image/webp">
+              <input id="he-stk1" type="hidden">
+              <button class="btn btn-ghost btn-sm" type="button" data-action="clearSticker" data-target="he-stk1">امسح الملصق ١</button>
+            </div>
+            <div class="field">
+              <label for="he-stk2-file">ملصق ٢</label>
+              <input id="he-stk2-file" type="file" accept="image/png,image/jpeg,image/webp">
+              <input id="he-stk2" type="hidden">
+              <button class="btn btn-ghost btn-sm" type="button" data-action="clearSticker" data-target="he-stk2">امسح الملصق ٢</button>
+            </div>
+            <div class="field">
+              <label for="he-stk3-file">ملصق ٣</label>
+              <input id="he-stk3-file" type="file" accept="image/png,image/jpeg,image/webp">
+              <input id="he-stk3" type="hidden">
+              <button class="btn btn-ghost btn-sm" type="button" data-action="clearSticker" data-target="he-stk3">امسح الملصق ٣</button>
+            </div>
+            <div class="field" style="margin-top:10px">
+              <label for="he-stk-size">مقاس الملصق</label>
+              <div class="he-range">
+                <input id="he-stk-size" type="range" min="18" max="64" step="2" value="36">
+                <output id="he-stk-size-out" for="he-stk-size">36px</output>
+              </div>
+            </div>
+            <div class="field" style="margin-top:10px">
+              <label for="he-bg-media">خلفية متحركة (رابط https لصورة أو GIF أو فيديو)</label>
+              <input id="he-bg-media" class="input" type="url" placeholder="https://…" autocomplete="off" dir="ltr">
+            </div>
+            <div class="field">
+              <label for="he-bg-media-type">نوع الخلفية</label>
+              <select id="he-bg-media-type" class="input">
+                <option value="image">صورة</option>
+                <option value="gif">GIF متحرك</option>
+                <option value="video">فيديو</option>
+              </select>
+            </div>
+            <div class="field" style="margin-top:10px">
+              <label for="he-extra-media">صورة/فيديو زيادة فوق النص (رابط https)</label>
+              <input id="he-extra-media" class="input" type="url" placeholder="https://…" autocomplete="off" dir="ltr">
+            </div>
+            <div class="field">
+              <label for="he-extra-media-type">نوع الصورة الزيادة</label>
+              <select id="he-extra-media-type" class="input">
+                <option value="image">صورة</option>
+                <option value="gif">GIF متحرك</option>
+                <option value="video">فيديو</option>
+              </select>
+            </div>
           </div>
 
           <div class="summary">

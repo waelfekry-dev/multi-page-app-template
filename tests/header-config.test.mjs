@@ -110,3 +110,138 @@ test('اللي بيتبعت للخدمة مفاتيح الشيت و on/off', () 
   assert.equal(payload.header_typing, 'off');
   assert.equal(payload.header_wave, 'on');
 });
+
+/* ===== السطور ٣ و٤ و٥ + مقاس كل سطر + مكان الكلام ===== */
+
+test('سطور ٣/٤/٥ بتنشط الهيدر المخصص وبتتقص لـ٤٠ حرف', () => {
+  const three = normalizeHeader({ header_line3: 'توصيل لكل المناطق' });
+  assert.equal(three.enabled, true);
+  assert.equal(three.line3, 'توصيل لكل المناطق');
+  assert.equal(normalizeHeader({ header_line4: 'خط رابع' }).line4, 'خط رابع');
+  assert.equal(normalizeHeader({ header_line5: 'خط خامس' }).line5, 'خط خامس');
+  const long = normalizeHeader({ header_line3: 'ا'.repeat(60) });
+  assert.equal([...long.line3].length, 40, 'أقصى طول ٤٠ حرف');
+  assert.equal(normalizeHeader({}).line3, '', 'الفاضي = مفيش سطر');
+});
+
+test('مقاس كل سطر: فاضي = نسبة من السطر الأول، ومحدد بيتحصر بين ١٨ و٤٤', () => {
+  const empty = normalizeHeader({ header_line2: 'سطر', header_line3: 'سطر' });
+  assert.equal(empty.size2, null);
+  assert.equal(empty.size3, null);
+  assert.equal(empty.size4, null);
+  assert.equal(empty.size5, null);
+  const set = normalizeHeader({ header_size2: '20', header_size3: '44', header_size4: '9', header_size5: '90' });
+  assert.equal(set.size2, 20);
+  assert.equal(set.size3, 44);
+  assert.equal(set.size4, 18, 'أقل من ١٨ بيرجع لـ١٨');
+  assert.equal(set.size5, 44, 'أكبر من ٤٤ بيرجع لـ٤٤');
+  assert.equal(normalizeHeader({ header_size2: 'كبير' }).size2, null, 'نص مش رقم = فاضي');
+});
+
+test('مكان الكلام رأسيًا: من -٤٠ لـ ٨٠، والافتراضي ٠', () => {
+  assert.equal(normalizeHeader({}).vOffset, 0);
+  assert.equal(normalizeHeader({ header_v_offset: '-40' }).vOffset, -40);
+  assert.equal(normalizeHeader({ header_v_offset: '80' }).vOffset, 80);
+  assert.equal(normalizeHeader({ header_v_offset: '-200' }).vOffset, -40);
+  assert.equal(normalizeHeader({ header_v_offset: '200' }).vOffset, 80);
+});
+
+test('ألوان السطور ٣/٤/٥ (لون السطر ولون كل كلمة) بتوصل للمتجر', () => {
+  const value = normalizeHeader({
+    header_line3: 'أهلا بيكم',
+    header_line3_color: '#FF0000',
+    header_line3_colors: '#00ff00, #0000ff',
+    header_line4_color: 'red',
+    header_line5_colors: '#123456',
+  });
+  assert.equal(value.line3Color, '#ff0000');
+  assert.deepEqual(value.line3Colors, ['#00ff00', '#0000ff']);
+  assert.equal(value.line4Color, HEADER_DEFAULTS.line4Color, 'لون غلط بيرجع للافتراضي');
+  assert.deepEqual(value.line5Colors, ['#123456']);
+});
+
+test('الحمولة بتحتوي أسماء الحقول النهائية للسطور الجديدة', () => {
+  const payload = headerPayload({
+    line3: 'سطر تالت',
+    line4: 'سطر رابع',
+    line5: 'سطر خامس',
+    size2: 20,
+    size3: 22,
+    size4: 24,
+    size5: 26,
+    vOffset: -12,
+    line3Color: '#ff0000',
+    line3Colors: ['#00ff00'],
+  });
+  assert.equal(payload.header_line3, 'سطر تالت');
+  assert.equal(payload.header_line4, 'سطر رابع');
+  assert.equal(payload.header_line5, 'سطر خامس');
+  assert.equal(payload.header_size2, '20');
+  assert.equal(payload.header_size3, '22');
+  assert.equal(payload.header_size4, '24');
+  assert.equal(payload.header_size5, '26');
+  assert.equal(payload.header_v_offset, '-12');
+  assert.equal(payload.header_line3_color, '#ff0000');
+  assert.equal(payload.header_line3_colors, '#00ff00');
+  assert.equal(payload.header_line4_colors, '');
+  const empty = headerPayload({ line1: 'روز' });
+  assert.equal(empty.header_size2, '', 'السطر اللي مش محدد مقاسه بيتبعت فاضي');
+});
+
+/* ===== الملصقات المخصصة والوسائط المتحركة ===== */
+
+test('ملصق مخصص: رابط https أو Data URL مقبول، وغير https بيترفض', () => {
+  const value = normalizeHeader({
+    header_sticker_custom: 'https://drive.google.com/thumbnail?id=abc&sz=w400',
+    header_sticker_custom2: 'data:image/png;base64,AAAA',
+    header_sticker_custom3: 'http://example.test/x.png',
+  });
+  assert.equal(value.stickerCustom, 'https://drive.google.com/thumbnail?id=abc&sz=w400');
+  assert.equal(value.stickerCustom2, 'data:image/png;base64,AAAA');
+  assert.equal(value.stickerCustom3, '', 'غير https بيترفض');
+  assert.equal(normalizeHeader({}).stickerCustom, '', 'الفاضي = بدون ملصق');
+});
+
+test('مقاس الملصق: افتراضي ٣٦، والمدى ١٨–٦٤', () => {
+  assert.equal(normalizeHeader({}).stickerCustomSize, 36);
+  assert.equal(normalizeHeader({ header_sticker_custom_size: '48' }).stickerCustomSize, 48);
+  assert.equal(normalizeHeader({ header_sticker_custom_size: '200' }).stickerCustomSize, 64);
+  assert.equal(normalizeHeader({ header_sticker_custom_size: '2' }).stickerCustomSize, 18);
+  assert.equal(normalizeHeader({}).stickerCustomSize2, null, 'ملصق ٢ بياخد مقاس الأول لو مش محدد');
+  assert.equal(normalizeHeader({ header_sticker_custom_size2: '64' }).stickerCustomSize2, 64);
+});
+
+test('وسائط الخلفية والصورة الزيادة: النوع الافتراضي صورة، والفيديو وGIF مسموحين', () => {
+  const value = normalizeHeader({
+    header_bg_media: 'https://drive.google.com/file/d/xyz/preview',
+    header_bg_media_type: 'video',
+    header_extra_media: 'https://cdn.example.test/anim.gif',
+    header_extra_media_type: 'gif',
+  });
+  assert.equal(value.bgMedia, 'https://drive.google.com/file/d/xyz/preview');
+  assert.equal(value.bgMediaType, 'video');
+  assert.equal(value.extraMedia, 'https://cdn.example.test/anim.gif');
+  assert.equal(value.extraMediaType, 'gif');
+  const fallback = normalizeHeader({ header_bg_media: 'https://x.test/a.mp4', header_bg_media_type: 'flash' });
+  assert.equal(fallback.bgMediaType, 'image', 'نوع غريب بيرجع لصورة');
+  assert.equal(normalizeHeader({ header_bg_media: 'ftp://x/a.mp4' }).bgMedia, '', 'غير https بيترفض');
+});
+
+test('الحمولة فيها أسماء حقول الملصقات والوسائط النهائية', () => {
+  const payload = headerPayload({
+    line1: 'روز',
+    stickerCustom: 'https://drive.google.com/thumbnail?id=abc',
+    stickerCustomSize: 40,
+    bgMedia: 'https://x.test/a.mp4',
+    bgMediaType: 'video',
+    extraMedia: 'https://x.test/b.gif',
+    extraMediaType: 'gif',
+  });
+  assert.equal(payload.header_sticker_custom, 'https://drive.google.com/thumbnail?id=abc');
+  assert.equal(payload.header_sticker_custom_size, '40');
+  assert.equal(payload.header_sticker_custom_size2, '');
+  assert.equal(payload.header_bg_media, 'https://x.test/a.mp4');
+  assert.equal(payload.header_bg_media_type, 'video');
+  assert.equal(payload.header_extra_media, 'https://x.test/b.gif');
+  assert.equal(payload.header_extra_media_type, 'gif');
+});

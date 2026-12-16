@@ -46,12 +46,26 @@ export const HEADER_WEIGHTS = [
 export const HEADER_KEYS = {
   line1: 'header_line1',
   line2: 'header_line2',
+  line3: 'header_line3',
+  line4: 'header_line4',
+  line5: 'header_line5',
   font: 'header_font',
   size: 'header_size',
+  size2: 'header_size2',
+  size3: 'header_size3',
+  size4: 'header_size4',
+  size5: 'header_size5',
+  vOffset: 'header_v_offset',
   line1Color: 'header_line1_color',
   line2Color: 'header_line2_color',
+  line3Color: 'header_line3_color',
+  line4Color: 'header_line4_color',
+  line5Color: 'header_line5_color',
   line1Colors: 'header_line1_colors',
   line2Colors: 'header_line2_colors',
+  line3Colors: 'header_line3_colors',
+  line4Colors: 'header_line4_colors',
+  line5Colors: 'header_line5_colors',
   weight: 'header_weight',
   italic: 'header_italic',
   letterSpacing: 'header_letter_spacing',
@@ -73,6 +87,12 @@ export const HEADER_KEYS = {
   fadeSpeed: 'header_fade_speed',
   ornament: 'header_ornament',
   stickers: 'header_stickers',
+  stickerCustom: 'header_sticker_custom',
+  stickerCustom2: 'header_sticker_custom2',
+  stickerCustom3: 'header_sticker_custom3',
+  stickerCustomSize: 'header_sticker_custom_size',
+  stickerCustomSize2: 'header_sticker_custom_size2',
+  stickerCustomSize3: 'header_sticker_custom_size3',
   bubble: 'header_bubble',
   bubbleColor: 'header_bubble_color',
   bubbleAlpha: 'header_bubble_alpha',
@@ -86,6 +106,10 @@ export const HEADER_KEYS = {
   extraImage: 'header_extra_image',
   extraWhere: 'header_extra_where',
   extraSize: 'header_extra_size',
+  bgMedia: 'header_bg_media',
+  bgMediaType: 'header_bg_media_type',
+  extraMedia: 'header_extra_media',
+  extraMediaType: 'header_extra_media_type',
   animIn: 'header_anim_in',
   animInMs: 'header_anim_in_ms',
   animInDelay: 'header_anim_in_delay',
@@ -127,12 +151,15 @@ export const HEADER_LIMITS = {
   words: 12, // أقصى عدد كلمات بنلوّنها
   stickers: 6, // أقصى عدد زخارف حوالين النص
   size: [18, 44], // حجم خط السطر الأول
+  lineSize: [18, 44], // حجم كل سطر من التاني للخامس (فاضي = نسبة من حجم السطر الأول)
+  vOffset: [-40, 80], // تحريك كتلة الكلام فوق أو تحت بالبكسل
   speed: [30, 200], // مللي ثانية لكل حرف (الكتابة)
   effectSpeed: [300, 6000], // مدة الحركة بالمللي ثانية (موج/لمعة/ظهور/اهتزاز/تلاشي)
   letterSpacing: [-2, 8],
   opacity: [40, 100],
   bubbleAlpha: [0, 100],
   extraSize: [18, 44],
+  stickerSize: [18, 64],
   animMs: [150, 3000],
   animDelay: [0, 3000],
   loopMs: [300, 6000],
@@ -149,8 +176,17 @@ export const HEADER_LIMITS = {
 export const HEADER_DEFAULTS = {
   font: 'cairo',
   size: 24,
+  // مقاسات السطور ٢–٥: null = المتجر بيحسبها بنسبة من حجم السطر الأول (زي التصميم الحالي).
+  size2: null,
+  size3: null,
+  size4: null,
+  size5: null,
+  vOffset: 0,
   line1Color: '#ffd36a',
   line2Color: '#fff3c4',
+  line3Color: '#fff3c4',
+  line4Color: '#fff3c4',
+  line5Color: '#fff3c4',
   weight: 'black',
   italic: false,
   letterSpacing: 0,
@@ -172,6 +208,12 @@ export const HEADER_DEFAULTS = {
   fadeSpeed: 3600,
   ornament: true,
   stickers: [],
+  stickerCustom: '',
+  stickerCustom2: '',
+  stickerCustom3: '',
+  stickerCustomSize: 36,
+  stickerCustomSize2: null,
+  stickerCustomSize3: null,
   bubble: 'none',
   bubbleColor: '#12204a',
   bubbleAlpha: 55,
@@ -185,6 +227,10 @@ export const HEADER_DEFAULTS = {
   extraImage: '',
   extraWhere: 'above',
   extraSize: 28,
+  bgMedia: '',
+  bgMediaType: 'image',
+  extraMedia: '',
+  extraMediaType: 'image',
   animIn: 'none',
   animInMs: 600,
   animInDelay: 0,
@@ -315,6 +361,20 @@ export function intOf(value, [min, max], fallback) {
   return Math.min(max, Math.max(min, Math.round(number)));
 }
 
+// مقاس اختياري (سطر أو ملصق): فاضي = مفيش قيمة، والمتجر بيحسبها بنفسه.
+export function optionalSizeOf(value, range = HEADER_LIMITS.lineSize) {
+  const raw = String(value == null ? '' : value).replace(/[^0-9.-]/g, '');
+  if (!raw) return null;
+  const number = Number(raw);
+  if (!Number.isFinite(number)) return null;
+  return Math.min(range[1], Math.max(range[0], Math.round(number)));
+}
+
+// مقاس السطر: نفس الدالة، بنطاق السطور.
+export function lineSizeOf(value) {
+  return optionalSizeOf(value, HEADER_LIMITS.lineSize);
+}
+
 // رابط صورة خلفية مسموح: درايف أو الموقع نفسه، وبس https.
 export function safeImageUrl(value) {
   const raw = String(value == null ? '' : value).trim();
@@ -323,6 +383,25 @@ export function safeImageUrl(value) {
   const allowed = ['drive.google.com', 'docs.google.com', 'lh3.googleusercontent.com'];
   const ok = allowed.includes(host) || host.endsWith('.googleusercontent.com');
   return ok ? raw.slice(0, 500) : '';
+}
+
+// رابط وسائط (صورة/فيديو/GIF): https بس. الفيديوهات والصور المتحركة بتيجي من درايف أو أي استضافة https.
+export function safeMediaUrl(value) {
+  const raw = String(value == null ? '' : value).trim();
+  return /^https:\/\//i.test(raw) ? raw.slice(0, 500) : '';
+}
+
+// ملصق المالك: رابط https أو صورة مرفوعة Data URL (الخدمة بترفعها درايف وقت الحفظ).
+export function safeStickerUrl(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (/^data:image\/(png|jpe?g|webp);base64,[a-z0-9+/=\s]+$/i.test(raw)) return raw;
+  return safeMediaUrl(raw);
+}
+
+// نوع الوسائط المسموح للهيدر: صورة ثابتة أو GIF أو فيديو.
+export function mediaTypeOf(value, fallback = 'image') {
+  const raw = String(value == null ? '' : value).trim().toLowerCase();
+  return ['image', 'video', 'gif'].includes(raw) ? raw : fallback;
 }
 
 // توحيد الإعدادات: بتقبل مفاتيح الشيت (snake_case) أو أسماء الكود (camelCase).
@@ -337,22 +416,45 @@ export function normalizeHeader(raw = {}) {
   };
   const line1 = cleanLine(read('header_line1', 'line1'));
   const line2 = cleanLine(read('header_line2', 'line2'));
+  const line3 = cleanLine(read('header_line3', 'line3'));
+  const line4 = cleanLine(read('header_line4', 'line4'));
+  const line5 = cleanLine(read('header_line5', 'line5'));
   const direction = String(read('header_direction', 'direction') || '').trim().toLowerCase();
   const align = String(read('header_align', 'align') || '').trim().toLowerCase();
   return {
-    enabled: Boolean(line1 || line2),
+    enabled: Boolean(line1 || line2 || line3 || line4 || line5),
     line1,
     line2,
+    line3,
+    line4,
+    line5,
     font: headerFont(read('header_font', 'font')).key,
     size: intOf(read('header_size', 'size'), HEADER_LIMITS.size, HEADER_DEFAULTS.size),
+    size2: lineSizeOf(read('header_size2', 'size2')),
+    size3: lineSizeOf(read('header_size3', 'size3')),
+    size4: lineSizeOf(read('header_size4', 'size4')),
+    size5: lineSizeOf(read('header_size5', 'size5')),
+    vOffset: intOf(read('header_v_offset', 'vOffset'), HEADER_LIMITS.vOffset, HEADER_DEFAULTS.vOffset),
     line1Color: isHexColor(read('header_line1_color', 'line1Color'))
       ? String(read('header_line1_color', 'line1Color')).toLowerCase()
       : HEADER_DEFAULTS.line1Color,
     line2Color: isHexColor(read('header_line2_color', 'line2Color'))
       ? String(read('header_line2_color', 'line2Color')).toLowerCase()
       : HEADER_DEFAULTS.line2Color,
+    line3Color: isHexColor(read('header_line3_color', 'line3Color'))
+      ? String(read('header_line3_color', 'line3Color')).toLowerCase()
+      : HEADER_DEFAULTS.line3Color,
+    line4Color: isHexColor(read('header_line4_color', 'line4Color'))
+      ? String(read('header_line4_color', 'line4Color')).toLowerCase()
+      : HEADER_DEFAULTS.line4Color,
+    line5Color: isHexColor(read('header_line5_color', 'line5Color'))
+      ? String(read('header_line5_color', 'line5Color')).toLowerCase()
+      : HEADER_DEFAULTS.line5Color,
     line1Colors: colorList(read('header_line1_colors', 'line1Colors')),
     line2Colors: colorList(read('header_line2_colors', 'line2Colors')),
+    line3Colors: colorList(read('header_line3_colors', 'line3Colors')),
+    line4Colors: colorList(read('header_line4_colors', 'line4Colors')),
+    line5Colors: colorList(read('header_line5_colors', 'line5Colors')),
     weight: headerWeight(read('header_weight', 'weight')).key,
     italic: boolOf(read('header_italic', 'italic'), HEADER_DEFAULTS.italic),
     letterSpacing: intOf(read('header_letter_spacing', 'letterSpacing'), HEADER_LIMITS.letterSpacing, HEADER_DEFAULTS.letterSpacing),
@@ -374,6 +476,13 @@ export function normalizeHeader(raw = {}) {
     fadeSpeed: intOf(read('header_fade_speed', 'fadeSpeed'), HEADER_LIMITS.effectSpeed, HEADER_DEFAULTS.fadeSpeed),
     ornament: boolOf(read('header_ornament', 'ornament'), HEADER_DEFAULTS.ornament),
     stickers: stickerList(read('header_stickers', 'stickers')),
+    // ملصقات يرفعها المالك بنفسه: طبقة زخرفة فوق النص، مش صور أصناف.
+    stickerCustom: safeStickerUrl(read('header_sticker_custom', 'stickerCustom')),
+    stickerCustom2: safeStickerUrl(read('header_sticker_custom2', 'stickerCustom2')),
+    stickerCustom3: safeStickerUrl(read('header_sticker_custom3', 'stickerCustom3')),
+    stickerCustomSize: intOf(read('header_sticker_custom_size', 'stickerCustomSize'), HEADER_LIMITS.stickerSize, HEADER_DEFAULTS.stickerCustomSize),
+    stickerCustomSize2: optionalSizeOf(read('header_sticker_custom_size2', 'stickerCustomSize2'), HEADER_LIMITS.stickerSize),
+    stickerCustomSize3: optionalSizeOf(read('header_sticker_custom_size3', 'stickerCustomSize3'), HEADER_LIMITS.stickerSize),
     bubble: headerBubble(read('header_bubble', 'bubble')),
     bubbleColor: isHexColor(read('header_bubble_color', 'bubbleColor'))
       ? String(read('header_bubble_color', 'bubbleColor')).toLowerCase()
@@ -395,6 +504,11 @@ export function normalizeHeader(raw = {}) {
     extraImage: safeImageUrl(read('header_extra_image', 'extraImage')),
     extraWhere: String(read('header_extra_where', 'extraWhere') || '').trim().toLowerCase() === 'beside' ? 'beside' : 'above',
     extraSize: intOf(read('header_extra_size', 'extraSize'), HEADER_LIMITS.extraSize, HEADER_DEFAULTS.extraSize),
+    // خلفية متحركة: صورة/GIF/فيديو. لو فيه وسائط بتغلب صورة الخلفية الثابتة.
+    bgMedia: safeMediaUrl(read('header_bg_media', 'bgMedia')),
+    bgMediaType: mediaTypeOf(read('header_bg_media_type', 'bgMediaType'), HEADER_DEFAULTS.bgMediaType),
+    extraMedia: safeMediaUrl(read('header_extra_media', 'extraMedia')),
+    extraMediaType: mediaTypeOf(read('header_extra_media_type', 'extraMediaType'), HEADER_DEFAULTS.extraMediaType),
     animIn: enumOf(read('header_anim_in', 'animIn'), HEADER_ANIM_IN, HEADER_DEFAULTS.animIn),
     animInMs: intOf(read('header_anim_in_ms', 'animInMs'), HEADER_LIMITS.animMs, HEADER_DEFAULTS.animInMs),
     animInDelay: intOf(read('header_anim_in_delay', 'animInDelay'), HEADER_LIMITS.animDelay, HEADER_DEFAULTS.animInDelay),
@@ -430,12 +544,26 @@ export function headerPayload(config = {}) {
   return {
     [HEADER_KEYS.line1]: value.line1,
     [HEADER_KEYS.line2]: value.line2,
+    [HEADER_KEYS.line3]: value.line3,
+    [HEADER_KEYS.line4]: value.line4,
+    [HEADER_KEYS.line5]: value.line5,
     [HEADER_KEYS.font]: value.font,
     [HEADER_KEYS.size]: String(value.size),
+    [HEADER_KEYS.size2]: value.size2 == null ? '' : String(value.size2),
+    [HEADER_KEYS.size3]: value.size3 == null ? '' : String(value.size3),
+    [HEADER_KEYS.size4]: value.size4 == null ? '' : String(value.size4),
+    [HEADER_KEYS.size5]: value.size5 == null ? '' : String(value.size5),
+    [HEADER_KEYS.vOffset]: String(value.vOffset),
     [HEADER_KEYS.line1Color]: value.line1Color,
     [HEADER_KEYS.line2Color]: value.line2Color,
+    [HEADER_KEYS.line3Color]: value.line3Color,
+    [HEADER_KEYS.line4Color]: value.line4Color,
+    [HEADER_KEYS.line5Color]: value.line5Color,
     [HEADER_KEYS.line1Colors]: value.line1Colors.join(','),
     [HEADER_KEYS.line2Colors]: value.line2Colors.join(','),
+    [HEADER_KEYS.line3Colors]: value.line3Colors.join(','),
+    [HEADER_KEYS.line4Colors]: value.line4Colors.join(','),
+    [HEADER_KEYS.line5Colors]: value.line5Colors.join(','),
     [HEADER_KEYS.weight]: value.weight,
     [HEADER_KEYS.italic]: onOff(value.italic),
     [HEADER_KEYS.letterSpacing]: String(value.letterSpacing),
@@ -457,6 +585,12 @@ export function headerPayload(config = {}) {
     [HEADER_KEYS.fadeSpeed]: String(value.fadeSpeed),
     [HEADER_KEYS.ornament]: onOff(value.ornament),
     [HEADER_KEYS.stickers]: value.stickers.join(','),
+    [HEADER_KEYS.stickerCustom]: value.stickerCustom,
+    [HEADER_KEYS.stickerCustom2]: value.stickerCustom2,
+    [HEADER_KEYS.stickerCustom3]: value.stickerCustom3,
+    [HEADER_KEYS.stickerCustomSize]: String(value.stickerCustomSize),
+    [HEADER_KEYS.stickerCustomSize2]: value.stickerCustomSize2 == null ? '' : String(value.stickerCustomSize2),
+    [HEADER_KEYS.stickerCustomSize3]: value.stickerCustomSize3 == null ? '' : String(value.stickerCustomSize3),
     [HEADER_KEYS.bubble]: value.bubble,
     [HEADER_KEYS.bubbleColor]: value.bubbleColor,
     [HEADER_KEYS.bubbleAlpha]: String(value.bubbleAlpha),
@@ -470,6 +604,10 @@ export function headerPayload(config = {}) {
     [HEADER_KEYS.extraImage]: value.extraImage,
     [HEADER_KEYS.extraWhere]: value.extraWhere,
     [HEADER_KEYS.extraSize]: String(value.extraSize),
+    [HEADER_KEYS.bgMedia]: value.bgMedia,
+    [HEADER_KEYS.bgMediaType]: value.bgMediaType,
+    [HEADER_KEYS.extraMedia]: value.extraMedia,
+    [HEADER_KEYS.extraMediaType]: value.extraMediaType,
     [HEADER_KEYS.animIn]: value.animIn,
     [HEADER_KEYS.animInMs]: String(value.animInMs),
     [HEADER_KEYS.animInDelay]: String(value.animInDelay),

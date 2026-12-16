@@ -2,7 +2,7 @@
 
 هذا الملف مُولَّد آلياً بأمر `npm run build` من ملفات الصفحات نفسها. لا تعدّله بيدك: أي تعديل يدوي سيمسحه البناء التالي، والاختبار `tests/docs.test.mjs` سيفشل إذا كان الملف غير مطابق.
 
-عدد الصفحات: 39 — أزرار التنقل المشترك: 7 — أزرار داخل الصفحات: 91
+عدد الصفحات: 39 — أزرار التنقل المشترك: 7 — أزرار داخل الصفحات: 94
 
 ## الصفحات
 
@@ -110,6 +110,9 @@
 | `header-editor.html` | تسجيل الدخول | رابط صفحة | `login.html` | `header-editor.html` |
 | `header-editor.html` | شوف المتجر | رابط صفحة | `index.html` | `header-editor.html` |
 | `header-editor.html` | لون واحد لكل الكلمات | إجراء داخل الصفحة | `sameColor()` | `assets/js/pages/header-editor.js` |
+| `header-editor.html` | امسح الملصق ١ | إجراء داخل الصفحة | `clearSticker()` | `assets/js/pages/header-editor.js` |
+| `header-editor.html` | امسح الملصق ٢ | إجراء داخل الصفحة | `clearSticker()` | `assets/js/pages/header-editor.js` |
+| `header-editor.html` | امسح الملصق ٣ | إجراء داخل الصفحة | `clearSticker()` | `assets/js/pages/header-editor.js` |
 | `header-editor.html` | حفظ الهيدر | إجراء داخل الصفحة | `saveHeader()` | `assets/js/pages/header-editor.js` |
 | `header-editor.html` | رجّع التصميم الحالي | إجراء داخل الصفحة | `resetHeader()` | `assets/js/pages/header-editor.js` |
 | `help.html` | تصفح العناصر | رابط صفحة | `items.html` | `help.html` |
