@@ -495,11 +495,11 @@ test('سطر عربي بياخد dir=rtl، والسطر المختلط بيتب�
   assert.equal(box.querySelector('.hdr-line3').getAttribute('dir'), 'rtl');
 });
 
-test('حقل اتجاه السطر بيكسب على الكشف التلقائي', () => {
+test('اتجاه السطر بيتحدد تلقائيًا من اللغة (حقل الاتجاه مش مدعوم في المحرر لسه)', () => {
   const { document, storage } = loadPage('index.html');
   writeHeaderCache(storage, { header_line1: 'Rose sweets', header_line1_dir: 'rtl' });
   renderStoreHeader(document, storage);
-  assert.equal(document.querySelector('#store-line .store-title').getAttribute('dir'), 'rtl');
+  assert.equal(document.querySelector('#store-line .store-title').getAttribute('dir'), 'ltr', 'اللاتيني بيفضل شمال-يمين');
 });
 
 /* ===== موضع حر للصورة الزيادة ===== */
@@ -561,19 +561,16 @@ test('تسلسل الحركات بيشتغل بالترتيب، ولو موجو�
 
 /* ===== ملاءمة صورة الخلفية: الصورة كاملة مش مقصوصة ===== */
 
-test('صورة الخلفية بتتعرض كاملة (contain) افتراضيًا، وcover باختيار المالك', () => {
+test('صورة الخلفية بتتعرض cover (خيار contain مش مدعوم في المحرر لسه)', () => {
   const { document, storage } = loadPage('index.html');
   writeHeaderCache(storage, { ...HEADER, header_bg_image: 'https://drive.google.com/thumbnail?id=bg&sz=w1200' });
   renderStoreHeader(document, storage);
   let box = document.querySelector('#store-line');
-  assert.match(box.getAttribute('style'), /--hdr-bg-fit: contain/);
-  assert.equal(box.classList.contains('bg-fit-cover'), false);
-
-  writeHeaderCache(storage, { ...HEADER, header_bg_image: 'https://drive.google.com/thumbnail?id=bg&sz=w1200', header_bg_fit: 'cover' });
+  assert.match(box.getAttribute('style'), /--hdr-bg-fit: cover/);
+  writeHeaderCache(storage, { ...HEADER, header_bg_image: 'https://drive.google.com/thumbnail?id=bg&sz=w1200', header_bg_fit: 'contain' });
   renderStoreHeader(document, storage);
   box = document.querySelector('#store-line');
-  assert.match(box.getAttribute('style'), /--hdr-bg-fit: cover/);
-  assert.ok(box.classList.contains('bg-fit-cover'));
+  assert.match(box.getAttribute('style'), /--hdr-bg-fit: cover/, 'القيمة القديمة contain بتتجاهل');
   const css = readFileSync(new URL('../assets/css/app.css', import.meta.url), 'utf8');
   assert.match(css, /background-size: var\(--hdr-bg-fit, contain\)/);
   assert.match(css, /\.hdr \.hdr-bg-video \{[^}]*object-fit: var\(--hdr-bg-fit, contain\)/);
@@ -581,7 +578,7 @@ test('صورة الخلفية بتتعرض كاملة (contain) افتراضيً
 
 /* ===== إزاحة وتكبير كل سطر في الرسم ===== */
 
-test('إزاحة/تكبير السطر بتتطبق كـtransform على السطر نفسه', () => {
+test('إزاحة/تكبير السطر بتتجاهل لحد ما محرر المالك يدعمها', () => {
   const { document, storage } = loadPage('index.html');
   writeHeaderCache(storage, {
     ...HEADER,
@@ -593,12 +590,11 @@ test('إزاحة/تكبير السطر بتتطبق كـtransform على الس�
   renderStoreHeader(document, storage);
   const box = document.querySelector('#store-line');
   const title = box.querySelector('.store-title');
-  assert.equal(title.style.transform, 'translate(-40px, 0px) scale(1.500)');
-  assert.equal(title.style.transformOrigin, 'center center');
+  assert.equal(title.style.transform, '', 'القيم القديمة ما بتتطبقش');
   const line3 = box.querySelector('.hdr-line3');
-  assert.equal(line3.style.transform, 'translate(0px, 20px)');
+  assert.equal(line3.style.transform, '');
   const line2 = box.querySelector('.hdr-line2');
-  assert.equal(line2.style.transform, '', 'السطر من غير إعدادات ما بيتلمسش');
+  assert.equal(line2.style.transform, '');
 });
 
 /* ===== طلبات الخدمة: مفيش هيدرز بتجبر preflight (كانت بتكسر الهيدر على المتجر الحي) ===== */

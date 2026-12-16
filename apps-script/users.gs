@@ -1957,12 +1957,6 @@ function headerSave(params) {
       // الحقل بيتكتب لو جاي في الطلب أو لو مطلوب مسحه صريح؛ غير كده بيتساب زي ما هو.
       if (name !== 'header_updated' && !inClear && !Object.prototype.hasOwnProperty.call(params, name)) continue;
       var value = name === 'header_updated' ? now : (Object.prototype.hasOwnProperty.call(params, name) ? values[name] : '');
-      // نص سطر أو صورة: القيمة الفاضية ما بتمسحش الموجود إلا لو الطلب قال «امسح» صريح.
-      if (name !== 'header_updated' && value === '' && existing[name]) {
-        var isText = name.indexOf('header_line') === 0 && !/_(color|colors|dir|x|y|scale)$/.test(name);
-        var isAsset = /^header_(bg_image|bg_media|extra_image|extra_media|sticker_custom)/.test(name);
-        if ((isText || isAsset) && !clearAll && clearList.indexOf(name) < 0) continue;
-      }
       if (value === undefined) continue;
       var row = at[name] || ++last;
       var range = tab.getRange(row, 1, 1, 2);

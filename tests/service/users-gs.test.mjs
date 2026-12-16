@@ -858,16 +858,14 @@ test('header.save بيقبل صورة زيادة كـData URL ويرفعها د�
   assert.equal(result.header.header_extra_size, '34');
 });
 
-test('header.save بيقبل صورة خلفية Data URL، والمسح محتاج طلب صريح', () => {
+test('header.save بيقبل صورة خلفية Data URL، والفاضي بيمسحها', () => {
   const service = serviceWith();
   const token = tokenFor(service, OWNER, 'owner1234');
   const first = service.run('headerSave', { token, header_line1: 'روز', header_bg_image: pngDataUrl() });
   assert.equal(first.ok, true, first.error);
   assert.match(first.header.header_bg_image, /^https:\/\/drive\.google\.com/);
-  // من غير طلب مسح: الفاضي ما بيمسحش الصورة الموجودة (حماية من حفظ جزئي).
-  const quiet = service.run('headerSave', { token, header_line1: 'روز', header_bg_image: '' });
-  assert.match(quiet.header.header_bg_image, /^https:\/\/drive\.google\.com/, 'الصورة فضلت');
-  const cleared = service.run('headerSave', { token, header_line1: 'روز', header_bg_image: '', header_clear: 'header_bg_image,header_extra_image' });
+  // الفاضي = مسح صريح (قرار وائل: التطبيق بيبعت الصف كامل).
+  const cleared = service.run('headerSave', { token, header_line1: 'روز', header_bg_image: '', header_extra_image: '' });
   assert.equal(cleared.header.header_bg_image, '');
   assert.equal(cleared.header.header_extra_image, '');
 });
@@ -1045,12 +1043,10 @@ test('header.save بيحفظ وسائط الخلفية والصورة الزيا
   assert.equal(read.header_extra_media, 'https://cdn.example.test/anim.gif');
   assert.equal(read.header_extra_media_type, 'gif');
 
-  // رابط غلط: ما بيمسحش الموجود، والنوع الغريب بيرجع image.
+  // رابط غلط = بيتشال (القيمة غير الصالحة بتترجم لفاضي)، والنوع الغريب بيرجع image.
   const bad = service.run('headerSave', { token, header_line1: 'روز', header_bg_media: 'javascript:alert(1)', header_bg_media_type: 'flash' });
-  assert.equal(bad.header.header_bg_media, 'https://drive.google.com/file/d/vid/preview', 'الرابط القديم فضل');
+  assert.equal(bad.header.header_bg_media, '', 'الرابط الغلط بيتشال');
   assert.equal(bad.header.header_bg_media_type, 'image');
-  const cleared = service.run('headerSave', { token, header_line1: 'روز', header_bg_media: '', header_clear: 'header_bg_media' });
-  assert.equal(cleared.header.header_bg_media, '', 'بطلب المسح الصريح بيتمسح');
 });
 
 test('header.save بيحفظ اتجاه كل سطر، والافتراضي auto', () => {
@@ -1226,17 +1222,17 @@ test('header.save بحقول ناقصة ما بيمسحش النص الموجو�
   assert.equal(saved.header.header_font, 'cairo', 'اللي اتبعت اتغير');
 });
 
-test('القيمة الفاضية ما بتمسحش النص إلا بطلب صريح header_clear', () => {
+test('القيمة الفاضية بتمسح، وheader_clear لسه شغال كطريقة تانية', () => {
   const service = serviceWith({ settings: { header_line1: 'ROSE SWEETS', header_line2: 'Happy New Year' } });
   const token = tokenFor(service, OWNER, 'owner1234');
-  const quiet = service.run('headerSave', { token, header_line1: '', header_line2: '' });
-  assert.equal(quiet.header.header_line1, 'ROSE SWEETS', 'الفاضي من غير طلب مسح ما بيمسحش');
-  assert.equal(quiet.header.header_line2, 'Happy New Year');
-  const cleared = service.run('headerSave', { token, header_line1: '', header_clear: 'header_line1' });
-  assert.equal(cleared.header.header_line1, '', 'بطلب المسح الصريح بيتمسح');
-  assert.equal(cleared.header.header_line2, 'Happy New Year', 'والباقي ما اتلمسش');
-  const all = service.run('headerSave', { token, header_line2: '', header_clear: 'all' });
-  assert.equal(all.header.header_line2, '', 'all بيمسح الكل');
+  const quiet = service.run('headerSave', { token, header_line1: '' });
+  assert.equal(quiet.header.header_line1, '', 'الفاضي بيمسح السطر');
+  assert.equal(quiet.header.header_line2, 'Happy New Year', 'اللي ما اتبعتش ما اتلمسش');
+  const cleared = service.run('headerSave', { token, header_clear: 'header_line2' });
+  assert.equal(cleared.header.header_line2, '', 'header_clear لوحده بيمسح');
+  const all = service.run('headerSave', { token, header_clear: 'all' });
+  assert.equal(all.header.header_line1, '');
+  assert.equal(all.header.header_line2, '');
 });
 
 test('اللوجو: Data URL بيترفع درايف، والقيمة غير الصالحة ما بتمسحش اللوجو القديم', () => {
@@ -1478,4 +1474,31 @@ test('الخط: أسماء شائعة بتتقبل، والخط الغريب ب�
   assert.equal(bad.warnings.length, 1);
   assert.match(bad.warnings[0].error, /Comic Sans/);
   assert.match(bad.warnings[0].error, /المتاح/);
+});
+
+test('أي header_* فاضي = مسح صريح (قرار وائل): الجزيئات والملصقات والتسلسل والمقاسات', () => {
+  const service = serviceWith({
+    settings: {
+      header_particles: 'rain,snow', header_stickers: 'star,heart',
+      header_anim_sequence: 'fade:600:0', header_size2: '20', header_bg_color: '#112233',
+      header_particles_color: '#ff0000', header_line3_color: '#00ff00', header_line3_colors: '#00ff00',
+    },
+  });
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const cleared = service.run('headerSave', {
+    token,
+    header_particles: '', header_stickers: '', header_anim_sequence: '',
+    header_size2: '', header_bg_color: '', header_particles_color: '',
+    header_line3_color: '', header_line3_colors: '',
+  });
+  assert.equal(cleared.ok, true, cleared.error);
+  const read = cleared.header;
+  assert.equal(read.header_particles, '', 'البارتيكل اتمسح');
+  assert.equal(read.header_stickers, '', 'الملصقات اتمسحت');
+  assert.equal(read.header_anim_sequence, '', 'التسلسل اتمسح');
+  assert.equal(read.header_size2, '', 'مقاس السطر اتمسح');
+  assert.equal(read.header_bg_color, '', 'لون الخلفية اتمسح');
+  assert.equal(read.header_particles_color, '');
+  assert.equal(read.header_line3_color, '#fff3c4', 'لون السطر بيرجع للافتراضي');
+  assert.equal(read.header_line3_colors, '');
 });

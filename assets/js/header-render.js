@@ -20,6 +20,8 @@ import {
 
 // إزاحة وتكبير كل سطر لوحده: transform على السطر نفسه (مش إعادة تخطيط)،
 // والفاضي معناه مكانه الطبيعي و١٠٠٪. القيمة اللي بيحددها المالك بتتحول لبكسل/نسبة.
+// ملاحظة: إزاحة/تكبير كل سطر واتجاه كل سطر وملاءمة الصورة (contain) لسه مش موجودة في محرر
+// تطبيق المالك، فأي قيم قديمة ليها في الشيت بتتجاهل هنا لحد ما المحرر يدعمها.
 function applyLineBox(element, index, config) {
   const x = config.lineX[index];
   const y = config.lineY[index];
@@ -88,7 +90,7 @@ export function headerStyleText(config) {
     `--hdr-pt-color: ${value.particlesColor || 'currentColor'}`,
     `--hdr-stk-size: ${value.stickerCustomSize}px`,
     `--hdr-text-x: ${value.textX}px`,
-    `--hdr-bg-fit: ${value.bgFit}`,
+    `--hdr-bg-fit: cover`,
   ];
   if (value.bgImage) parts.push(`--hdr-bg-img: url("${value.bgImage}")`);
   // خلفية وسائط (صورة/GIF): بتتحط كخلفية CSS، والفيديو ليه عنصر <video> في الكارت.
@@ -437,8 +439,7 @@ export function renderHeaderCard(doc, rawConfig = {}) {
     const title = doc.createElement('span');
     title.className = 'store-title';
     if (config.ornament) title.appendChild(ornament(doc));
-    applyDirection(title, config.line1Dir, config.line1);
-    applyLineBox(title, 0, config);
+    applyDirection(title, 'auto', config.line1);
     const name = doc.createElement('span');
     name.className = 'store-name hdr-line1';
     wordsOf(doc, config.line1, config.line1Colors, config.line1Color, config, 'w', true)
@@ -459,8 +460,7 @@ export function renderHeaderCard(doc, rawConfig = {}) {
     if (!text) return;
     const line = doc.createElement('span');
     line.className = className;
-    applyDirection(line, dir, text);
-    applyLineBox(line, lineIndex, config);
+    applyDirection(line, 'auto', text);
     wordsOf(doc, text, colors, color, config, wordClass, false).forEach((span) => line.appendChild(span));
     textBox.appendChild(line);
   });
