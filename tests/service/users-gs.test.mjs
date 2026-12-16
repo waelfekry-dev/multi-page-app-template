@@ -1388,3 +1388,32 @@ test('قيم الهيدر بتفضل زي ما هي حتى لو الشيت خز�
   assert.equal(read.ok, true, read.error);
   for (const [key, value] of Object.entries(fields)) assert.equal(read.header[key], value, key);
 });
+
+/* ===== كاتب واحد للهيدر: settings.save بيرمي أي header_* ===== */
+
+test('settings.save بيرمي أي حقل header_* وبيبلّغ عنه، وبيكتب باقي الإعدادات', () => {
+  const service = serviceWith({ settings: { header_line1: 'ROSE SWEETS', header_font: 'amiri' } });
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('settingsSave', {
+    token,
+    'وصف المتجر': 'Rose sweets',
+    header_line1: '',
+    header_font: 'cairo',
+    header_letter_spacing: '3',
+  });
+  assert.equal(saved.ok, true, saved.error);
+  assert.equal(saved.settings['وصف المتجر'], 'Rose sweets', 'الإعداد العادي اتحفظ');
+  assert.equal(saved.settings.header_line1, 'ROSE SWEETS', 'نص الهيدر ما اتلمسش');
+  assert.equal(saved.settings.header_font, 'amiri', 'خط الهيدر ما اتلمسش');
+  assert.equal(JSON.stringify([...saved.ignored].sort()), JSON.stringify(['header_font', 'header_letter_spacing', 'header_line1']));
+});
+
+test('settings.save بحقول هيدر بس بيرفض برسالة بتقول المسار الصح', () => {
+  const service = serviceWith({ settings: { header_line1: 'ROSE SWEETS' } });
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const result = service.run('settingsSave', { token, header_line1: '', header_line2: 'x' });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /header\.save/);
+  assert.equal(JSON.stringify([...result.ignored].sort()), JSON.stringify(['header_line1', 'header_line2']));
+  assert.equal(service.run('headerGet', {}).header.header_line1, 'ROSE SWEETS', 'الهيدر ما اتلمسش');
+});

@@ -1984,6 +1984,14 @@ function settingsSave(params) {
     var key = STORE_SETTING_KEYS[i];
     if (Object.prototype.hasOwnProperty.call(params, key)) incoming.push(key);
   }
+  // حقول الهيدر (header_*) ممنوع تتكتب من مسار إعدادات المتجر: الكاتب الوحيد ليها هو
+  // محرر الهيدر عبر header.save. أي حقل header_* بيوصل هنا بيترمي وبيتبلّغ عنه في الرد.
+  var ignored = [];
+  for (var name in params) {
+    if (!Object.prototype.hasOwnProperty.call(params, name)) continue;
+    if (String(name).indexOf('header_') === 0) ignored.push(String(name));
+  }
+  var ignoredNote = ignored.length ? { ignored: ignored } : {};
   // أسماء إنجليزية بديلة (camelCase وsnake_case) بتتحول لمفاتيح الشيت.
   for (var alias in STORE_SETTING_ALIASES) {
     if (!Object.prototype.hasOwnProperty.call(STORE_SETTING_ALIASES, alias)) continue;
@@ -1993,12 +2001,26 @@ function settingsSave(params) {
     params[target] = params[alias];
     if (incoming.indexOf(target) < 0) incoming.push(target);
   }
-  if (!incoming.length) return { ok: false, error: 'مفيش أي إعداد جاي للحفظ.' };
-  return writeStoreSettings_(params, incoming);
+  if (!incoming.length) {
+    if (ignored.length) {
+      return { ok: false, ignored: ignored, error: 'حقول الهيدر بتتحفظ من محرر الهيدر بس (header.save)، مش من إعدادات المتجر.' };
+    }
+    return { ok: false, error: 'مفيش أي إعداد جاي للحفظ.' };
+  }
+  var written = writeStoreSettings_(params, incoming);
+  if (written && written.ok && ignored.length) written.ignored = ignored;
+  return written;
 }
 
 // الكتابة نفسها من غير بوابة: الأكشن بيتحقق من المالك مرة واحدة قبل ما يناديها.
 function writeStoreSettings_(params, incoming) {
+  // حزام أمان: أي مفتاح header_* بيتشال هنا كمان حتى لو حد نادى الدالة الداخلية مباشرة.
+  var keys = [];
+  for (var n = 0; n < incoming.length; n += 1) {
+    if (String(incoming[n]).indexOf('header_') !== 0) keys.push(incoming[n]);
+  }
+  incoming = keys;
+  if (!incoming.length) return { ok: false, error: 'مفيش أي إعداد جاي للحفظ.' };
   var lock = LockService.getScriptLock();
   try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
   try {

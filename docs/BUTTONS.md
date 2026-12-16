@@ -2,7 +2,7 @@
 
 هذا الملف مُولَّد آلياً بأمر `npm run build` من ملفات الصفحات نفسها. لا تعدّله بيدك: أي تعديل يدوي سيمسحه البناء التالي، والاختبار `tests/docs.test.mjs` سيفشل إذا كان الملف غير مطابق.
 
-عدد الصفحات: 39 — أزرار التنقل المشترك: 7 — أزرار داخل الصفحات: 94
+عدد الصفحات: 38 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 86
 
 ## الصفحات
 
@@ -25,7 +25,6 @@
 | `empty-cart` | /empty-cart.html | تفريغ السلة | `empty-cart.html` | `assets/js/pages/empty-cart.js` | `tests/pages/empty-cart.test.mjs` |
 | `favorites` | /favorites.html | المفضلة | `favorites.html` | `assets/js/pages/favorites.js` | `tests/pages/favorites.test.mjs` |
 | `feedback` | /feedback.html | الشكاوى والاقتراحات | `feedback.html` | `assets/js/pages/feedback.js` | `tests/pages/feedback.test.mjs` |
-| `header-editor` | /header-editor.html | محرر الهيدر | `header-editor.html` | `assets/js/pages/header-editor.js` | `tests/pages/header-editor.test.mjs` |
 | `help` | /help.html | المساعدة | `help.html` | `assets/js/pages/help.js` | `tests/pages/help.test.mjs` |
 | `instapay` | /instapay.html | انستا باي | `instapay.html` | `assets/js/pages/instapay.js` | `tests/pages/instapay.test.mjs` |
 | `item` | /item.html | تفاصيل العنصر | `item.html` | `assets/js/pages/item.js` | `tests/pages/item.test.mjs` |
@@ -53,6 +52,7 @@
 | الزر (النص الظاهر) | النوع | المسار | ملف الكود |
 | --- | --- | --- | --- |
 | الرئيسية | رابط صفحة | `index.html` | HTML في كل صفحة |
+| الإشعارات | رابط صفحة | `notifications.html` | HTML في كل صفحة |
 | الحساب | رابط صفحة | `account.html` | HTML في كل صفحة |
 | التصنيفات | رابط صفحة | `categories.html` | HTML في كل صفحة |
 | البحث | رابط صفحة | `search.html` | HTML في كل صفحة |
@@ -107,14 +107,6 @@
 | `favorites.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
 | `favorites.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
 | `feedback.html` | رجوع للرئيسية | رابط صفحة | `index.html` | `feedback.html` |
-| `header-editor.html` | تسجيل الدخول | رابط صفحة | `login.html` | `header-editor.html` |
-| `header-editor.html` | شوف المتجر | رابط صفحة | `index.html` | `header-editor.html` |
-| `header-editor.html` | لون واحد لكل الكلمات | إجراء داخل الصفحة | `sameColor()` | `assets/js/pages/header-editor.js` |
-| `header-editor.html` | امسح الملصق ١ | إجراء داخل الصفحة | `clearSticker()` | `assets/js/pages/header-editor.js` |
-| `header-editor.html` | امسح الملصق ٢ | إجراء داخل الصفحة | `clearSticker()` | `assets/js/pages/header-editor.js` |
-| `header-editor.html` | امسح الملصق ٣ | إجراء داخل الصفحة | `clearSticker()` | `assets/js/pages/header-editor.js` |
-| `header-editor.html` | حفظ الهيدر | إجراء داخل الصفحة | `saveHeader()` | `assets/js/pages/header-editor.js` |
-| `header-editor.html` | رجّع التصميم الحالي | إجراء داخل الصفحة | `resetHeader()` | `assets/js/pages/header-editor.js` |
 | `help.html` | تصفح العناصر | رابط صفحة | `items.html` | `help.html` |
 | `help.html` | الشكاوى والاقتراحات | رابط صفحة | `feedback.html` | `help.html` |
 | `instapay.html` | تسجيل الدخول | رابط صفحة | `login.html?next=checkout.html` | `instapay.html` |

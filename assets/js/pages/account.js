@@ -114,10 +114,6 @@ export function renderAccount(env = {}) {
     `<a class="list-row" href="notifications.html" data-nav data-page="notifications"><span class="cat-ico">${icon('bell')}</span><span class="grow"><span class="title">الإشعارات</span></span><span class="chev">‹</span></a>`,
     `<a class="list-row" href="feedback.html" data-nav data-page="feedback"><span class="cat-ico">${icon('alert')}</span><span class="grow"><span class="title">الشكاوى والاقتراحات</span></span><span class="chev">‹</span></a>`,
     `<a class="list-row" href="settings.html" data-nav data-page="settings"><span class="cat-ico">${icon('grid')}</span><span class="grow"><span class="title">إعدادات المتجر</span></span><span class="chev">‹</span></a>`,
-    // شاشة المالك: تعديل هيدر المتجر (نص/خط/ألوان/حركة). بتظهر للمالك بس.
-    session.role === 'owner'
-      ? `<a class="list-row" href="header-editor.html" data-nav data-page="header-editor" id="acct-header-editor"><span class="cat-ico">${icon('shirt')}</span><span class="grow"><span class="title">محرر هيدر المتجر</span></span><span class="chev">‹</span></a>`
-      : '',
     '</div>',
     '<button class="btn btn-ghost btn-block" style="margin-top:16px" type="button" data-action="askSignOut">تسجيل الخروج</button>',
     '<div class="acct-foot"><a class="acct-privacy" href="privacy.html" data-nav data-page="privacy">سياسة الخصوصية</a></div>',

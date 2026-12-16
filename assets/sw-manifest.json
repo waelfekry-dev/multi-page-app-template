@@ -1,5 +1,5 @@
 {
-  "version": "2.0.15-22",
+  "version": "2.0.16-23",
   "files": [
     "index.html",
     "about.html",
@@ -18,7 +18,6 @@
     "empty-cart.html",
     "favorites.html",
     "feedback.html",
-    "header-editor.html",
     "help.html",
     "instapay.html",
     "item.html",
@@ -74,7 +73,6 @@
     "assets/js/pages/empty-cart.js",
     "assets/js/pages/favorites.js",
     "assets/js/pages/feedback.js",
-    "assets/js/pages/header-editor.js",
     "assets/js/pages/help.js",
     "assets/js/pages/home.js",
     "assets/js/pages/instapay.js",
