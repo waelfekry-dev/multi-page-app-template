@@ -220,21 +220,25 @@ async function main() {
     })`);
     report.steps.push({ step: 'back-online-no-auto-send', afterOnline });
 
+    // بنقرا الخطوات بالاسم مش بالترتيب عشان أي خطوة جديدة ما تكسرش الفحوص.
+    const step = (name) => report.steps.find((item) => item.step === name) || {};
     const checks = {
-      precachedAll: report.steps[0].cached >= manifest.files.length,
-      offlineConfirmed: report.steps[1].probe === 'offline',
-      offlinePageOpened: Boolean(report.steps[2].page.ready) && report.steps[2].page.heading.length > 0,
-      offlineBanner: report.steps[2].page.banner === true,
-      offlineOrderCreated: report.steps[3].queued.length === 1 && report.steps[3].queued[0].status === 'pending',
-      noTokenStored: report.steps[3].queued[0].hasToken === false,
-      outboxListed: report.steps[4].outbox.rows === 1 && /مش متبعت/.test(report.steps[4].outbox.text),
-      outboxButton: /إرسال الطلب/.test(report.steps[4].outbox.button),
-      layoutOneLine: report.steps[4].outbox.titleOneLine === true && report.steps[4].outbox.headerTop >= 0 && report.steps[4].outbox.headerTop < 60,
-      // والنت واقف الإرسال بيوقف قبل أي محاولة (حماية السعر)، والطلب بيفضل متخزن.
-      sendBlocked: /مفيش نت|مش قادر أتأكد من السعر/.test(report.steps[5].afterClick.note)
-        && report.steps[5].afterClick.stored[0].status === 'pending'
-        && report.steps[5].afterClick.stored[0].attempts === 0,
-      noAutoSend: report.steps[6].afterOnline.stored[0] === 'pending' && report.steps[6].afterOnline.rows === 1,
+      precachedAll: step('precache').cached >= manifest.files.length,
+      offlineConfirmed: step('offline-confirmed').probe === 'offline',
+      offlinePageOpened: Boolean((step('offline-page-open').page || {}).ready) && ((step('offline-page-open').page || {}).heading || '').length > 0,
+      offlineBanner: (step('offline-page-open').page || {}).banner === true,
+      offlineOrderCreated: (step('offline-order-created').queued || []).length === 1
+        && (step('offline-order-created').queued || [])[0].status === 'pending',
+      noTokenStored: ((step('offline-order-created').queued || [])[0] || {}).hasToken === false,
+      outboxListed: step('outbox-visible').outbox.rows === 1 && /مش متبعت/.test(step('outbox-visible').outbox.text),
+      outboxButton: /إرسال الطلب/.test(step('outbox-visible').outbox.button),
+      layoutOneLine: step('outbox-visible').outbox.titleOneLine === true
+        && step('outbox-visible').outbox.headerTop >= 0 && step('outbox-visible').outbox.headerTop < 60,
+      sendBlocked: /مفيش نت|مش قادر أتأكد من السعر/.test(step('send-while-offline').afterClick.note)
+        && step('send-while-offline').afterClick.stored[0].status === 'pending'
+        && step('send-while-offline').afterClick.stored[0].attempts === 0,
+      noAutoSend: step('back-online-no-auto-send').afterOnline.stored[0] === 'pending'
+        && step('back-online-no-auto-send').afterOnline.rows === 1,
     };
     report.checks = checks;
     report.ok = Object.values(checks).every(Boolean);

@@ -454,7 +454,11 @@ export function renderStoreHeader(doc) {
       .map(([left, top], index) => `<span class="brand-spark" style="left:${left}%;top:${top}%;animation-delay:${index * 0.6}s"></span>`)
       .join('')
     : '';
-  box.innerHTML = `${sparks}${info.name ? `<span class="store-title"><span class="orn" aria-hidden="true">✦</span><span class="store-name">${escapeHtml(info.name)}</span><span class="orn" aria-hidden="true">✦</span></span>` : ''}`
+  // الاسم بيتقسّم لكلمات (مش حروف: العربي بيتوصل) وكل كلمة بتتموّج بدورها.
+  const words = info.name
+    ? String(info.name).trim().split(/\s+/).map((word, index) => `<span class="w" style="--i:${index}">${escapeHtml(word)}</span>`).join(' ')
+    : '';
+  box.innerHTML = `${sparks}${info.name ? `<span class="store-title"><span class="orn" aria-hidden="true">✦</span><span class="store-name">${words}</span><span class="orn" aria-hidden="true">✦</span></span>` : ''}`
     + `${season && info.name ? `<span class="season-line">${escapeHtml(season)}</span>` : ''}`
     + `${info.desc ? `<span class="store-desc">${escapeHtml(info.desc)}</span>` : ''}`;
   if (!existing) main.insertBefore(box, main.firstChild);
