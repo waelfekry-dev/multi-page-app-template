@@ -1906,7 +1906,20 @@ function headerSave(params) {
 // مفاتيح header_* ليها مسارها الخاص (header.save) عشان مايحصلش تعارض.
 var STORE_SETTING_KEYS = ['اسم المتجر', 'وصف المتجر', 'لوجو المتجر', 'رقم واتساب الطلبات',
   'vodafone_cash_number', 'instapay_address', 'shop_phone', 'shop_address',
-  'facebook', 'instagram', 'tiktok', 'delivery_fee', 'min_order', 'open_hours', 'closed_message'];
+  'facebook', 'instagram', 'tiktok', 'delivery_fee', 'min_order', 'open_hours', 'closed_message', 'welcome_text'];
+
+// أسماء بديلة بنفس معنى المفاتيح: camelCase (زي ما الخدمة بترجّع الإعدادات) وsnake_case.
+var STORE_SETTING_ALIASES = {
+  storeName: 'اسم المتجر', shopName: 'اسم المتجر', store_name: 'اسم المتجر', name: 'اسم المتجر',
+  storeDesc: 'وصف المتجر', description: 'وصف المتجر', store_desc: 'وصف المتجر',
+  logo: 'لوجو المتجر', logoUrl: 'لوجو المتجر', shopLogo: 'لوجو المتجر', shop_logo: 'لوجو المتجر',
+  whatsapp: 'رقم واتساب الطلبات', orderWhatsapp: 'رقم واتساب الطلبات', order_whatsapp: 'رقم واتساب الطلبات',
+  shopPhone: 'shop_phone', address: 'shop_address', shopAddress: 'shop_address',
+  delivery: 'delivery_fee', deliveryFee: 'delivery_fee',
+  instapay: 'instapay_address', instaPay: 'instapay_address',
+  vodafoneCash: 'vodafone_cash_number',
+  welcomeText: 'welcome_text', welcome_text: 'welcome_text'
+};
 
 function storeSettingValue_(key, value) {
   var text = String(value == null ? '' : value).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 500);
@@ -1924,14 +1937,14 @@ function settingsSave(params) {
     var key = STORE_SETTING_KEYS[i];
     if (Object.prototype.hasOwnProperty.call(params, key)) incoming.push(key);
   }
-  // أسماء إنجليزية بديلة للواجهات اللي بتبعت snake_case.
-  var aliases = { store_name: 'اسم المتجر', store_desc: 'وصف المتجر', logo: 'لوجو المتجر', logo_url: 'لوجو المتجر', whatsapp: 'رقم واتساب الطلبات' };
-  for (var alias in aliases) {
-    if (!Object.prototype.hasOwnProperty.call(aliases, alias)) continue;
-    if (Object.prototype.hasOwnProperty.call(params, alias)) {
-      params[aliases[alias]] = params[alias];
-      if (incoming.indexOf(aliases[alias]) < 0) incoming.push(aliases[alias]);
-    }
+  // أسماء إنجليزية بديلة (camelCase وsnake_case) بتتحول لمفاتيح الشيت.
+  for (var alias in STORE_SETTING_ALIASES) {
+    if (!Object.prototype.hasOwnProperty.call(STORE_SETTING_ALIASES, alias)) continue;
+    if (!Object.prototype.hasOwnProperty.call(params, alias)) continue;
+    var target = STORE_SETTING_ALIASES[alias];
+    if (Object.prototype.hasOwnProperty.call(params, target)) continue; // المفتاح الأصلي بيكسب
+    params[target] = params[alias];
+    if (incoming.indexOf(target) < 0) incoming.push(target);
   }
   if (!incoming.length) return { ok: false, error: 'مفيش أي إعداد جاي للحفظ.' };
   var lock = LockService.getScriptLock();

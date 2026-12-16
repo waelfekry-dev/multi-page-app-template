@@ -1156,3 +1156,24 @@ test('settings.image.save بيرفع اللوجو ويرجّع رابط دراي
   assert.match(saved.image.url, /^https:\/\/drive\.google\.com\/thumbnail\?id=/);
   assert.equal(saved.settings['لوجو المتجر'], saved.image.url, 'اللوجو اتحفظ في نفس الخطوة');
 });
+
+test('settings.save بيقبل أسماء camelCase اللي تطبيق المالك بيبعتها', () => {
+  const service = serviceWith({ settings: { delivery_fee: '20' } });
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('settingsSave', {
+    token,
+    storeName: 'حلويات روز ميت الديبه',
+    storeDesc: 'حلويات شرقية',
+    logoUrl: 'https://drive.google.com/thumbnail?id=abc&sz=w900',
+    whatsapp: '01013983753',
+    shopPhone: '01013983753',
+    delivery: '25',
+  });
+  assert.equal(saved.ok, true, saved.error);
+  assert.equal(saved.settings['اسم المتجر'], 'حلويات روز ميت الديبه');
+  assert.equal(saved.settings['وصف المتجر'], 'حلويات شرقية');
+  assert.equal(saved.settings['لوجو المتجر'], 'https://drive.google.com/thumbnail?id=abc&sz=w900');
+  assert.equal(saved.settings['رقم واتساب الطلبات'], '01013983753');
+  assert.equal(saved.settings.shop_phone, '01013983753');
+  assert.equal(saved.settings.delivery_fee, '25');
+});
