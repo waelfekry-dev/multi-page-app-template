@@ -559,7 +559,7 @@ export async function authenticate(storage, phone, password, options = {}) {
   if (!usersOnline(options)) return verifyLogin(storage, clean, password);
   const result = await loginRequest({ phone: clean, password }, { fetchImpl: options.fetchImpl });
   if (result && result.ok && result.user) {
-    return { ok: true, token: result.token || '', user: { phone: result.user.phone, name: result.user.name, role: result.user.role || 'customer' } };
+    return { ok: true, token: result.token || '', expiresAt: result.expiresAt, user: { phone: result.user.phone, name: result.user.name, role: result.user.role || 'customer' } };
   }
   return { ok: false, field: (result && result.field) || 'phone', error: (result && result.error) || 'خدمة المستخدمين مش متاحة دلوقتي. حاول تاني.' };
 }
@@ -580,8 +580,8 @@ export async function registerOnline(storage, { phone, name, password }, options
     if (!token) {
       return { ok: false, field: 'phone', error: 'اتعمل حسابك بس الجلسة مش شغالة دلوقتي. جرّب تسجل الدخول تاني.' };
     }
-    writeSessionToken(storage, token);
-    return { ok: true, user: { phone: result.user.phone, name: result.user.name, role: result.user.role || 'customer' } };
+    writeSessionToken(storage, token, result.expiresAt);
+    return { ok: true, expiresAt: result.expiresAt, user: { phone: result.user.phone, name: result.user.name, role: result.user.role || 'customer' } };
   }
   return { ok: false, field: (result && result.field) || 'phone', error: (result && result.error) || 'خدمة المستخدمين مش متاحة دلوقتي. حاول تاني.' };
 }
@@ -615,10 +615,13 @@ function readTokenRecord(storage) {
   }
 }
 
-function writeTokenRecord(storage, token) {
+// exp: تاريخ الانتهاء اللي الخادم قاله (ميلي ثانية). من غيره بنستخدم ٣٠ يوم من دلوقتي.
+function writeTokenRecord(storage, token, exp) {
   try {
     if (!token) { storage.removeItem(TOKEN_KEY); return true; }
-    storage.setItem(TOKEN_KEY, JSON.stringify({ token: String(token), exp: Date.now() + SESSION_MS }));
+    const when = Number(exp);
+    const safeExp = Number.isFinite(when) && when > Date.now() ? when : Date.now() + SESSION_MS;
+    storage.setItem(TOKEN_KEY, JSON.stringify({ token: String(token), exp: safeExp }));
     return true;
   } catch (error) {
     return false;
@@ -633,15 +636,13 @@ export function readSessionToken(storage) {
     try { storage.removeItem(TOKEN_KEY); } catch (error) { /* تجاهل */ }
     return '';
   }
-  // تجديد تاريخ الانتهاء مع الاستخدام (من غير ما نكتب في كل قراءة).
-  if (!record.exp || record.exp - Date.now() < SESSION_MS - 60 * 60 * 1000) {
-    writeTokenRecord(storage, record.token);
-  }
+  // مفيش تجديد صامت: تاريخ الانتهاء هو اللي الخادم قاله، عشان العميل ما يفضلش
+  // فاكر نفسه داخل وتوكنه ميت على الخادم.
   return record.token;
 }
 
-export function writeSessionToken(storage, token) {
-  return writeTokenRecord(storage, token);
+export function writeSessionToken(storage, token, expiresAt) {
+  return writeTokenRecord(storage, token, expiresAt);
 }
 
 // طلبات العميل من السيرفر: الفلترة برقم صاحب الجلسة على السيرفر مش على الجهاز.

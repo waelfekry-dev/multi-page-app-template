@@ -404,6 +404,12 @@ function showCachedBanner() {
 
 // كتالوج طازة من الخدمة من غير ما نلمس اللي على الشاشة: بيتستخدم قبل تسجيل الطلب
 // عشان نتأكد إن السعر والتوفر زي ما العميل شافهم.
+// هل فيه مصدر كتالوج مضبوط؟ لو مفيش، مفيش مقارنة أسعار محلية والسيرفر هو اللي بيراجع.
+export function catalogConfigured() {
+  const config = readDataConfig({});
+  return Boolean(config && config.catalog);
+}
+
 export async function freshCatalogItems(env = {}) {
   const config = readDataConfig(env.dataConfig || {});
   if (!config.catalog) return null;

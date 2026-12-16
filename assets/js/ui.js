@@ -1,5 +1,6 @@
 import { addToCart, cartCount, favoriteCount, readSettings, readSession, isFavorite, toggleFavorite, unreadNotifications } from './store.js';
 import { unavailableItems } from './data/availability.js';
+import { DATA } from './config.js';
 import { t } from './i18n.js';
 import { CATEGORIES } from './data/categories.js';
 import { ITEMS, findItem, itemsByCategory } from './data/items.js';
@@ -69,12 +70,31 @@ export function safeHttpUrl(value) {
   return raw;
 }
 
-// روابط الصور من الكتالوج: https/http بس، أو صورة data:image مضمنة. أي مخطط تاني بيترفض.
+// روابط الصور من الكتالوج: نطاقات معروفة بس (قائمة DATA.imageHosts) أو نفس الموقع،
+// أو صورة data:image مضمنة. أي نطاق أو مخطط تاني بيترفض ومش بيتحمل.
+export function imageHostAllowed(host, allowed = DATA.imageHosts || []) {
+  const clean = String(host || '').toLowerCase();
+  if (!clean) return false;
+  return allowed.some((entry) => {
+    const rule = String(entry || '').toLowerCase().trim();
+    if (!rule) return false;
+    return clean === rule || clean.endsWith(`.${rule}`);
+  });
+}
+
 export function safeImageUrl(value) {
   const raw = String(value == null ? '' : value).trim();
   if (!raw) return '';
   if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(raw)) return raw;
-  return safeHttpUrl(raw);
+  // مسار نسبي جوه الموقع (من غير مخطط): مقبول زي ما هو.
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(raw)) return raw;
+  const url = safeHttpUrl(raw);
+  if (!url) return '';
+  let host = '';
+  try { host = new URL(url).hostname; } catch (error) { return ''; }
+  const selfHost = globalThis.location && globalThis.location.hostname ? globalThis.location.hostname : '';
+  if (selfHost && host === selfHost) return url;
+  return imageHostAllowed(host) ? url : '';
 }
 
 export function price(value) {

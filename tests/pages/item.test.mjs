@@ -47,7 +47,7 @@ test('تفاصيل العنصر: رقم غير موجود يعطي رسالة', 
 
 test('تفاصيل العنصر: ٣ صور تظهر كلها ودوسة على أي صورة بتفتح العارض الكبير', async () => {
   const { dom, document, storage } = loadPage('item.html');
-  const photos = ['https://img/a.jpg', 'https://img/b.jpg', 'https://img/c.jpg'];
+  const photos = ['https://drive.google.com/thumbnail?id=a&sz=w400', 'https://drive.google.com/thumbnail?id=b&sz=w400', 'https://drive.google.com/thumbnail?id=c&sz=w400'];
   applySheetData({
     categories: [{ id: 'c-1', name: 'حلويات', photo: '' }],
     items: [{ id: 'p-05', name: 'تورتة', category: 'c-1', price: 100, photo: photos[0], photos, unit: 'قطعة', rating: 0, desc: '' }],
@@ -74,11 +74,11 @@ test('تفاصيل العنصر: صنف بصورة واحدة مايعملش ص�
   const { document, storage } = loadPage('item.html');
   applySheetData({
     categories: [{ id: 'c-1', name: 'حلويات', photo: '' }],
-    items: [{ id: 'p-05', name: 'تورتة', category: 'c-1', price: 100, photo: 'https://img/one.jpg', unit: 'قطعة', rating: 0, desc: '' }],
+    items: [{ id: 'p-05', name: 'تورتة', category: 'c-1', price: 100, photo: 'https://drive.google.com/thumbnail?id=one&sz=w400', unit: 'قطعة', rating: 0, desc: '' }],
   });
   await init({ document, storage, load: noLoad, search: '?id=p-05' });
   assert.equal(document.querySelectorAll('.photo-thumb').length, 0);
-  assert.equal(document.querySelector('#item-photo').getAttribute('src'), 'https://img/one.jpg');
+  assert.equal(document.querySelector('#item-photo').getAttribute('src'), 'https://drive.google.com/thumbnail?id=one&sz=w400');
 });
 
 test('كروت الأصناف: بتعرض الصورة الأساسية بس حتى لو الصنف له ٣ صور', async () => {
@@ -87,8 +87,8 @@ test('كروت الأصناف: بتعرض الصورة الأساسية بس ح�
     categories: [{ id: 'c-1', name: 'حلويات', photo: '' }],
     items: [{
       id: 'p-05', name: 'تورتة', category: 'c-1', price: 100,
-      photo: 'https://img/a.jpg',
-      photos: ['https://img/a.jpg', 'https://img/b.jpg', 'https://img/c.jpg'],
+      photo: 'https://drive.google.com/thumbnail?id=a&sz=w400',
+      photos: ['https://drive.google.com/thumbnail?id=a&sz=w400', 'https://drive.google.com/thumbnail?id=b&sz=w400', 'https://drive.google.com/thumbnail?id=c&sz=w400'],
       unit: 'قطعة', rating: 0, desc: '',
     }],
   });
@@ -98,5 +98,5 @@ test('كروت الأصناف: بتعرض الصورة الأساسية بس ح�
   assert.ok(cards.length >= 1, 'فيه كارت للصنف');
   const images = cards.flatMap((card) => [...card.querySelectorAll('img')]);
   assert.equal(images.length, 1, 'الكارت فيه صورة واحدة بس');
-  assert.equal(images[0].getAttribute('src'), 'https://img/a.jpg');
+  assert.equal(images[0].getAttribute('src'), 'https://drive.google.com/thumbnail?id=a&sz=w400');
 });

@@ -895,7 +895,7 @@ function signup(params) {
       created_at: new Date().toISOString(), status: 'active', attempts: 0 });
     // التوكن بيرجع مع التسجيل نفسه: مفيش حساب بيتفتح من غير جلسة شغالة،
     // وبكده ما بيحصلش إن التسجيل ينجح والدخول بعده يقول «الرقم غير مسجل».
-    return { ok: true, token: issueToken(phone), user: { phone: phone, name: name, role: 'customer' } };
+    return { ok: true, token: issueToken(phone), expiresAt: tokenExpiresAt(), user: { phone: phone, name: name, role: 'customer' } };
   } finally { lock.releaseLock(); }
 }
 
@@ -943,7 +943,7 @@ function login(params) {
       user.lockUntil = 0;
       writeRow(user);
     }
-    return { ok: true, token: issueToken(user.phone), user: { phone: user.phone, name: user.name, role: user.role } };
+    return { ok: true, token: issueToken(user.phone), expiresAt: tokenExpiresAt(), user: { phone: user.phone, name: user.name, role: user.role } };
   } finally { lock.releaseLock(); }
 }
 
@@ -1073,7 +1073,7 @@ function checkOwnerPinHash(params) {
   if (ok) {
     props.setProperty('OWNER_FAILS', '0');
     props.deleteProperty('OWNER_LOCK_UNTIL');
-    var out = { ok: true, token: issueOwnerToken() };
+    var out = { ok: true, token: issueOwnerToken(), expiresAt: tokenExpiresAt() };
     if (legacyUsed) out.legacy = true;
     if (legacyUsed && !v2) out.upgrade = true;
     return out;
@@ -1285,6 +1285,11 @@ function tokenHash(token) {
   if (!clean) return '';
   var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, clean, Utilities.Charset.UTF_8);
   return digest.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+
+// تاريخ انتهاء الجلسة بالميلي ثانية: العميل بيستخدمه هو نفسه، فالطرفين على نفس الميعاد.
+function tokenExpiresAt() {
+  return Date.now() + TOKEN_TTL_MS;
 }
 
 function issueToken(phone) {

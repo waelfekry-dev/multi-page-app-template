@@ -146,6 +146,7 @@ async function main() {
       const entry = [{ key: 'offline-key-0001', orderId: '${order.id}', order: ${JSON.stringify(order)}, payload: ${JSON.stringify(payload)}, status: 'pending', attempts: 0, at: new Date().toISOString(), error: '', changes: [] }];
       localStorage.setItem('demo-app:outbox', JSON.stringify(entry));
       localStorage.setItem('demo-app:session', JSON.stringify({ phone: '01027478579', role: 'customer', name: 'وائل' }));
+      localStorage.setItem('demo-app:token', JSON.stringify({ token: 'tok-offline-test-0123456789', exp: Date.now() + 86400000 }));
       return true;
     })()`);
     await goto(`${BASE}/orders.html`);
@@ -189,9 +190,10 @@ async function main() {
       offlineBanner: report.steps[2].page.banner === true,
       outboxListed: report.steps[3].outbox.rows === 1 && /مش متبعت/.test(report.steps[3].outbox.text),
       outboxButton: /إرسال الطلب/.test(report.steps[3].outbox.button),
-      sendBlocked: /النت واقع|لسه متخزن|جرّب تبعته/.test(report.steps[4].afterClick.note)
+      // والنت واقف الإرسال بيوقف قبل أي محاولة (حماية السعر)، والطلب بيفضل متخزن.
+      sendBlocked: /مفيش نت|مش قادر أتأكد من السعر/.test(report.steps[4].afterClick.note)
         && report.steps[4].afterClick.stored[0].status === 'pending'
-        && report.steps[4].afterClick.stored[0].attempts === 1,
+        && report.steps[4].afterClick.stored[0].attempts === 0,
       noAutoSend: report.steps[5].afterOnline.stored[0] === 'pending' && report.steps[5].afterOnline.rows === 1,
     };
     report.checks = checks;

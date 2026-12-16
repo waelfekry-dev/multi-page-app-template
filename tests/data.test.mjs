@@ -287,14 +287,14 @@ test('رابط الصورة: يقبل Drive ويحوّله لصورة مباشر
 });
 
 test('الصورة تُقرأ من عمود «رابط الصورة» وتظهر في البطاقة', async () => {
-  const csv = 'الكود,الاسم,التصنيف,السعر,السعر القديم,التقييم,الوصف,الوحدة,رابط الصورة\n1,تورتة,1,,,,,قطعة,https://example.com/torta.jpg\n';
+  const csv = 'الكود,الاسم,التصنيف,السعر,السعر القديم,التقييم,الوصف,الوحدة,رابط الصورة\n1,تورتة,1,,,,,قطعة,https://drive.google.com/thumbnail?id=torta&sz=w400\n';
   const categories = mapCategories(toObjects('categories', parseCsv('الكود,الاسم,الأيقونة,اللون الأول,اللون الثاني\n1,تورتات,box,,\n')).objects);
   const items = mapProducts(toObjects('products', parseCsv(csv)).objects, categories);
-  assert.equal(items[0].photo, 'https://example.com/torta.jpg');
+  assert.equal(items[0].photo, 'https://drive.google.com/thumbnail?id=torta&sz=w400');
   const { loadPage } = await import('./helpers/dom.mjs');
   const { document } = loadPage('items.html');
   const card = itemCard(document, items[0], categories[0], { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   const img = card.querySelector('.thumb-img');
   assert.ok(img, 'لا توجد صورة في البطاقة');
-  assert.equal(img.getAttribute('src'), 'https://example.com/torta.jpg');
+  assert.equal(img.getAttribute('src'), 'https://drive.google.com/thumbnail?id=torta&sz=w400');
 });

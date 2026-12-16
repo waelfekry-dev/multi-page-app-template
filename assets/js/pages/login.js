@@ -87,7 +87,7 @@ export async function submitLogin(env = {}) {
     toast(doc, 'راجع البيانات');
     return { ok: false, errors: { [check.field]: check.error } };
   }
-  writeSessionToken(storage, check.token || '');
+  writeSessionToken(storage, check.token || '', check.expiresAt);
   const session = signIn(storage, { phone: check.user.phone, role: check.user.role, name: check.user.name });
   const next = safeNext(new URLSearchParams(search || '').get('next'));
   const fallback = ROLE_HOME[session.role] || 'account.html';

@@ -2,8 +2,8 @@
 // كل طلب بيتخزن بمفتاح تكرار خاص بيه، وحالته واضحة: منتظر / اتبعت / فشل / السعر اتغير.
 // مفيش طلب بيتسجل بسعر قديم: لو السعر اتغيّر قبل الإرسال، بنوقفه ونطلب تأكيد العميل.
 import { createOrderRequest } from './users-api.js';
-import { freshCatalogItems } from './live.js';
-import { addOrder } from '../store.js';
+import { catalogConfigured, freshCatalogItems } from './live.js';
+import { addOrder, readSessionToken } from '../store.js';
 
 const OUTBOX_KEY = 'demo-app:outbox';
 export const MAX_ATTEMPTS = 5;
@@ -45,11 +45,14 @@ export function queueOrder(storage, { order, payload }) {
   const key = String(payload.idempotency_key || '');
   if (!key) return { ok: false, error: 'مفتاح الطلب ناقص.' };
   if (list.some((entry) => entry.key === key)) return { ok: true, existing: true };
+  // التوكن مش بيتخزن مع الطلب: بنحطه وقت الإرسال من الجلسة الحالية.
+  const safePayload = { ...payload };
+  delete safePayload.token;
   const entry = {
     key,
     orderId: String(order.id || ''),
     order,
-    payload,
+    payload: safePayload,
     status: 'pending',
     attempts: 0,
     at: new Date().toISOString(),
@@ -161,10 +164,25 @@ export async function sendEntry(storage, key, env = {}) {
   if (!entry) return { ok: false, error: 'الطلب مش موجود في الطابور.' };
 
   let fresh = null;
+  let catalogFailed = false;
   try {
     fresh = await freshCatalogItems({ fetch: env.fetch, wait: env.wait });
   } catch (error) {
-    fresh = null;
+    catalogFailed = true;
+  }
+  if (!fresh) catalogFailed = true;
+  // ممنوع إرسال من غير تأكيد السعر: لو الكتالوج ما اتقراش، بنوقف ونقولها للعميل.
+  // (لو المتجر مش مضبوط على كتالوج، السيرفر هو اللي بيراجع السعر بنفسه.)
+  if (catalogFailed && catalogConfigured()) {
+    const offline = env.online === false
+      || (env.online === undefined && globalThis.navigator && globalThis.navigator.onLine === false);
+    return {
+      ok: false,
+      retry: true,
+      message: offline
+        ? 'مفيش نت دلوقتي. الطلب لسه متخزن، ابعتُه لما النت يرجع.'
+        : 'مش قادر أتأكد من السعر دلوقتي. جرّب تاني.',
+    };
   }
 
   if (fresh) {
@@ -186,10 +204,17 @@ export async function sendEntry(storage, key, env = {}) {
     }
   }
 
+  // التوكن الحالي وقت الإرسال، مش اللي كان متخزن.
+  const token = readSessionToken(storage);
+  if (!token) {
+    return { ok: false, auth: true, message: 'لازم تسجّل الدخول تاني عشان نبعت الطلب.' };
+  }
+  const outbound = { ...entry.payload, token };
+
   let sent = null;
   try {
     sent = await withTimeout(
-      createOrderRequest(entry.payload, { fetchImpl: env.fetchImpl }),
+      createOrderRequest(outbound, { fetchImpl: env.fetchImpl }),
       env.timeoutMs || 12000,
     );
   } catch (error) {

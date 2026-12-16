@@ -27,6 +27,14 @@ export const DATA = {
   // المتجر ما بيقراش تبويب «الطلبات» ولا أي تبويب في الشيت مباشرة.
   catalog: 'https://script.google.com/macros/s/AKfycbwOyPUIAkYYDoHBXk7xQOrtvqbVWdb7NSmu-QSaflAN_R9t9hWDslJtEmMelJnkOLeU/exec',
   cacheMinutes: 10,
+  // نطاقات الصور المسموح بيها في الواجهة. أي نطاق تاني بيترفض ومش بيتحمّل.
+  // درايف لأن صور الأصناف بتترفع عليه، والموقع نفسه للصور المرفوعة مع الكود.
+  imageHosts: [
+    'drive.google.com',
+    'docs.google.com',
+    'lh3.googleusercontent.com',
+    'googleusercontent.com',
+  ],
 };
 
 // خدمة المستخدمين (Apps Script web app). اتركها فارغة ليعمل التطبيق بحسابات محلية على الجهاز.

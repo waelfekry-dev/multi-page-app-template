@@ -1,6 +1,6 @@
 // عرض الطلبات المتخزنة على الجهاز (اتعملت والنت فاصل) وإرسالها بدوسة العميل.
 // مفيش إرسال تلقائي: كل طلب بيتحول من «مش متبعت» لـ«اتبعت» لما العميل يدوس بنفسه.
-import { OUTBOX_STATUS, changeSummary, checkOutbox, readOutbox, sendEntry } from '../data/outbox.js';
+import { OUTBOX_STATUS, changeSummary, checkOutbox, readOutbox, removeEntry, sendEntry } from '../data/outbox.js';
 
 function esc(value) {
   return String(value === null || value === undefined ? '' : value)
@@ -49,12 +49,23 @@ export function renderOutboxBanner(doc, storage, env = {}) {
     `<span class="muted small" style="display:block">${changed ? esc(first.error || changeSummary(first.changes || [])) : `طلب ${esc(first.orderId || '')} · ${money(totalOf(first.order))}${extra}`}</span>`,
     '</span>',
     `<button class="btn btn-primary btn-sm" type="button" id="outbox-send" data-outbox-key="${esc(first.key)}" data-confirm="${changed ? '1' : '0'}">${changed ? 'موافق، ابعت' : 'إرسال الطلب'}</button>`,
+    `<button class="btn btn-ghost btn-sm" type="button" id="outbox-delete" data-outbox-delete="${esc(first.key)}">حذف</button>`,
     '<span id="outbox-banner-note" class="small warn-text" style="flex-basis:100%"></span>',
   ].join('');
   if (!box.__wired) {
     box.__wired = true;
     box.addEventListener('click', (event) => {
-      const button = event.target && event.target.closest ? event.target.closest('#outbox-send') : null;
+      if (!event.target || !event.target.closest) return;
+      const del = event.target.closest('#outbox-delete');
+      if (del) {
+        event.preventDefault();
+        runDelete(doc, storage, del.dataset.outboxDelete, env, () => {
+          renderOutboxBanner(doc, storage, env);
+          renderOutboxList(doc, storage, doc.querySelector('#outbox-list'), env);
+        });
+        return;
+      }
+      const button = event.target.closest('#outbox-send');
       if (!button) return;
       event.preventDefault();
       runSend(doc, storage, button.dataset.outboxKey, button.dataset.confirm === '1', env, () => {
@@ -64,6 +75,34 @@ export function renderOutboxBanner(doc, storage, env = {}) {
     });
   }
   return box;
+}
+
+// حذف طلب متخزن: بدوسة العميل وبس، وبعد تأكيد صريح عشان ما يتمسحش بالغلط.
+function runDelete(doc, storage, key, env, after) {
+  const entry = readOutbox(storage).find((row) => row.key === key);
+  if (!entry) return { ok: false };
+  const confirmFn = env.confirm;
+  const ask = typeof confirmFn === 'function'
+    ? confirmFn(`تحذف الطلب ${entry.orderId || ''}؟ مش هيتبعت للمحل ومش هترجع ليه.`)
+    : defaultConfirm();
+  if (!ask) return { ok: false, canceled: true };
+  const removed = removeEntry(storage, key);
+  if (typeof after === 'function') after();
+  ['#outbox-note', '#outbox-banner-note'].forEach((selector) => {
+    const note = doc.querySelector(selector);
+    if (!note) return;
+    note.textContent = removed ? 'الطلب اتشال من «طلباتي».' : 'مش قادرين نشيل الطلب. جرّب تاني.';
+    note.className = 'small warn-text';
+  });
+  return { ok: removed };
+}
+
+// تأكيد افتراضي: نافذة المتصفح لو موجودة، وإلا بنعتبر الدوسة نفسها موافقة.
+function defaultConfirm() {
+  try {
+    if (typeof globalThis.confirm === 'function') return globalThis.confirm('تحذف الطلب ده؟ مش هيتبعت للمحل.');
+  } catch (error) { /* مش مدعوم */ }
+  return true;
 }
 
 async function runSend(doc, storage, key, confirmed, env, after) {
@@ -103,6 +142,7 @@ export function renderOutboxList(doc, storage, container, env = {}) {
       `<span class="muted small" style="display:block">${money(totalOf(entry.order))} · ${esc(status)}${entry.error ? ` — ${esc(entry.error)}` : ''}</span></span>`,
       `<span class="pill ${cls}">${esc(status)}</span>`,
       `<button class="btn btn-primary btn-sm" type="button" data-outbox-send="${esc(entry.key)}" data-confirm="${entry.status === 'price' ? '1' : '0'}">${entry.status === 'price' ? 'موافق، ابعت' : entry.status === 'failed' ? 'حاول تاني' : 'إرسال الطلب'}</button>`,
+      `<button class="btn btn-ghost btn-sm" type="button" data-outbox-delete="${esc(entry.key)}" aria-label="حذف الطلب">حذف</button>`,
     ].join('');
     container.appendChild(card);
   });
@@ -110,16 +150,29 @@ export function renderOutboxList(doc, storage, container, env = {}) {
   note.id = 'outbox-note';
   note.className = 'small muted';
   container.appendChild(note);
+  // الإعدادات بتتحدث مع كل رسم عشان اللي بيسمع يقرا آخر نسخة (تأكيد الحذف مثلاً).
+  container.__outboxEnv = env;
   if (!container.__wired) {
     container.__wired = true;
     container.addEventListener('click', (event) => {
-      const button = event.target && event.target.closest ? event.target.closest('[data-outbox-send]') : null;
+      const live = container.__outboxEnv || {};
+      if (!event.target || !event.target.closest) return;
+      const del = event.target.closest('[data-outbox-delete]');
+      if (del) {
+        event.preventDefault();
+        runDelete(doc, storage, del.dataset.outboxDelete, live, () => {
+          renderOutboxList(doc, storage, container, live);
+          renderOutboxBanner(doc, storage, live);
+        });
+        return;
+      }
+      const button = event.target.closest('[data-outbox-send]');
       if (!button) return;
       event.preventDefault();
       button.disabled = true;
-      runSend(doc, storage, button.dataset.outboxSend, button.dataset.confirm === '1', env, () => {
-        renderOutboxList(doc, storage, container, env);
-        renderOutboxBanner(doc, storage, env);
+      runSend(doc, storage, button.dataset.outboxSend, button.dataset.confirm === '1', live, () => {
+        renderOutboxList(doc, storage, container, live);
+        renderOutboxBanner(doc, storage, live);
       });
     });
   }
