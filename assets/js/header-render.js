@@ -498,7 +498,8 @@ export function renderHeaderCard(doc, rawConfig = {}) {
           try {
             const rect = box.getBoundingClientRect();
             const aspect = probe.naturalWidth && probe.naturalHeight ? probe.naturalWidth / probe.naturalHeight : 1;
-            const logoW = Math.max(48, Math.min(rect.width * 0.6, rect.height * aspect));
+            // اللوجو ما ياخدش أكتر من ٤٢٪ من عرض الكارت، عشان النص يبقى عنده مساحة سطر كامل.
+            const logoW = Math.max(48, Math.min(rect.width * 0.42, rect.height * aspect));
             box.style.setProperty('--hdr-logo-w', `${Math.round(logoW)}px`);
           } catch (error) { /* القياس اختياري، والافتراضي في CSS كفاية */ }
         };

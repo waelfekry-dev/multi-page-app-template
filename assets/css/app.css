@@ -1115,10 +1115,8 @@ html.viewer-open body {
   border: var(--hdr-frame-w, 0px) solid var(--hdr-frame-c, #ffd36a); }
 /* صورة خلفية اختيارية: صورة المالك + طبقة تعتيم بنسبة من الإعدادات */
 .hdr.has-bgcolor { background: var(--hdr-bg-color, transparent); }
-/* صورة خلفية = لوجو: بيقعد في بداية الكارت والنص جنبه، مش فوقه. */
-.hdr.has-bg { background-position: 100% 50%; }
-.hdr[dir="ltr"].has-bg { background-position: 0 50%; }
-.hdr.has-bg .hdr-body { padding-inline-start: calc(var(--hdr-logo-w, 96px) + 14px); }
+/* صورة الخلفية بترجع لعرض الكارت زي الأصل (contain) — النص بيتقرأ بالظل. */
+.hdr.has-bg { background-size: var(--hdr-bg-fit, contain); background-position: center; }
 /* فوق صورة: ظل مزدوج (غامق + هالة فاتحة) عشان أي لون نص يتقرأ على أي صورة */
 .hdr.hdr-solid-l1 .hdr-body, .hdr.hdr-solid-l1 .hdr-body * {
   /* ظل واحد نضيف من غير هالة: النص يفضل حاد. التقوية من حدود رفيعة مش من blur. */
@@ -1127,7 +1125,7 @@ html.viewer-open body {
 .hdr.hdr-solid-l1 .hdr-line1 .w {
   background-image: none; color: var(--wc, #12204a); -webkit-text-fill-color: var(--wc, #12204a); }
 .hdr.has-bg { background-image: linear-gradient(rgba(18, 32, 74, var(--hdr-ov, .35)), rgba(18, 32, 74, var(--hdr-ov, .35))), var(--hdr-bg-img);
-  background-size: var(--hdr-bg-fit, contain); background-repeat: no-repeat; }
+  background-repeat: no-repeat; }
 /* خلفية وسائط: صورة أو GIF متحرك (الحركة من الملف نفسه) */
 .hdr.has-bg-media { background-image: linear-gradient(rgba(18, 32, 74, var(--hdr-ov, .35)), rgba(18, 32, 74, var(--hdr-ov, .35))), var(--hdr-bg-media);
   background-size: var(--hdr-bg-fit, contain); background-position: center; background-repeat: no-repeat; }

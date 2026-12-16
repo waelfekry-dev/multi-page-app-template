@@ -1,0 +1,2845 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src data: blob: https://drive.google.com https://lh3.googleusercontent.com https://*.googleusercontent.com; script-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com">
+<title>معاينة هيدر المتجر</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700;800&display=swap">
+<style>
+/* ===== هوية القالب البصرية: شريط غلاف، عمود تصنيفات جانبي، بطاقات بيضاء، شريط تنقّل عائم ===== */
+:root {
+  --bg: #eef2fb;
+  --bg-grad: linear-gradient(180deg, #f3f6fc 0%, #eef2fb 55%, #f6f0f7 100%);
+  --surface: #ffffff;
+  --surface-2: #eef2fb;
+  --ink: #12204a;
+  --muted: #6b7a99;
+  --line: #e4e9f5;
+  --blue-1: #2a4aa8;
+  --blue-2: #16307b;
+  --blue-3: #102766;
+  --blue-line: #0d1f55;
+  --navy: #16224a;
+  --navy-2: #1e2c5c;
+  --gold: #f0a92c;
+  --gold-hi: #ffd36a;
+  --gold-ink: #3a2600;
+  --gold-soft: #fdeec2;
+  --green: #17a95f;
+  --green-hi: #3ddc8a;
+  --green-ink: #04331a;
+  --rose: #b0285a;
+  --rose-soft: #fdeaf1;
+  --danger: #e5484d;
+  --radius: 18px;
+  --radius-sm: 14px;
+  --shadow-card: 0 8px 20px rgba(18, 32, 74, .10);
+  --shadow-soft: 0 3px 10px rgba(18, 32, 74, .08);
+  --shadow-float: 0 14px 30px rgba(18, 32, 74, .30);
+  --rail: 74px;
+  --nav-h: 68px;
+  --nav-offset: 12px;
+}
+
+:root[data-theme="dark"] {
+  --bg: #0b1224;
+  --bg-grad: linear-gradient(180deg, #0b1224 0%, #0d142a 60%, #141024 100%);
+  --surface: #131c33;
+  --surface-2: #1b2542;
+  --ink: #eef2ff;
+  --muted: #9aa6c7;
+  --line: #24305a;
+  --blue-1: #2f52b8;
+  --blue-2: #1a3688;
+  --blue-3: #142a6d;
+  --blue-line: #0d1f55;
+  --navy: #0f1830;
+  --navy-2: #1a2650;
+  --gold: #f6b545;
+  --gold-hi: #ffdf9a;
+  --gold-soft: #3a2f13;
+  --rose: #ff7aa8;
+  --rose-soft: #3a1728;
+  --green: #34d399;
+  --green-hi: #6ee7b7;
+  --shadow-card: 0 10px 24px rgba(0, 0, 0, .45);
+  --shadow-soft: 0 3px 12px rgba(0, 0, 0, .4);
+  --shadow-float: 0 16px 34px rgba(0, 0, 0, .6);
+}
+
+* { box-sizing: border-box; }
+
+/* العنصر المخفي بـhidden يبقى مخفياً حتى لو كان له display في CSS */
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; background: #eef2fb; }
+:root[data-theme="dark"] { background: #0b1224; }
+
+body {
+  margin: 0;
+  background: var(--bg-grad);
+  color: var(--ink);
+  font-family: "Noto Sans Arabic", "Segoe UI", system-ui, Tahoma, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.75;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 { margin: 0; line-height: 1.35; font-weight: 800; letter-spacing: 0; }
+p { margin: 0; }
+a { color: var(--ink); text-decoration: none; }
+a:hover { text-decoration: none; }
+img, svg { display: block; }
+ul { margin: 0; padding: 0; list-style: none; }
+
+.app {
+  max-width: 560px;
+  margin: 0 auto;
+  /* dvh بيتعامل مع شريط العنوان والكيبورد على الموبايل؛ vh احتياطي للمتصفحات القديمة. */
+  min-height: 100vh;
+  min-height: 100dvh;
+  /* مساحة سفلية تساوي ارتفاع شريط التنقل + بعده عن الحافة + هامش + المنطقة الآمنة، فلا يُغطى أي محتوى */
+  padding: 0 14px calc(var(--nav-h) + var(--nav-offset) + 40px + env(safe-area-inset-bottom, 0px));
+}
+
+/* الصفحات التي فيها عمود تصنيفات جانبي تُزيح محتواها بمقداره */
+body.has-rail .app { padding-left: calc(var(--rail) + 12px); }
+/* ولا تمتد العناصر العريضة تحت العمود */
+body.has-rail .topbar .icon-btn[data-page="home"] { display: none; }
+body.has-rail .topbar { margin-left: 0; border-radius: 0 0 26px 26px; }
+body.has-rail .slider { margin-left: 0; padding-left: 0; }
+
+html { scroll-padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 28px + env(safe-area-inset-bottom, 0px)); }
+
+/* ===== شريط الغلاف العلوي ===== */
+.topbar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 -14px 14px;
+  padding: 16px 16px 18px;
+  color: #fff;
+  background:
+    radial-gradient(120px 90px at 82% -10%, rgba(255, 211, 106, .30), transparent 70%),
+    radial-gradient(160px 120px at 8% 120%, rgba(255, 255, 255, .14), transparent 70%),
+    linear-gradient(135deg, #2c3f8e 0%, var(--blue-2) 55%, var(--blue-3) 100%);
+  border-radius: 0 0 26px 26px;
+  box-shadow: 0 10px 24px rgba(18, 32, 74, .22);
+}
+.topbar-title { flex: 1 1 auto; min-width: 0; font-size: clamp(12px, 4.3vw, 17px); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: clip; text-align: center; }
+.topbar-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+/* عنوان طويل على شاشة ضيقة: سطرين بدل قص */
+.topbar-title.is-tight { white-space: normal; line-height: 1.15; overflow: hidden; }
+
+.brand {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #fff, #e9eefb);
+  border: 2px solid rgba(255, 211, 106, .95);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .25), inset 0 1px 0 #fff;
+  color: var(--blue-2);
+}
+.brand svg { width: 22px; height: 22px; }
+
+.icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .26);
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+.icon-btn svg { width: 20px; height: 20px; }
+.icon-btn:hover { background: rgba(255, 255, 255, .24); }
+
+.dot {
+  position: absolute;
+  top: -4px;
+  inset-inline-end: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold));
+  color: var(--gold-ink);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(18, 32, 74, .28);
+}
+
+/* ===== عمود التصنيفات الجانبي ===== */
+.rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 25;
+  width: var(--rail);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 0 calc(var(--nav-h) + var(--nav-offset) + 16px);
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: var(--surface);
+  box-shadow: 2px 0 12px rgba(18, 32, 74, .08);
+}
+.rail::-webkit-scrollbar { display: none; }
+.rail a {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 6px 2px;
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+.rail .rail-ico {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: linear-gradient(150deg, var(--a, #dfe5ff), var(--b, #c7d2fe));
+  color: rgba(18, 32, 74, .62);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 2px 6px rgba(18, 32, 74, .12);
+}
+.rail .rail-ico svg { width: 22px; height: 22px; }
+.rail a.is-active { background: var(--rose-soft); color: var(--rose); }
+.rail a.is-active .rail-ico { box-shadow: 0 0 0 2px var(--rose), inset 0 1px 0 rgba(255, 255, 255, .7); }
+:root[data-theme="dark"] .rail .rail-ico { color: rgba(255, 255, 255, .72); }
+
+/* ===== الشريط السفلي ===== */
+.bottomnav {
+  position: fixed;
+  bottom: calc(var(--nav-offset) + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-width: 520px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 7px 6px;
+  background: linear-gradient(180deg, var(--blue-1) 0%, var(--blue-2) 62%, var(--blue-3) 100%);
+  border-radius: 22px;
+  border: 1px solid var(--blue-line);
+  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, .30);
+}
+.bottomnav a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 2px 5px;
+  border-radius: 14px;
+  color: #aab8e8;
+  font-size: 11px;
+  font-weight: 700;
+}
+.bottomnav a svg { width: 21px; height: 21px; }
+.bottomnav a.is-active {
+  color: #fff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, .10));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 2px 6px rgba(0, 0, 0, .18);
+}
+.bottomnav a.is-active svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
+.bottomnav .dot { top: -3px; inset-inline-end: 8px; }
+
+/* ===== عناوين وأقسام ===== */
+.page-intro { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 20px 0 10px; }
+.section-head h2 { font-size: 17px; }
+.section-head a { font-size: 12.5px; font-weight: 800; color: var(--blue-1); }
+:root[data-theme="dark"] .section-head a { color: var(--gold); }
+
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; }
+
+.card {
+  position: relative;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.card-body { padding: 9px 11px 11px; }
+.card-link { display: block; color: inherit; }
+.card h3 { font-size: 14px; margin-bottom: 1px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
+.card-foot { display: grid; gap: 1px; align-content: end; margin-top: 4px; min-height: 34px; padding-inline-end: 42px; }
+/* السعر القديم ينزل سطراً ثانياً داخل البطاقة الضيقة بدل أن يُقص عند الحافة. */
+.card-foot > .price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; min-width: 0; font-size: 13.5px; }
+.card-foot > .price .price.on-request { font-size: 12.5px; white-space: normal; line-height: 1.2; }
+.card-foot > .price > .price.old { margin-inline-start: 0; white-space: nowrap; }
+
+.thumb {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+  margin: 7px 7px 0;
+  border-radius: 16px;
+  border: 2px solid var(--surface);
+  background: linear-gradient(150deg, var(--a, #dfe5ff), var(--b, #c7d2fe));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), inset 0 -8px 18px rgba(18, 32, 74, .10);
+  overflow: hidden;
+}
+.thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 55% at 50% 22%, rgba(255, 255, 255, .55), transparent 70%);
+  pointer-events: none;
+}
+.thumb svg {
+  position: relative;
+  width: 46%;
+  height: 46%;
+  color: rgba(18, 32, 74, .58);
+  filter: drop-shadow(0 4px 8px rgba(18, 32, 74, .22));
+}
+.thumb-img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+.thumb.lg { aspect-ratio: 4 / 3; border-radius: var(--radius); margin: 0; border-width: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85), inset 0 -30px 50px rgba(18, 32, 74, .12), 0 10px 24px rgba(18, 32, 74, .14); }
+.thumb.lg svg { width: 42%; height: 42%; filter: drop-shadow(0 10px 18px rgba(18, 32, 74, .26)); }
+:root[data-theme="dark"] .thumb svg { color: rgba(255, 255, 255, .78); }
+
+.price { font-weight: 800; font-size: 14.5px; color: var(--ink); unicode-bidi: isolate; white-space: nowrap; }
+.price.old { color: var(--muted); font-weight: 500; font-size: 12px; text-decoration: line-through; margin-inline-start: 5px; unicode-bidi: isolate; }
+.rating { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; color: var(--muted); font-weight: 700; }
+.rating .star { color: var(--gold); }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.strong { font-weight: 800; }
+
+.fav-btn {
+  position: absolute;
+  top: 14px;
+  inset-inline-end: 14px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 0;
+  background: linear-gradient(180deg, #fff, #eef1f8);
+  color: var(--rose);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 #fff, 0 2px 8px rgba(18, 32, 74, .22);
+}
+.fav-btn.on { color: #fff; background: linear-gradient(180deg, #e0407a, var(--rose)); }
+
+.add-btn {
+  position: absolute;
+  bottom: 10px;
+  inset-inline-end: 10px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--blue-line);
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--blue-1), var(--blue-2) 60%, var(--blue-3));
+  color: #fff;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .30), 0 3px 0 rgba(10, 26, 74, .55), 0 5px 12px rgba(18, 32, 74, .28);
+}
+.add-btn:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 1px 0 rgba(10, 26, 74, .55); }
+
+.cat-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.cat-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 6px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
+}
+.cat-ico {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(150deg, var(--a, #dfe5ff), var(--b, #c7d2fe));
+  color: rgba(18, 32, 74, .62);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+.cat-ico svg { width: 24px; height: 24px; }
+:root[data-theme="dark"] .cat-ico { color: rgba(255, 255, 255, .78); }
+
+/* ===== بحث وشريط ذهبي وسلايدر (الرئيسية) ===== */
+.searchbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: inset 0 2px 4px rgba(18, 32, 74, .10), 0 1px 0 rgba(255, 255, 255, .9);
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.searchbar svg { width: 19px; height: 19px; color: var(--blue-1); }
+:root[data-theme="dark"] .searchbar { box-shadow: inset 0 2px 4px rgba(0, 0, 0, .5); }
+:root[data-theme="dark"] .searchbar svg { color: var(--gold); }
+
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fdeec2, #f8dfa0);
+  color: #6b4a00;
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(240, 169, 44, .22);
+}
+.strip .star { color: #b8791a; }
+
+.slider {
+  margin: 14px -14px 0;
+  padding: 2px 14px 8px;
+  overflow: hidden;
+}
+.slider-track {
+  display: flex;
+  gap: 10px;
+  transition: transform .55s cubic-bezier(.4, 0, .2, 1);
+  will-change: transform;
+}
+.slide {
+  position: relative;
+  flex: 0 0 78%;
+  aspect-ratio: 215 / 158;
+  border-radius: 16px;
+  overflow: hidden;
+  color: #fff;
+  box-shadow: var(--shadow-card);
+}
+.slide::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(30, 10, 20, .82) 0%, rgba(30, 10, 20, .45) 55%, rgba(30, 10, 20, .1) 100%);
+}
+.slide-art { position: absolute; inset: 0; background: linear-gradient(150deg, var(--a, #7a2d48), var(--b, #3d1526)); }
+.slide-art svg { position: absolute; inset-inline-start: -6%; bottom: -14%; width: 62%; height: 82%; color: rgba(255, 255, 255, .18); }
+.slide-body { position: absolute; inset: 0; display: grid; align-content: center; gap: 6px; padding: 14px; }
+.slide-body h3 { font-size: 16px; }
+.slide-body p { font-size: 11.5px; color: rgba(255, 255, 255, .82); }
+.slide-cta {
+  justify-self: start;
+  margin-top: 2px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold));
+  color: var(--gold-ink);
+  font-size: 11.5px;
+  font-weight: 800;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .25);
+}
+.dots { display: flex; justify-content: center; gap: 5px; margin-top: 8px; }
+.dots i { width: 6px; height: 6px; border-radius: 999px; background: rgba(18, 32, 74, .18); cursor: pointer; }
+.dots i.on { background: var(--rose); width: 16px; }
+:root[data-theme="dark"] .dots i { background: rgba(255, 255, 255, .22); }
+:root[data-theme="dark"] .dots i.on { background: var(--gold); }
+
+/* ===== أزرار ===== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  font-size: 14.5px;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+}
+.btn-primary {
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold));
+  border-color: #e09a1f;
+  color: var(--gold-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 6px 14px rgba(240, 169, 44, .35);
+}
+.btn-green {
+  background: linear-gradient(180deg, var(--green-hi), var(--green));
+  border-color: #109a52;
+  color: var(--green-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 6px 14px rgba(23, 169, 95, .32);
+}
+.btn-navy {
+  background: linear-gradient(180deg, var(--blue-1), var(--blue-2));
+  border-color: var(--blue-line);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 6px 14px rgba(18, 32, 74, .3);
+}
+.btn-ghost { background: transparent; box-shadow: none; border-color: transparent; color: var(--blue-1); }
+.btn-danger { background: linear-gradient(180deg, #e5484d, #c9333a); color: #fff; box-shadow: 0 8px 18px rgba(197, 40, 48, .28); }
+.acct-top { margin-top: 14px; }
+:root[data-theme="dark"] .btn-ghost { color: var(--gold); }
+.btn-block { width: 100%; }
+.btn-sm { padding: 7px 12px; font-size: 12.5px; border-radius: 11px; }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.row-between { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+
+/* ===== شرائح ===== */
+
+
+/* ===== نماذج ===== */
+.form { display: grid; gap: 14px; }
+.field { display: grid; gap: 6px; }
+.field > label, .label { font-size: 13px; font-weight: 800; }
+.input, .select, .textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14.5px;
+  box-shadow: inset 0 1px 2px rgba(18, 32, 74, .05);
+}
+.input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(240, 169, 44, .22); }
+.textarea { min-height: 84px; resize: vertical; }
+.field.invalid .input, .field.invalid .select, .field.invalid .textarea { border-color: var(--danger); }
+.error-text { color: var(--danger); font-size: 12.5px; font-weight: 700; }
+.hint { color: var(--muted); font-size: 12.5px; }
+
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; background: var(--surface); border-radius: var(--radius-sm); box-shadow: var(--shadow-soft); }
+.switch input { width: 22px; height: 22px; accent-color: var(--gold); }
+
+.radio-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+}
+.radio-card input { width: 20px; height: 20px; accent-color: var(--gold); }
+.radio-card.is-selected { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(240, 169, 44, .22); }
+
+/* ===== قوائم ===== */
+.list { display: grid; gap: 10px; }
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-soft);
+  color: var(--ink);
+}
+.list-row.unread { border-inline-start: 3px solid var(--gold); }
+.list-row .grow { flex: 1; min-width: 0; }
+.list-row .title { font-weight: 800; font-size: 14.5px; }
+.list-row .chev { color: var(--muted); font-size: 18px; }
+
+.divider { height: 1px; background: var(--line); }
+
+/* ===== سلة ===== */
+.cart-line { display: grid; grid-template-columns: 68px 1fr auto; gap: 12px; align-items: center; padding: 10px; background: var(--surface); border-radius: var(--radius-sm); box-shadow: var(--shadow-soft); }
+.cart-line .thumb { margin: 0; border-radius: 12px; border-width: 1px; }
+.qty { display: inline-flex; align-items: center; gap: 2px; border-radius: 999px; background: var(--surface-2); padding: 2px; }
+.qty button { width: 30px; height: 30px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font-size: 17px; font-weight: 800; cursor: pointer; }
+.qty .val { min-width: 26px; text-align: center; font-weight: 800; font-size: 14px; white-space: nowrap; }
+
+.summary { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-card); padding: 16px; display: grid; gap: 10px; }
+.summary .line { display: flex; justify-content: space-between; font-size: 14px; color: var(--ink); }
+.summary .total { display: flex; justify-content: space-between; font-weight: 800; font-size: 17px; padding-top: 10px; border-top: 1px dashed var(--line); }
+
+/* ===== حالات ===== */
+.empty { text-align: center; padding: 36px 18px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-card); }
+.empty .ico { width: 66px; height: 66px; margin: 0 auto 12px; border-radius: 22px; display: grid; place-items: center; background: linear-gradient(150deg, #e7edff, #d8e2ff); color: var(--blue-2); }
+:root[data-theme="dark"] .empty .ico { background: var(--surface-2); color: var(--gold); }
+.empty .ico svg { width: 32px; height: 32px; }
+.empty h2 { font-size: 17px; margin-bottom: 6px; }
+.empty p { color: var(--muted); font-size: 13.5px; margin-bottom: 16px; }
+
+.skeleton-wrap { display: grid; gap: 12px; }
+.sk { border-radius: var(--radius); background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface) 37%, var(--surface-2) 63%); background-size: 400% 100%; animation: shimmer 1.4s ease-in-out infinite; }
+.sk-card { height: 196px; }
+.sk-line { height: 14px; border-radius: 8px; }
+@keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+
+.banner { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-soft); }
+.banner .grow { flex: 1; min-width: 0; }
+.banner.ok { background: color-mix(in srgb, var(--green) 14%, var(--surface)); }
+.banner.warn { background: color-mix(in srgb, var(--gold) 18%, var(--surface)); }
+
+.timeline { display: grid; gap: 16px; }
+.timeline .step { display: flex; gap: 12px; align-items: flex-start; }
+.timeline .bul { width: 14px; height: 14px; border-radius: 999px; border: 2px solid var(--line); margin-top: 7px; flex: 0 0 auto; }
+.timeline .step.done .bul { background: var(--green); border-color: var(--green); }
+.timeline .step.now .bul { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 0 4px rgba(240, 169, 44, .25); }
+
+/* ===== توست ===== */
+.toast {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(var(--nav-h) + var(--nav-offset) + 20px);
+  margin: 0 auto;
+  width: max-content;
+  max-width: 88vw;
+  padding: 11px 18px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--blue-1), var(--blue-2));
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 700;
+  box-shadow: var(--shadow-float);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity .18s ease, transform .18s ease;
+  pointer-events: none;
+  z-index: 50;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+:root[data-theme="dark"] .toast { background: linear-gradient(180deg, var(--gold-hi), var(--gold)); color: var(--gold-ink); }
+
+/* ===== بانر الرئيسية ===== */
+.hero {
+  position: relative;
+  overflow: hidden;
+  padding: 22px 20px;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, #2c3f8e, var(--blue-2) 60%, var(--blue-3));
+  color: #fff;
+  box-shadow: var(--shadow-card);
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: -40px;
+  bottom: -60px;
+  width: 170px;
+  height: 170px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(255, 211, 106, .5), transparent 65%);
+}
+.hero h2 { font-size: 20px; margin-bottom: 6px; }
+.hero p { color: rgba(255, 255, 255, .84); font-size: 13px; margin-bottom: 16px; max-width: 30ch; }
+.hero .btn { position: relative; z-index: 1; }
+
+.stack { display: grid; gap: 14px; }
+.stack-sm { display: grid; gap: 8px; }
+.center { text-align: center; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 800; }
+.pill.ok { background: color-mix(in srgb, var(--green) 18%, var(--surface)); color: color-mix(in srgb, var(--green) 70%, var(--ink)); }
+
+details { background: var(--surface); border-radius: var(--radius-sm); box-shadow: var(--shadow-soft); padding: 14px 16px; }
+details + details { margin-top: 10px; }
+summary { cursor: pointer; font-weight: 800; font-size: 14.5px; }
+details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
+
+@media (min-width: 720px) {
+  body { background: #0d1730; }
+  :root { --nav-offset: 34px; }
+  .app { background: var(--bg); border-radius: 26px; margin: 22px auto; min-height: calc(100vh - 44px); box-shadow: 0 30px 80px rgba(0, 0, 0, .45); }
+  /* على الشاشات الكبيرة: العمود والمحتوى يفضلوا ملتصقين ووسط الشاشة */
+  body.has-rail .app { margin-left: auto; margin-right: auto; }
+  body.has-rail .rail { left: calc(50% - 280px - var(--rail)); border-radius: 0 22px 22px 0; }
+  body.has-rail .rail::-webkit-scrollbar { display: none; }
+  .topbar { border-radius: 26px 26px 26px 26px; margin-top: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* شريط الإعلانات والعروض في الرئيسية */
+.ads-strip { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 6px; scroll-snap-type: x mandatory; }
+.ad-card { flex: 0 0 88%; display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 18px; padding: 10px 12px; text-decoration: none; color: inherit; box-shadow: 0 6px 18px rgba(18, 32, 74, 0.08); scroll-snap-align: start; }
+.ad-img { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; flex: 0 0 auto; }
+.ad-text { font-size: 14px; font-weight: 600; line-height: 1.5; }
+.offers-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; }
+.offer-chip { display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(135deg, #fff4e0, #ffe7bd); border-radius: 999px; padding: 7px 12px; white-space: nowrap; }
+.offer-badge { background: #f2a93b; color: #3a2408; font-weight: 800; border-radius: 999px; padding: 2px 9px; font-size: 12.5px; }
+.offer-name { font-size: 13px; font-weight: 600; }
+
+/* العمود الجانبي ظاهر في كل المقاسات، على الموبايل كمان (ثابت على الشمال) */
+@media (max-width: 899px) {
+  /* الشريط السفلي يبدأ بعد العمود، فمافيش أي أيقونة في العمود بتتغطى */
+  body.has-rail .bottomnav { left: var(--rail); }
+  /* والعمود يسيب مساحة أسفل عشان آخر أيقونة تبان كاملة */
+  .rail { padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 16px); }
+}
+
+/* شريط تصنيفات صغير بيفلتر شبكة المنتجات */
+.catfilter { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
+.catfilter::-webkit-scrollbar { display: none; }
+.catfilter-chip { flex: 0 0 auto; border: 0; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 700; padding: 8px 14px; border-radius: 999px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card); }
+.catfilter-chip.is-active { background: linear-gradient(135deg, #f2a93b, #e2912a); color: #3a2408; }
+
+/* قسم العروض: كروت منفصلة عن الإعلانات */
+.offers-row { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
+.offers-row::-webkit-scrollbar { display: none; }
+.offer-card { flex: 0 0 62%; display: flex; flex-direction: column; gap: 6px; background: linear-gradient(135deg, #fff6e6, #ffe6bd); border-radius: 18px; padding: 12px; box-shadow: var(--shadow-card); }
+.offer-img { width: 100%; height: 84px; object-fit: cover; border-radius: 12px; }
+.offer-badge { align-self: flex-start; background: #f2a93b; color: #3a2408; font-weight: 800; font-size: 12.5px; border-radius: 999px; padding: 3px 10px; }
+.offer-name { font-size: 13.5px; font-weight: 700; color: #3a2408; }
+.offer-desc { font-size: 11.5px; color: #6b5330; }
+.badge-off { display: inline-block; margin-inline-start: 6px; background: #e11d48; color: #fff; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px; vertical-align: middle; }
+
+/* بانر الإعلان: صورة من الشيت مع تظليل عشان النص يبان */
+.slide.has-img::before { background: linear-gradient(90deg, rgba(15, 8, 20, .86) 0%, rgba(15, 8, 20, .55) 55%, rgba(15, 8, 20, .18) 100%); }
+.slide-bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.slide.has-img .slide-body { text-shadow: 0 1px 6px rgba(0, 0, 0, .45); }
+
+/* رقم المحل في الشريط الأصفر: قابل للاتصال بالضغط */
+.strip-phone { margin-inline-start: auto; padding: 2px 10px; border-radius: 999px; background: rgba(107, 74, 0, .12); color: #6b4a00; font-weight: 800; font-size: 12.5px; text-decoration: none; direction: ltr; }
+.strip-phone:hover { background: rgba(107, 74, 0, .2); }
+
+/* الشريط الأصفر: نص ثابت في سطر واحد */
+.strip-marquee {
+  flex: 1;
+  min-width: 0;
+  /* نص ثابت في سطر واحد بدل السحب المتحرك اللي كان بيقطّع الكلام.
+     لو النص أطول من الشريط بيتسحب بالإصبع، ولو أقصر بيتقص بنقط. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  direction: rtl;
+  -webkit-overflow-scrolling: touch;
+}
+.strip-marquee::-webkit-scrollbar { display: none; }
+
+/* حركة الشريط: نسختين من النص بتتحركوا بنعومة وبترجعوا لنفس النقطة. */
+.strip-track.strip-run {
+  animation: stripScroll var(--strip-dur, 18s) linear infinite;
+  will-change: transform;
+}
+@keyframes stripScroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(50%); }
+}
+/* وقفة لما المستخدم يلمس الشريط أو يقف عليه. */
+.strip:hover .strip-track.strip-run,
+.strip-marquee:active .strip-track.strip-run { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .strip-track.strip-run { animation: none !important; }
+}
+.strip-track {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  direction: rtl;
+}
+.strip-item { direction: rtl; white-space: nowrap; padding-inline-end: 0; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  /* البانر لازم يفضل بيتقلب بانزلاق سلس حتى لو الجهاز بيقلل الحركة */
+  .slider-track { transition: transform .45s cubic-bezier(.4, 0, .2, 1) !important; }
+}
+
+/* رأس صفحة الحساب: الاسم والرقم وكلمة السر بالنقط */
+.acct-head { display: flex; align-items: center; gap: 12px; }
+.acct-avatar { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 999px; background: linear-gradient(150deg, #ffe9c2, #ffd18a); color: #16224a; flex: 0 0 auto; }
+.acct-avatar svg { width: 26px; height: 26px; }
+.acct-pass { margin-top: 2px; color: var(--muted); font-size: 14px; letter-spacing: 3px; line-height: 1; }
+.acct-theme { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.acct-theme .radio-card { padding: 4px 10px; font-size: 12.5px; }
+
+/* شارة الخصم على بانر العرض */
+.slide-badge { justify-self: start; padding: 3px 10px; border-radius: 999px; background: #f2a93b; color: #3a2408; font-size: 11.5px; font-weight: 800; }
+/* صورة العرض داخل البانر */
+.slide-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* صورة أول منتج في دايرة التصنيف: نفس المقاس بالظبط */
+.rail-ico.has-photo { padding: 0; overflow: hidden; background: var(--surface-2); position: relative; }
+/* الأيقونة بتقعد ورا الصورة في نفس الدايرة: لو الصورة لسه ما وصلتش أو فشلت، الدايرة ما تبقاش فاضية. */
+.rail-ico.has-photo > svg { position: absolute; inset: 0; margin: auto; z-index: 0; opacity: .55; }
+.rail-ico.has-photo img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 999px; }
+.rail-ico.has-photo img[data-broken] { display: none; }
+
+/* سياسة الخصوصية: سطر بسيط في آخر صفحة الحساب، من غير كارت */
+.acct-foot { margin-top: 18px; text-align: center; }
+.acct-privacy { display: inline-block; padding: 4px 2px; font-size: 12px; color: var(--muted); text-decoration: underline; background: none; box-shadow: none; }
+/* سطر الإصدار لما ينزل تحديث */
+#acct-version-row { flex-wrap: wrap; row-gap: 8px; }
+.upd-slot { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
+.upd-slot .btn { padding: 6px 12px; font-size: 12.5px; }
+.pill.upd { background: #fde68a; color: #6b4a00; }
+
+/* مؤشر السحب للتحديث: سهم/دايرة فوق، وبعده ✓ اتحدّث دلوقتي */
+html, body { overscroll-behavior-y: contain; }
+.ptr {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 10px;
+  border-radius: 0 0 16px 16px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+  font-size: 12.5px;
+  font-weight: 700;
+  transform: translate(-50%, -130%);
+  transition: transform .2s ease;
+}
+.ptr.is-on { transform: translate(-50%, 0); }
+.ptr-ico { width: 18px; height: 18px; border-radius: 999px; border: 2px solid var(--rose); border-top-color: transparent; display: block; transition: transform .15s ease; }
+.ptr[data-state="loading"] .ptr-ico { animation: ptr-spin .8s linear infinite; }
+.ptr[data-state="done"] .ptr-ico { border-color: var(--green); border-top-color: var(--green); animation: none; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+
+/* كتلة التواصل والمشاركة أسفل الصفحة */
+.social-block {
+  margin-top: 22px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-soft);
+}
+.social-title { margin: 0 0 12px; font-size: 15px; font-weight: 800; color: var(--ink); }
+.social-row { display: flex; gap: 10px; }
+.social-btn {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.social-btn svg { width: 20px; height: 20px; flex: none; }
+.social-btn.wa { border: 0; color: #fff; background: linear-gradient(135deg, #25d366, #0f8f47); }
+.social-btn.share { color: var(--blue-2); }
+.social-note { margin: 14px 0 8px; font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; }
+.social-follow { display: flex; gap: 12px; justify-content: center; }
+.social-ico {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--blue-2);
+}
+.social-ico svg { width: 21px; height: 21px; }
+
+/* هوية المتجر: اللوجو في الهيدر، والاسم والجملة تحته */
+.brand-logo { width: 40px; height: 40px; border-radius: 999px; object-fit: cover; display: block; }
+.store-line { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; }
+.store-name { font-size: 18px; font-weight: 800; color: var(--ink); }
+.store-desc { font-size: 12px; color: var(--muted); }
+.social-address { margin: 12px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
+
+/* رسائل أخطاء الفورم */
+.form-error { display: block; margin: 6px 0 0; font-size: 13px; font-weight: 700; color: var(--danger); }
+.form-error[hidden] { display: none; }
+
+/* شريط جانبي: عدّاد صغير على بلاطة «غير متوفر حاليًا» */
+.rail a { position: relative; }
+.rail-count { position: absolute; top: 2px; inset-inline-start: 6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #e5484d; color: #fff; font-size: 11px; font-style: normal; font-weight: 800; display: grid; place-items: center; }
+
+/* صنف غير متوفر: شارة واضحة بدل زرار الإضافة + عنوان صفحة أطول من المساحة */
+.item-card.is-unavailable .card-foot { flex-wrap: wrap; row-gap: 6px; }
+
+/* رفع صورة الإيصال: الحقل الأصلي مخفي وزرار عربي بداله */
+.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+/* معاينة صورة التحويل بعد الاختيار */
+.pay-number { font-size: 26px; font-weight: 800; letter-spacing: .5px; text-align: center; margin: 10px 0 12px; color: var(--blue-1, #2f52b8); }
+.receipt-preview { display: block; max-width: 100%; margin-top: 10px; border-radius: 14px; box-shadow: 0 4px 14px rgba(18, 32, 74, .16); }
+
+/* أيقونات طرق الدفع */
+.pay-ico { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; color: #fff; flex: none; }
+.pay-ico svg { width: 20px; height: 20px; }
+.pay-ico--vf { background: linear-gradient(135deg, #e60000, #b30000); }
+.pay-ico--ip { background: linear-gradient(135deg, #2b3ea8, #5b2bb8); }
+.pay-ico--cod { background: linear-gradient(135deg, #1f8f4e, #12683a); }
+
+/* صفحات الدفع: الزرار الأخير مايتغطاش بالشريط السفلي */
+body[data-page="vodafone-cash"] main,
+body[data-page="instapay"] main,
+body[data-page="cod"] main { padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 120px); }
+/* صفحات الدفع والطلب: مساحة سفلية زيادة عشان الشريط ما يغطيش خانة الإيصال ولا زرار التأكيد */
+body[data-page="checkout"] main,
+body[data-page="place-order"] main,
+body[data-page="order-whatsapp"] main,
+body[data-page="vodafone-cash"] main,
+body[data-page="instapay"] main { padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 140px + env(safe-area-inset-bottom, 0px)); }
+
+/* صور الصنف: الصف اللي تحت الصورة الكبيرة */
+.photo-row { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; }
+.photo-thumb { flex: none; width: 64px; height: 64px; padding: 0; border-radius: 14px; overflow: hidden; border: 2px solid transparent; background: rgba(0,0,0,.04); scroll-snap-align: start; cursor: pointer; }
+.photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-thumb.is-active { border-color: #d4a017; }
+.photo-thumb:focus-visible { outline: 2px solid #d4a017; outline-offset: 2px; }
+
+/* شاشات ضيقة: الشريط العلوي يبقى أضيق عشان العنوان ما يزحمش الأيقونات */
+@media (max-width: 420px) {
+  /* أسماء الأقسام كانت بتتقص عند ٣٩٠ بكسل: عمودين بدل تلاتة، والاسم يلف لو طويل. */
+  .cat-strip { grid-template-columns: repeat(2, 1fr); }
+  .cat-card .title, .cat-card .name { white-space: normal; overflow: visible; text-overflow: clip; }
+  .topbar { gap: 6px; padding: 14px 10px 16px; }
+  .topbar-actions { gap: 4px; }
+  .topbar .icon-btn { width: 34px; height: 34px; }
+  .topbar .brand { width: 38px; height: 38px; }
+  .topbar-title { font-size: clamp(11px, 4.1vw, 16px); letter-spacing: -0.2px; }
+}
+
+/* لمعان هيكل التحميل الأول */
+@keyframes bootShine { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* عين كلمة السر جوه الخانة */
+.field.has-eye { position: relative; }
+.field.has-eye .input { padding-left: 44px; }
+.pw-eye { position: absolute; left: 6px; bottom: 6px; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--muted, #6b7a99); cursor: pointer; }
+.pw-eye svg { width: 20px; height: 20px; }
+.pw-eye[aria-pressed="true"] { color: var(--blue-1, #2f52b8); background: rgba(47,82,184,.08); }
+
+/* الكيبورد: مساحة كافية تحت الفورم والزرار الأخير يبان */
+.form .field { scroll-margin-bottom: 160px; }
+.form { padding-bottom: 120px; }
+@media (max-height: 720px) { .form { padding-bottom: 160px; } }
+
+
+/* ===== الكيبورد على الموبايل ===== */
+/* لما الكيبورد يفتح (adjustResize) الشريط السفلي بيغطي الخانة المكتوب فيها، فبنخفيه. */
+body.kb-open .bottomnav { display: none; }
+body.kb-open .app { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+/* نفس الحكاية للشريط اللي في صفحات الدفع (لو موجود بشكل ثابت). */
+body.kb-open .paybar { position: static; }
+
+/* ===== عارض صور ملء الشاشة ===== */
+html.viewer-open,
+html.viewer-open body {
+  overflow: hidden;
+  height: 100%;
+  touch-action: none;
+}
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #0b1220;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+.viewer-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  direction: ltr;
+  transform: translateX(calc(var(--viewer-index, 0) * -100%));
+  transition: transform .25s ease;
+}
+.viewer-slide {
+  flex: 0 0 100%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.viewer-slide img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  transition: transform .15s ease;
+}
+.viewer-close {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  inset-inline-end: 12px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.viewer-count {
+  position: absolute;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, .5);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+.thumb-zoom {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  display: block;
+  width: 100%;
+}
+
+/* شريط الطلبات المتخزنة من غير نت: تنبيه + زرار إرسال بدوسة العميل */
+.outbox-banner { margin: 0 0 12px; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+.outbox-banner .grow { flex: 1 1 100%; min-width: 0; }
+.outbox-row { align-items: stretch; gap: 10px; flex-wrap: wrap; }
+.outbox-row .grow { flex: 1 1 100%; min-width: 0; }
+/* كود الطلب يمين والحالة شمال، والأزرار في سطر لوحدها تحت النص */
+.outbox-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.outbox-head .title { min-width: 0; overflow-wrap: anywhere; }
+.outbox-actions { display: flex; gap: 8px; margin-top: 8px; flex: 1 1 100%; }
+.outbox-actions .btn { flex: 1 1 0; min-width: 0; padding-inline: 10px; }
+.outbox-banner .outbox-actions { margin-top: 0; }
+@media (max-width: 480px) {
+  .outbox-actions .btn { font-size: 12px; }
+}
+.pill.bad { background: color-mix(in srgb, #e5484d 16%, var(--surface)); color: #a32328; }
+.pill.warn { background: color-mix(in srgb, var(--gold) 26%, var(--surface)); color: #7a5600; }
+.pill.muted-pill { background: var(--surface-2); color: var(--muted); }
+.ok-text { color: var(--green); }
+.warn-text { color: #a32328; }
+
+/* اسم المتجر المزخرف في الهيدر: ذهبي على أزرق، توهج خفيف، حركة تموّج ناعمة، وبريق حواليه.
+   كله CSS بس — مفيش صور ولا خطوط خارجية، فمفيش أي وزن زيادة على النت الضعيف. */
+.store-line--festive { position: relative; overflow: hidden; padding: 12px 14px; border-radius: 18px;
+  background: linear-gradient(160deg, #12204a 0%, #1b2f66 55%, #16265a 100%);
+  box-shadow: 0 10px 24px rgba(18, 32, 74, .18); }
+.store-line--festive .store-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.store-line--festive .orn { color: #ffd36a; font-size: 13px; opacity: .85; text-shadow: 0 0 8px rgba(255, 211, 106, .7); animation: brandTwinkle 4s ease-in-out infinite; }
+.store-line--festive .store-name { display: inline-flex; flex-wrap: wrap; gap: 0 6px; font-weight: 900; font-size: 21px;
+  line-height: 1.5; letter-spacing: .2px; filter: drop-shadow(0 1px 5px rgba(255, 211, 106, .45)); }
+/* كل كلمة بتتكشف حرف حرف (steps على clip-path، والنص نفسه ما بيتقسّمش)،
+   وبعد ما الاسم يكتمل تبدأ موجة البحر: الكلمات تطلع وتنزل بالترتيب في اتجاه واحد. */
+/* التدرّج على كل كلمة نفسها (مش على الأب) عشان القص يخفي حبرها فعلاً أثناء الكتابة. */
+/* ألوان الكلمات: درجات دافية متناسقة مع الذهبي على الأزرق، مش فاقعة */
+/* تشكيلة ألوان واضحة: أزرق، أحمر، وردي، بنفسجي — كلها فاتحة ومقروءة على الأزرق الغامق */
+.store-line--festive .store-name .w:nth-child(4n+1) { --g1: #9ec5ff; --g2: #4d8dff; --g3: #d6e6ff; }
+.store-line--festive .store-name .w:nth-child(4n+2) { --g1: #ffb3b3; --g2: #ff6b6b; --g3: #ffe0e0; }
+.store-line--festive .store-name .w:nth-child(4n+3) { --g1: #ffb6dc; --g2: #ff7ec2; --g3: #ffe3f1; }
+.store-line--festive .store-name .w:nth-child(4n+4) { --g1: #d3b6ff; --g2: #a97bff; --g3: #ece0ff; }
+.store-line--festive .store-name .w { display: inline-block;
+  background-image: linear-gradient(100deg, var(--g1, #ffe9a8) 0%, var(--g2, #ffd36a) 30%, var(--g3, #fff8dc) 55%, var(--g2, #ffd36a) 75%, var(--g1, #ffe9a8) 100%);
+  background-size: 240% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation:
+    brandSheen 2.6s linear infinite,
+    wordType var(--type, 0.7s) steps(var(--n, 6)) calc(var(--i, 0) * 0.55s) both,
+    seaWave 3s ease-in-out calc(2.6s + var(--i, 0) * 0.18s) infinite; }
+.store-line--festive .season-line { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 800;
+  color: #ffd36a; letter-spacing: .3px; animation: seasonFade 3.6s ease-in-out infinite; }
+/* السنة أكبر ومتحركة، والتحية نفسها بتظهر وتختفي */
+.store-line--festive .season-line .yr { display: inline-block; font-size: 18px; font-weight: 900; letter-spacing: .5px;
+  color: #fff3c4; text-shadow: 0 0 10px rgba(255, 211, 106, .55);
+  animation: yearPop 2.4s ease-in-out infinite; }
+/* زخرفة زيادة: خط ذهبي رفيع تحت الاسم وحلقة خفيفة حوالين الكارت */
+.store-line--festive::after { content: ''; position: absolute; inset-inline: 14px; bottom: 6px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 211, 106, .65), transparent); }
+.store-line--festive::before { content: ''; position: absolute; inset: 4px; border-radius: 14px;
+  border: 1px solid rgba(255, 211, 106, .18); pointer-events: none; }
+.store-line--festive .store-desc { color: #dbe4ff; }
+.brand-spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, #fff 0%, rgba(255, 211, 106, .9) 45%, rgba(255, 211, 106, 0) 70%);
+  animation: brandTwinkle 3s ease-in-out infinite; }
+@keyframes brandSheen { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
+
+/* ===== هيدر المتجر من إعدادات المالك (محرر الهيدر / تطبيق المالك) ===== */
+/* نفس كارت الهيدر، بس الخط والحجم والألوان والحركات والإطار والفقاعة بقت من تبويب «الإعدادات».
+   الحركات بتتحسب لكل كلمة في الكود وتتحط على العنصر نفسه، فكل مفتاح بيتحكم في حركته لوحده. */
+.hdr { font-family: var(--hdr-font, "Cairo", "Noto Sans Arabic", system-ui, sans-serif);
+  border: var(--hdr-frame-w, 0px) solid var(--hdr-frame-c, #ffd36a); }
+/* صورة خلفية اختيارية: صورة المالك + طبقة تعتيم بنسبة من الإعدادات */
+.hdr.has-bgcolor { background: var(--hdr-bg-color, transparent); }
+/* صورة الخلفية بترجع لعرض الكارت زي الأصل (contain) — النص بيتقرأ بالظل. */
+.hdr.has-bg { background-size: var(--hdr-bg-fit, contain); background-position: center; }
+/* فوق صورة: ظل مزدوج (غامق + هالة فاتحة) عشان أي لون نص يتقرأ على أي صورة */
+.hdr.hdr-solid-l1 .hdr-body, .hdr.hdr-solid-l1 .hdr-body * {
+  /* ظل واحد نضيف من غير هالة: النص يفضل حاد. التقوية من حدود رفيعة مش من blur. */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+/* والسطر الأول بلونه السادة بدل الجراديينت عشان ما يبهتش على الصورة */
+.hdr.hdr-solid-l1 .hdr-line1 .w {
+  background-image: none; color: var(--wc, #12204a); -webkit-text-fill-color: var(--wc, #12204a); }
+.hdr.has-bg { background-image: linear-gradient(rgba(18, 32, 74, var(--hdr-ov, .35)), rgba(18, 32, 74, var(--hdr-ov, .35))), var(--hdr-bg-img);
+  background-repeat: no-repeat; }
+/* خلفية وسائط: صورة أو GIF متحرك (الحركة من الملف نفسه) */
+.hdr.has-bg-media { background-image: linear-gradient(rgba(18, 32, 74, var(--hdr-ov, .35)), rgba(18, 32, 74, var(--hdr-ov, .35))), var(--hdr-bg-media);
+  background-size: var(--hdr-bg-fit, contain); background-position: center; background-repeat: no-repeat; }
+/* خلفية فيديو: عنصر video ساكت بيلف لوحده جوه الكارت، وطبقة تعتيم فوقه */
+.hdr.has-bg-video { overflow: hidden; }
+.hdr .hdr-bg-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: var(--hdr-bg-fit, contain);
+  z-index: 0; pointer-events: none; border-radius: inherit; }
+.hdr .hdr-bg-veil { position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: rgba(18, 32, 74, var(--hdr-ov, .35)); }
+.hdr .hdr-body { display: inline-block; position: relative; z-index: 1; padding: 4px 10px;
+
+  opacity: var(--hdr-op, 1); filter: drop-shadow(var(--hdr-shadow, 0 0 0 transparent)); }
+.hdr.align-center { text-align: center; }
+.hdr.align-right { text-align: right; }
+.hdr.align-left { text-align: left; }
+/* فقاعة خلف النص: ٣ أشكال + لون وشفافية */
+.hdr.bubble-pill .hdr-body { background: var(--hdr-bubble-bg, rgba(18, 32, 74, .55)); border-radius: 999px; }
+.hdr.bubble-card .hdr-body { background: var(--hdr-bubble-bg, rgba(18, 32, 74, .55)); border-radius: 16px; }
+.hdr.bubble-ribbon .hdr-body { background: var(--hdr-bubble-bg, rgba(18, 32, 74, .55)); padding: 6px 26px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%, 12px 50%); }
+.hdr .store-title { row-gap: 2px; }
+.hdr.align-center .store-title { justify-content: center; }
+.hdr.align-right .store-title { justify-content: flex-start; }
+.hdr.align-left .store-title { justify-content: flex-end; }
+.hdr .hdr-line1 { font-size: var(--hdr-size, 24px); flex: 0 1 auto; min-width: 0; font-style: var(--hdr-italic, normal); }
+.hdr .hdr-line1 .w { --wc: #ffd36a; --wc2: #fff8dc; color: transparent;
+  font-weight: var(--hdr-weight, 900); letter-spacing: var(--hdr-ls, 0);
+  background-image: linear-gradient(100deg, var(--wc) 0%, var(--wc2) 45%, var(--wc) 100%);
+  background-size: 240% 100%; -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 1px 5px rgba(0, 0, 0, .28)); }
+/* صورة زيادة (لوجو/صورة صنف): فوق النص أو جنبه */
+.hdr .hdr-extra { display: block; margin: 0 auto 6px; height: var(--hdr-extra-size, 28px); width: auto;
+  max-width: 100%; object-fit: contain; border-radius: 8px; }
+.hdr.extra-beside .hdr-body { display: inline-flex; align-items: center; gap: 10px; }
+/* موضع حر للصورة الزيادة: المالك بيحدد النسبة، والصورة بتتمركز حوالين النقطة دي وبتعدّي الضغط */
+.hdr .hdr-extra-free { position: absolute; z-index: 2; pointer-events: none; transform: translate(-50%, -50%); }
+.hdr .hdr-extra-free .hdr-extra { margin: 0; }
+.hdr.extra-beside .hdr-extra { margin: 0; flex: 0 0 auto; }
+.hdr.extra-beside .hdr-text { display: block; text-align: inherit; }
+/* السطور ٢–٥: مقاس كل سطر من --hdr-sizeN، ولو مش محدد بياخد نسبة من حجم السطر الأول */
+.hdr .hdr-line2, .hdr .hdr-line3, .hdr .hdr-line4, .hdr .hdr-line5 { display: block; margin-top: 4px;
+  font-weight: 800; line-height: 1.7; }
+.hdr .hdr-line2 { font-size: var(--hdr-size2, calc(var(--hdr-size, 24px) * .56)); color: var(--hdr-c2, #fff3c4); }
+.hdr .hdr-line3 { font-size: var(--hdr-size3, calc(var(--hdr-size, 24px) * .5)); color: var(--hdr-c3, #fff3c4); }
+.hdr .hdr-line4 { font-size: var(--hdr-size4, calc(var(--hdr-size, 24px) * .46)); color: var(--hdr-c4, #fff3c4); }
+.hdr .hdr-line5 { font-size: var(--hdr-size5, calc(var(--hdr-size, 24px) * .42)); color: var(--hdr-c5, #fff3c4); }
+.hdr .hdr-line2 .w2, .hdr .hdr-line3 .w3, .hdr .hdr-line4 .w4, .hdr .hdr-line5 .w5 {
+  display: inline-block; margin-inline-start: 5px; color: var(--wc, #fff3c4); letter-spacing: var(--hdr-ls, 0); }
+/* كل كلمة معزولة اتجاهيًا: الكلمة اللاتينية جوه سطر عربي تفضل مقروءة صح،
+   والسطر اللاتيني كله بياخد dir=ltr فترتيب كلماته ما بيتقلبش. */
+.hdr .w, .hdr .w2, .hdr .w3, .hdr .w4, .hdr .w5 { unicode-bidi: isolate; }
+.hdr .store-title[dir="ltr"] .w { unicode-bidi: normal; }
+.hdr .hdr-line2 .w2:first-child, .hdr .hdr-line3 .w3:first-child,
+.hdr .hdr-line4 .w4:first-child, .hdr .hdr-line5 .w5:first-child { margin-inline-start: 0; }
+/* الزخارف (النجمتين والإطار الذهبي) بتتقفل من الإعدادات */
+.hdr.is-plain::before, .hdr.is-plain::after { display: none; }
+.hdr.is-plain .orn { display: none; }
+/* ملصقات SVG حوالين النص: بتتحرك مع الموج، ومفيش أي صور خارجية */
+.hdr-stickers { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.hdr-sticker { position: absolute; width: 18px; height: 18px; color: var(--hdr-frame-c, #ffd36a); opacity: .92;
+  animation: brandTwinkle 3.4s ease-in-out infinite; }
+.hdr-sticker--line, .hdr-sticker--flourish { width: 34px; }
+.hdr-sticker svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .35)); }
+/* ملصقات المالك المرفوعة: طبقة زخرفة فوق النص، مش بتعطّل أي ضغطة ومش صور أصناف */
+.hdr-custom-stickers { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.hdr-custom-sticker { position: absolute; object-fit: contain; pointer-events: none;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .3)); animation: brandTwinkle 4s ease-in-out infinite; }
+@keyframes hdrRise { from { transform: translateY(16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes hdrShake { 0%, 100% { transform: translate(0, 0) rotate(0deg); } 25% { transform: translate(1.5px, -1px) rotate(-1.2deg); } 75% { transform: translate(-1.5px, 1px) rotate(1.2deg); } }
+@keyframes hdrFade { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+/* الكتابة حرف حرف: القص من ناحية اليمين (اتجاه العربي) بخطوات بعدد حروف الكلمة */
+@keyframes wordType { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+/* موجة البحر: طلوع ونزول ناعم متصل بنفس الشكل لكل الكلمات وبفرق بسيط بينهم */
+@keyframes seaWave { 0%, 100% { transform: translateY(0) rotate(0deg); } 40% { transform: translateY(-6px) rotate(-.6deg); } 70% { transform: translateY(2px) rotate(.3deg); } }
+/* التحية: ظهور واختفاء ناعم مستمر */
+/* السنة: نبض وتوهج بسيط */
+@keyframes yearPop { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.14) rotate(-1.2deg); } }
+@keyframes seasonFade { 0%, 100% { opacity: 1; transform: translateY(0); } 45% { opacity: .12; transform: translateY(-1px); } 60% { opacity: .12; } }
+@keyframes brandTwinkle { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.2); } }
+.fx-confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; }
+@media (max-width: 420px) {
+  .store-line--festive .store-name { font-size: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .store-line--festive .store-name .w { animation: none; clip-path: none; background-position: 30% 50%; }
+  /* الهيدر القابل للتخصيص بيحط الحركة على العنصر نفسه، فلازم !important عشان يوقفها */
+  .hdr .hdr-line1 .w { animation: none !important; clip-path: none !important; }
+  .hdr-sticker, .hdr-stickers, .hdr .brand-spark { animation: none !important; }
+  .store-line--festive .season-line { animation: none; opacity: 1; }
+  .store-line--festive .season-line .yr { animation: none; }
+  .brand-spark, .store-line--festive .orn { animation: none; opacity: .55; }
+  .fx-confetti { display: none; }
+}
+
+/* سطر هادي لوقت آخر تحديث: مفيش لون تحذير ولا زرار، عشان أول زائر مايتوسمش */
+.data-source-note { margin: 6px 2px 0; font-size: 11.5px; color: var(--muted); text-align: center; }
+
+/* ===== محرر الهيدر (للمالك) ===== */
+.he-preview-wrap { display: flex; align-items: flex-start; justify-content: center; overflow: hidden; padding: 6px 0 2px; }
+.he-phone { width: 390px; flex: 0 0 390px; transform-origin: top center; }
+.he-phone .store-line { margin: 0; }
+.he-hint { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+.he-fonts { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; }
+.he-font { flex: 0 0 auto; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+  border-radius: 14px; padding: 9px 16px; font-size: 17px; font-weight: 700; box-shadow: var(--shadow-soft); }
+.he-font.is-on { border-color: var(--gold); background: var(--gold-soft); color: var(--gold-ink);
+  box-shadow: 0 0 0 2px rgba(240, 169, 44, .25); }
+.he-words { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.he-word { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); }
+.he-word b { font-weight: 800; color: var(--ink); font-size: 12px; max-width: 86px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.he-word input[type="color"] { width: 36px; height: 32px; padding: 0; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); }
+.he-range { display: flex; align-items: center; gap: 10px; }
+.he-range input[type="range"] { flex: 1; accent-color: var(--gold); }
+.he-range output { font-weight: 800; font-size: 13px; min-width: 56px; text-align: center; }
+.he-actions { display: grid; gap: 10px; margin-top: 16px; }
+.he-status { font-size: 13px; font-weight: 800; margin-top: 10px; min-height: 20px; }
+.he-status.ok { color: var(--green); }
+.he-status.err { color: var(--danger); }
+.he-guard { text-align: center; padding: 28px 8px; }
+
+/* ===== حركات ومؤثرات الهيدر (نمط CapCut) ===== */
+/* كل الحركات CSS محلي، ومفيش أي مكتبة. الترتيب: دخول → خروج (رايح جاي) → لوب. */
+.hdr { opacity: var(--hdr-blend, 1); }
+/* نيون: هالة بلون الإعدادات حوالين الكلمات */
+.hdr.is-neon .hdr-line1 .w { filter: drop-shadow(0 0 5px var(--hdr-neon, #ff4fd8)) drop-shadow(0 0 12px var(--hdr-neon, #ff4fd8)); }
+.hdr.is-neon .hdr-line2, .hdr.is-neon .hdr-line3, .hdr.is-neon .hdr-line4, .hdr.is-neon .hdr-line5 { text-shadow: 0 0 8px var(--hdr-neon, #ff4fd8); }
+/* ظل ثلاثي الأبعاد: طبقات ظل متتالية بعمق من الإعدادات */
+.hdr.is-3d .hdr-line1 .w { filter: drop-shadow(1px 1px 0 #000) drop-shadow(2px 2px 0 #000) drop-shadow(3px 3px 0 #000) drop-shadow(4px 4px 6px rgba(0, 0, 0, .5)); }
+.hdr.is-3d .hdr-line1 { filter: drop-shadow(var(--hdr-3d-x, 2px) var(--hdr-3d-y, 2px) 0 rgba(0, 0, 0, .55)); }
+/* تظليل خلف الكلمات (ماركر): شريط ورا السطر نفسه، مش شريط عريض على الكارت كله */
+.hdr.is-highlight .hdr-line1, .hdr.is-highlight .hdr-line2, .hdr.is-highlight .hdr-line3,
+.hdr.is-highlight .hdr-line4, .hdr.is-highlight .hdr-line5 { position: relative; isolation: isolate; }
+.hdr.is-highlight .hdr-line1::after, .hdr.is-highlight .hdr-line2::after, .hdr.is-highlight .hdr-line3::after,
+.hdr.is-highlight .hdr-line4::after, .hdr.is-highlight .hdr-line5::after {
+  content: ''; position: absolute; inset-inline: -2px; bottom: .08em; height: .42em; border-radius: 4px;
+  background: var(--hdr-hl, #ffe066); opacity: .85; z-index: -1; }
+/* ===== حركات الدخول ===== */
+@keyframes hdrIn-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hdrIn-typewriter { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+@keyframes hdrIn-bounce_up { 0% { transform: translateY(28px); opacity: 0; } 60% { transform: translateY(-6px); opacity: 1; } 100% { transform: translateY(0); opacity: 1; } }
+@keyframes hdrIn-spring { 0% { transform: scale(.6); opacity: 0; } 55% { transform: scale(1.12); opacity: 1; } 80% { transform: scale(.96); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes hdrIn-zoom_in { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes hdrIn-blur_reveal { from { filter: blur(12px); opacity: 0; } to { filter: blur(0); opacity: 1; } }
+@keyframes hdrIn-split { from { letter-spacing: .6em; opacity: 0; } to { letter-spacing: var(--hdr-ls, 0); opacity: 1; } }
+@keyframes hdrIn-fold { from { transform: perspective(400px) rotateX(-85deg); opacity: 0; } to { transform: perspective(400px) rotateX(0); opacity: 1; } }
+@keyframes hdrIn-flip_up { from { transform: rotateX(90deg); opacity: 0; } to { transform: rotateX(0); opacity: 1; } }
+@keyframes hdrIn-slide_up { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes hdrIn-slide_side { from { transform: translateX(-60px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+/* ===== حركات الخروج (بتلف رايحة جاية) ===== */
+@keyframes hdrOut-fade { from { opacity: 1; } to { opacity: .1; } }
+@keyframes hdrOut-slide_down { from { transform: translateY(0); opacity: 1; } to { transform: translateY(24px); opacity: .15; } }
+@keyframes hdrOut-scale_down { from { transform: scale(1); opacity: 1; } to { transform: scale(.8); opacity: .15; } }
+@keyframes hdrOut-blur_out { from { filter: blur(0); opacity: 1; } to { filter: blur(10px); opacity: .15; } }
+@keyframes hdrOut-glitch { 0% { transform: translate(0); } 25% { transform: translate(-2px, 1px); } 50% { transform: translate(2px, -1px); } 75% { transform: translate(-1px, -1px); } 100% { transform: translate(0); opacity: .35; } }
+/* ===== اللوب ===== */
+@keyframes hdrLoop-wave { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes hdrLoop-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes hdrLoop-neon_flicker { 0%, 100% { opacity: 1; } 42% { opacity: 1; } 45% { opacity: .35; } 48% { opacity: 1; } 70% { opacity: .55; } 73% { opacity: 1; } }
+@keyframes hdrLoop-shine { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
+@keyframes hdrLoop-gradient { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+@keyframes hdrLoop-shake { 0%, 100% { transform: translate(0) rotate(0); } 25% { transform: translate(1.5px, -1px) rotate(-1deg); } 75% { transform: translate(-1.5px, 1px) rotate(1deg); } }
+@keyframes hdrLoop-zoom_loop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+/* الماركي: النص بيمشي أفقي على صندوقه */
+@keyframes hdrMarquee-rtl { from { transform: translateX(0); } to { transform: translateX(60%); } }
+@keyframes hdrMarquee-ltr { from { transform: translateX(0); } to { transform: translateX(-60%); } }
+/* ===== مؤثرات متحركة فوق الهيدر ===== */
+.hdr-particles { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; border-radius: inherit; }
+.hdr-pt { position: absolute; top: -14px; width: var(--hdr-pt-size, 14px); height: var(--hdr-pt-size, 14px);
+  color: var(--hdr-pt-color, currentColor); pointer-events: none; opacity: .85; }
+.hdr-pt--rain { width: 2px; height: calc(var(--hdr-pt-size, 14px) * 1.6); background: currentColor; border-radius: 2px; opacity: .55; animation: hdrPtFall linear infinite; }
+.hdr-pt--snow { border-radius: 50%; background: currentColor; animation: hdrPtFall linear infinite; }
+.hdr-pt--leaves { background: currentColor; border-radius: 0 60% 0 60%; animation: hdrPtSway linear infinite; }
+.hdr-pt--petals { background: currentColor; border-radius: 60% 0 60% 0; animation: hdrPtSway linear infinite; }
+.hdr-pt--confetti { background: currentColor; border-radius: 2px; animation: hdrPtSpin linear infinite; }
+.hdr-pt--balloons { background: currentColor; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; animation: hdrPtRise linear infinite; }
+.hdr-pt--fireworks { background: currentColor; border-radius: 50%; animation: hdrPtBurst ease-out infinite; }
+.hdr-pt--ramadan { background: currentColor; border-radius: 50%; box-shadow: -.35em 0 0 -.06em var(--hdr-bubble-bg, #16224a); animation: hdrPtRise linear infinite; }
+.hdr-pt--stars { background: currentColor; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); animation: hdrPtTwinkle ease-in-out infinite; top: auto; }
+@keyframes hdrPtFall { from { transform: translateY(-10px); } to { transform: translateY(140px); } }
+@keyframes hdrPtSway { 0% { transform: translateY(-10px) rotate(0deg); } 50% { transform: translateY(70px) rotate(180deg) translateX(10px); } 100% { transform: translateY(140px) rotate(360deg); } }
+@keyframes hdrPtSpin { 0% { transform: translateY(-10px) rotate(0deg); } 100% { transform: translateY(140px) rotate(720deg); } }
+@keyframes hdrPtRise { 0% { transform: translateY(140px) scale(.8); opacity: 0; } 20% { opacity: .9; } 100% { transform: translateY(-30px) scale(1.05); opacity: 0; } }
+@keyframes hdrPtBurst { 0% { transform: scale(.2); opacity: 1; } 70% { opacity: .8; } 100% { transform: scale(2.2); opacity: 0; } }
+@keyframes hdrPtTwinkle { 0%, 100% { transform: scale(.6); opacity: .3; } 50% { transform: scale(1.1); opacity: 1; } }
+
+
+    /* المعاينة بتستخدم نفس app.css ونفس دالة الرسم. العرض المرجعي ٣٩٠ بكسل (شاشة الموبايل
+       اللي وائل بيشوف عليها المتجر)، والتحجيم بيغطي أي عرض تاني للـWebView. */
+    html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+    #stage { width: 390px; transform-origin: top right; }
+    #stage .app { max-width: none; min-height: 0; padding: 12px 14px 4px; box-sizing: border-box; }
+    #host { display: block; }
+    #note { font: 600 13px/1.7 "Noto Sans Arabic", system-ui, sans-serif; color: #8a7f84; padding: 10px 14px; }
+    #note[hidden] { display: none; }
+  
+</style>
+</head>
+<body data-page="header-preview">
+
+  <div id="stage">
+    <div class="app">
+      <main id="host"></main>
+      <p id="note" hidden></p>
+    </div>
+  </div>
+
+  
+
+<script>
+// إعدادات هيدر المتجر: الخطوط، الزخارف، المؤثرات، الحدود، وتوحيد القيم الجاية من تبويب «الإعدادات».
+// الملف ده مشترك بين المتجر ومحرر الهيدر وتطبيق المالك، فاللي بيتشاف في المعاينة هو نفسه اللي بيتنشر.
+// كل الخطوط مجانية الترخيص (SIL Open Font License) على Google Fonts، وكل الزخارف SVG محلي في الكود.
+
+const HEADER_FONTS = [
+  { key: 'cairo', label: 'القاهرة', family: 'Cairo', weights: '700;900' },
+  { key: 'tajawal', label: 'تجوال', family: 'Tajawal', weights: '700;800' },
+  { key: 'almarai', label: 'المراعي', family: 'Almarai', weights: '700;800' },
+  { key: 'changa', label: 'شنقا', family: 'Changa', weights: '600;700' },
+  { key: 'reemkufi', label: 'ريم كوفي', family: 'Reem Kufi', weights: '600;700' },
+  { key: 'lalezar', label: 'لاله زار', family: 'Lalezar', weights: '400' },
+  { key: 'amiri', label: 'أميري', family: 'Amiri', weights: '700' },
+];
+
+// ١٢ زخرفة SVG حوالين النص: مفيش صور ولا مكتبات، وبتتحرك مع الموج.
+const HEADER_STICKERS = [
+  { key: 'star', label: 'نجمة', path: 'M12 3l2.6 6.1 6.6.5-5 4.3 1.5 6.5L12 17l-5.7 3.4 1.5-6.5-5-4.3 6.6-.5z', fill: true },
+  { key: 'sparkle', label: 'بريق', path: 'M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8z', fill: true },
+  { key: 'rose', label: 'وردة', path: 'M12 4c2 0 3.5 1.4 3.5 3.2 0 1.4-.9 2.4-2 2.9 1.9.4 3.5 1.9 3.5 4 0 2.4-2.2 4.4-5 4.4s-5-2-5-4.4c0-2.1 1.6-3.6 3.5-4-1.1-.5-2-1.5-2-2.9C8.5 5.4 10 4 12 4z' },
+  { key: 'leaf', label: 'ورقة', path: 'M5 19c0-7 5-12 14-12 0 8-5 13-14 12z' },
+  { key: 'heart', label: 'قلب', path: 'M12 20s-7-4.4-7-9.2A3.8 3.8 0 0 1 12 8a3.8 3.8 0 0 1 7 2.8C19 15.6 12 20 12 20z' },
+  { key: 'crescent', label: 'هلال', path: 'M15 4a8 8 0 1 0 0 16 6.5 6.5 0 0 1 0-16z', fill: true },
+  { key: 'dots', label: 'نقط', path: 'M6 12h.01M12 12h.01M18 12h.01' },
+  { key: 'line', label: 'خط', path: 'M4 12h16' },
+  { key: 'flourish', label: 'زخرفة', path: 'M4 16c4 0 6-8 10-8s6 8 6 8' },
+  { key: 'ribbon', label: 'شريطة', path: 'M6 4h12l-2 8 2 8H6l2-8z' },
+  { key: 'snow', label: 'ندفة', path: 'M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9' },
+  { key: 'confetti', label: 'كونفيتي', path: 'M5 6l2 3M14 4l1 3M19 9l-2 2M8 15l2 2M16 15l2 3' },
+];
+
+// ٣ أشكال خلفية للنص (فقاعات).
+const HEADER_BUBBLES = [
+  { key: 'none', label: 'بدون' },
+  { key: 'pill', label: 'كبسولة' },
+  { key: 'card', label: 'كارت' },
+  { key: 'ribbon', label: 'شريطة' },
+];
+
+const HEADER_WEIGHTS = [
+  { key: 'normal', label: 'عادي', value: 600 },
+  { key: 'bold', label: 'عريض', value: 800 },
+  { key: 'black', label: 'أعرض', value: 900 },
+];
+
+// مفاتيح تبويب «الإعدادات» في الشيت (المفتاح في العمود الأول والقيمة في التاني).
+const HEADER_KEYS = {
+  line1: 'header_line1',
+  line2: 'header_line2',
+  line3: 'header_line3',
+  line4: 'header_line4',
+  line5: 'header_line5',
+  font: 'header_font',
+  size: 'header_size',
+  size2: 'header_size2',
+  size3: 'header_size3',
+  size4: 'header_size4',
+  size5: 'header_size5',
+  vOffset: 'header_v_offset',
+  line1Color: 'header_line1_color',
+  line2Color: 'header_line2_color',
+  line3Color: 'header_line3_color',
+  line4Color: 'header_line4_color',
+  line5Color: 'header_line5_color',
+  line1Colors: 'header_line1_colors',
+  line2Colors: 'header_line2_colors',
+  line3Colors: 'header_line3_colors',
+  line4Colors: 'header_line4_colors',
+  line5Colors: 'header_line5_colors',
+  line1Dir: 'header_line1_dir',
+  line2Dir: 'header_line2_dir',
+  line3Dir: 'header_line3_dir',
+  line4Dir: 'header_line4_dir',
+  line5Dir: 'header_line5_dir',
+  line1X: 'header_line1_x', line1Y: 'header_line1_y', line1Scale: 'header_line1_scale',
+  line2X: 'header_line2_x', line2Y: 'header_line2_y', line2Scale: 'header_line2_scale',
+  line3X: 'header_line3_x', line3Y: 'header_line3_y', line3Scale: 'header_line3_scale',
+  line4X: 'header_line4_x', line4Y: 'header_line4_y', line4Scale: 'header_line4_scale',
+  line5X: 'header_line5_x', line5Y: 'header_line5_y', line5Scale: 'header_line5_scale',
+  weight: 'header_weight',
+  italic: 'header_italic',
+  letterSpacing: 'header_letter_spacing',
+  opacity: 'header_opacity',
+  direction: 'header_direction',
+  align: 'header_align',
+  style: 'header_style',
+  typing: 'header_typing',
+  typingSpeed: 'header_typing_speed',
+  wave: 'header_wave',
+  waveSpeed: 'header_wave_speed',
+  sparkle: 'header_sparkle',
+  sparkleSpeed: 'header_sparkle_speed',
+  rise: 'header_rise',
+  riseSpeed: 'header_rise_speed',
+  shake: 'header_shake',
+  shakeSpeed: 'header_shake_speed',
+  fade: 'header_fade',
+  fadeSpeed: 'header_fade_speed',
+  ornament: 'header_ornament',
+  stickers: 'header_stickers',
+  stickerCustom: 'header_sticker_custom',
+  stickerCustom2: 'header_sticker_custom2',
+  stickerCustom3: 'header_sticker_custom3',
+  stickerCustomSize: 'header_sticker_custom_size',
+  stickerCustomSize2: 'header_sticker_custom_size2',
+  stickerCustomSize3: 'header_sticker_custom_size3',
+  bubble: 'header_bubble',
+  bubbleColor: 'header_bubble_color',
+  bubbleAlpha: 'header_bubble_alpha',
+  frameWidth: 'header_frame_width',
+  frameColor: 'header_frame_color',
+  shadowOffset: 'header_shadow_offset',
+  shadowColor: 'header_shadow_color',
+  bgImage: 'header_bg_image',
+  bgOverlay: 'header_bg_overlay',
+  bgColor: 'header_bg_color',
+  extraImage: 'header_extra_image',
+  extraWhere: 'header_extra_where',
+  extraSize: 'header_extra_size',
+  bgMedia: 'header_bg_media',
+  bgMediaType: 'header_bg_media_type',
+  extraMedia: 'header_extra_media',
+  extraMediaType: 'header_extra_media_type',
+  extraX: 'header_extra_x',
+  extraY: 'header_extra_y',
+  textX: 'header_text_x',
+  bgFit: 'header_bg_fit',
+  animIn: 'header_anim_in',
+  animInMs: 'header_anim_in_ms',
+  animInDelay: 'header_anim_in_delay',
+  animOut: 'header_anim_out',
+  animOutMs: 'header_anim_out_ms',
+  animOutDelay: 'header_anim_out_delay',
+  animLoop: 'header_anim_loop',
+  animLoopMs: 'header_anim_loop_ms',
+  animLoopDelay: 'header_anim_loop_delay',
+  animLoop2: 'header_anim_loop2',
+  animLoop2Ms: 'header_anim_loop2_ms',
+  animSequence: 'header_anim_sequence',
+  marqueeDir: 'header_marquee_dir',
+  marqueeSpeed: 'header_marquee_speed',
+  neon: 'header_neon',
+  neonColor: 'header_neon_color',
+  shadow3d: 'header_shadow_3d',
+  shadow3dDepth: 'header_shadow_3d_depth',
+  highlight: 'header_highlight',
+  highlightColor: 'header_highlight_color',
+  blend: 'header_blend',
+  particles: 'header_particles',
+  particlesDensity: 'header_particles_density',
+  particlesSpeed: 'header_particles_speed',
+  particlesSize: 'header_particles_size',
+  particlesColor: 'header_particles_color',
+  updated: 'header_updated',
+};
+
+// حركات النص: دخول / خروج / لوب (ممكن لوبين مع بعض).
+const HEADER_ANIM_IN = ['none', 'fade', 'typewriter', 'bounce_up', 'spring', 'zoom_in', 'blur_reveal', 'split', 'fold', 'flip_up', 'slide_up', 'slide_side'];
+const HEADER_ANIM_OUT = ['none', 'fade', 'slide_down', 'scale_down', 'blur_out', 'glitch'];
+const HEADER_ANIM_LOOP = ['none', 'marquee', 'wave', 'pulse', 'neon_flicker', 'shine', 'gradient', 'shake', 'zoom_loop'];
+const HEADER_PARTICLES = ['rain', 'snow', 'leaves', 'petals', 'fireworks', 'balloons', 'confetti', 'ramadan', 'stars'];
+const HEADER_PARTICLES_DENSITY = ['low', 'medium', 'high'];
+const PARTICLE_COUNTS = { low: 8, medium: 16, high: 28 };
+
+const HEADER_LIMITS = {
+  text: 40, // أقصى طول لكل سطر
+  words: 12, // أقصى عدد كلمات بنلوّنها
+  stickers: 6, // أقصى عدد زخارف حوالين النص
+  size: [18, 44], // حجم خط السطر الأول
+  lineSize: [18, 44], // حجم كل سطر من التاني للخامس (فاضي = نسبة من حجم السطر الأول)
+  vOffset: [-40, 80], // تحريك كتلة الكلام فوق أو تحت بالبكسل
+  freePos: [-120, 120], // مواضع بالسحب: النص أفقيًا والصورة الزيادة في أي اتجاه
+  sequence: 8, // أقصى عدد خطوات في تسلسل الحركات
+  lineScale: [50, 200], // معامل تكبير كل سطر بالنسبة المئوية
+  speed: [30, 200], // مللي ثانية لكل حرف (الكتابة)
+  effectSpeed: [300, 6000], // مدة الحركة بالمللي ثانية (موج/لمعة/ظهور/اهتزاز/تلاشي)
+  letterSpacing: [-2, 8],
+  opacity: [40, 100],
+  bubbleAlpha: [0, 100],
+  extraSize: [18, 160],
+  stickerSize: [18, 64],
+  animMs: [150, 4000],
+  sequenceLoopMs: [150, 3000],
+  animDelay: [0, 3000],
+  loopMs: [300, 6000],
+  marqueeSpeed: [10, 200],
+  shadow3dDepth: [0, 12],
+  blend: [0, 100],
+  particlesSpeed: [1, 5],
+  particlesSize: [8, 24],
+  frameWidth: [0, 8],
+  shadowOffset: [0, 12],
+  bgOverlay: [0, 90],
+};
+
+const HEADER_DEFAULTS = {
+  font: 'cairo',
+  size: 24,
+  // مقاسات السطور ٢–٥: null = المتجر بيحسبها بنسبة من حجم السطر الأول (زي التصميم الحالي).
+  size2: null,
+  size3: null,
+  size4: null,
+  size5: null,
+  vOffset: 0,
+  line1Color: '#ffd36a',
+  line2Color: '#fff3c4',
+  line3Color: '#fff3c4',
+  line4Color: '#fff3c4',
+  line5Color: '#fff3c4',
+  weight: 'black',
+  italic: false,
+  letterSpacing: 0,
+  opacity: 100,
+  direction: 'rtl',
+  align: 'center',
+  style: 'classic',
+  typing: true,
+  typingSpeed: 90,
+  wave: true,
+  waveSpeed: 3000,
+  sparkle: true,
+  sparkleSpeed: 2600,
+  rise: false,
+  riseSpeed: 900,
+  shake: false,
+  shakeSpeed: 1400,
+  fade: false,
+  fadeSpeed: 3600,
+  ornament: true,
+  stickers: [],
+  stickerCustom: '',
+  stickerCustom2: '',
+  stickerCustom3: '',
+  stickerCustomSize: 36,
+  stickerCustomSize2: null,
+  stickerCustomSize3: null,
+  bubble: 'none',
+  bubbleColor: '#12204a',
+  bubbleAlpha: 55,
+  frameWidth: 0,
+  frameColor: '#ffd36a',
+  shadowOffset: 0,
+  shadowColor: '#000000',
+  bgImage: '',
+  bgOverlay: 35,
+  bgColor: '',
+  // ملاءمة صورة الخلفية: contain = الصورة كاملة من غير قص (الافتراضي)، cover = تملّي الكارت بالقص.
+  bgFit: 'contain',
+  extraImage: '',
+  extraWhere: 'above',
+  extraSize: 28,
+  bgMedia: '',
+  bgMediaType: 'image',
+  extraMedia: '',
+  extraMediaType: 'image',
+  // موضع حر للصورة الزيادة جوه الكارت بالنسبة المئوية (null = مكانه الافتراضي فوق/جنب النص).
+  extraX: null,
+  extraY: null,
+  textX: 0,
+  animIn: 'none',
+  animInMs: 600,
+  animInDelay: 0,
+  animOut: 'none',
+  animOutMs: 600,
+  animOutDelay: 0,
+  animLoop: 'none',
+  animLoopMs: 3000,
+  animLoopDelay: 0,
+  animLoop2: 'none',
+  animLoop2Ms: 3000,
+  animSequence: [],
+  marqueeDir: 'rtl',
+  marqueeSpeed: 60,
+  neon: false,
+  neonColor: '#ff4fd8',
+  shadow3d: false,
+  shadow3dDepth: 4,
+  highlight: false,
+  highlightColor: '#ffe066',
+  blend: 100,
+  particles: [],
+  particlesDensity: 'medium',
+  particlesSpeed: 3,
+  particlesSize: 14,
+  particlesColor: '',
+};
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+const ON_WORDS = ['on', '1', 'true', 'yes', 'شغال', 'مفعل', 'مفتوح'];
+const OFF_WORDS = ['off', '0', 'false', 'no', 'مقفول', 'متوقف', 'مقفل'];
+const DIRECTIONS = ['rtl', 'ltr'];
+const ALIGNS = ['right', 'center', 'left'];
+
+function isHexColor(value) {
+  return HEX_COLOR.test(String(value == null ? '' : value).trim());
+}
+
+// نص السطر: من غير رموز تحكم، مسافات واحدة، وبطول محدود.
+function cleanLine(value, max = HEADER_LIMITS.text) {
+  return String(value == null ? '' : value)
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+}
+
+// كلمات السطر بالترتيب (المسافات بس هي الفاصل، والكلمة نفسها ما بتتقسمش).
+function splitWords(text) {
+  const clean = cleanLine(text);
+  if (!clean) return [];
+  return clean.split(' ').filter(Boolean);
+}
+
+function isHeaderFont(key) {
+  const value = String(key == null ? '' : key).trim().toLowerCase();
+  return HEADER_FONTS.some((font) => font.key === value || font.family.toLowerCase() === value);
+}
+
+function headerFont(key) {
+  const value = String(key == null ? '' : key).trim().toLowerCase();
+  return HEADER_FONTS.find((font) => font.key === value || font.family.toLowerCase() === value) || HEADER_FONTS[0];
+}
+
+function headerWeight(key) {
+  const value = String(key == null ? '' : key).trim().toLowerCase();
+  return HEADER_WEIGHTS.find((item) => item.key === value) || HEADER_WEIGHTS.find((item) => item.key === HEADER_DEFAULTS.weight);
+}
+
+function headerSticker(key) {
+  const value = String(key == null ? '' : key).trim().toLowerCase();
+  return HEADER_STICKERS.find((item) => item.key === value) || null;
+}
+
+function headerBubble(key) {
+  const value = String(key == null ? '' : key).trim().toLowerCase();
+  return HEADER_BUBBLES.some((item) => item.key === value) ? value : HEADER_DEFAULTS.bubble;
+}
+
+function colorList(value) {
+  return String(value == null ? '' : value)
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter(isHexColor)
+    .slice(0, HEADER_LIMITS.words);
+}
+
+function stickerList(value) {
+  return String(value == null ? '' : value)
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter((part) => Boolean(headerSticker(part)))
+    .slice(0, HEADER_LIMITS.stickers);
+}
+
+// لون الكلمة رقم index: لون الكلمة لو محدد، وإلا لون السطر، ولو قايمة الألوان أقصر بتلف.
+function colorForWord(colors, baseColor, index) {
+  const list = Array.isArray(colors) ? colors.filter(isHexColor) : colorList(colors);
+  if (!list.length) return isHexColor(baseColor) ? String(baseColor).toLowerCase() : HEADER_DEFAULTS.line1Color;
+  return list[index % list.length];
+}
+
+// قيمة من قايمة مسموحة، وأي حاجة تانية بترجع للافتراضي.
+function enumOf(value, allowed, fallback) {
+  const raw = String(value == null ? '' : value).trim().toLowerCase();
+  return allowed.includes(raw) ? raw : fallback;
+}
+
+function particleList(value) {
+  return String(value == null ? '' : value)
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter((part) => HEADER_PARTICLES.includes(part))
+    .filter((part, index, list) => list.indexOf(part) === index);
+}
+
+function boolOf(value, fallback) {
+  const raw = String(value == null ? '' : value).trim().toLowerCase();
+  if (!raw) return fallback;
+  if (ON_WORDS.includes(raw)) return true;
+  if (OFF_WORDS.includes(raw)) return false;
+  return fallback;
+}
+
+function intOf(value, [min, max], fallback) {
+  const raw = String(value == null ? '' : value).replace(/[^0-9.-]/g, '');
+  const number = Number(raw);
+  if (!raw || !Number.isFinite(number)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(number)));
+}
+
+// مقاس اختياري (سطر أو ملصق): فاضي = مفيش قيمة، والمتجر بيحسبها بنفسه.
+function optionalSizeOf(value, range = HEADER_LIMITS.lineSize) {
+  const raw = String(value == null ? '' : value).replace(/[^0-9.-]/g, '');
+  if (!raw) return null;
+  const number = Number(raw);
+  if (!Number.isFinite(number)) return null;
+  return Math.min(range[1], Math.max(range[0], Math.round(number)));
+}
+
+// مقاس السطر: نفس الدالة، بنطاق السطور.
+function lineSizeOf(value) {
+  return optionalSizeOf(value, HEADER_LIMITS.lineSize);
+}
+
+// رابط صورة خلفية مسموح: درايف أو الموقع نفسه، وبس https.
+function safeImageUrl(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!/^https:\/\//i.test(raw)) return '';
+  const host = raw.replace(/^https:\/\//i, '').split('/')[0].toLowerCase();
+  const allowed = ['drive.google.com', 'docs.google.com', 'lh3.googleusercontent.com'];
+  const ok = allowed.includes(host) || host.endsWith('.googleusercontent.com');
+  return ok ? raw.slice(0, 500) : '';
+}
+
+// رابط وسائط (صورة/فيديو/GIF): https بس. الفيديوهات والصور المتحركة بتيجي من درايف أو أي استضافة https.
+function safeMediaUrl(value) {
+  const raw = String(value == null ? '' : value).trim();
+  return /^https:\/\//i.test(raw) ? raw.slice(0, 500) : '';
+}
+
+// ملصق المالك: رابط https أو صورة مرفوعة Data URL (الخدمة بترفعها درايف وقت الحفظ).
+function safeStickerUrl(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (/^data:image\/(png|jpe?g|webp);base64,[a-z0-9+/=\s]+$/i.test(raw)) return raw;
+  return safeMediaUrl(raw);
+}
+
+// اتجاه السطر من لغته: لاتيني بحت = شمال لليمين، وفيه عربي = يمين لشمال.
+// السطور في المتجر كلمات منفصلة (spans)، فلو الحاوية rtl الكلمات اللاتينية بتتقلب،
+// وده اللي كان بيخلي «Rose sweets» تظهر «SWEETS ROSE».
+// تسلسل الحركات: "name:ms:delay" مفصولة بفواصل. الأسماء المعروفة بس، وبحد أقصى ٨ خطوات.
+function sequenceDuration(name, value) {
+  const transition = HEADER_ANIM_IN.includes(name) || HEADER_ANIM_OUT.includes(name);
+  return intOf(value, transition ? HEADER_LIMITS.animMs : HEADER_LIMITS.sequenceLoopMs, 600);
+}
+
+function animSequenceOf(value) {
+  // ممكن تيجي نص من الشيت أو مصفوفة خطوات من الكود.
+  if (Array.isArray(value)) {
+    return value.slice(0, HEADER_LIMITS.sequence).map((step) => {
+      const item = step && typeof step === 'object' ? step : {};
+      const name = String(item.name || '').toLowerCase();
+      return {
+        name,
+        ms: sequenceDuration(name, item.ms),
+        delay: intOf(item.delay, HEADER_LIMITS.animDelay, 0),
+      };
+    }).filter((step) => {
+      if (!step.name || step.name === 'none' || step.name === 'marquee') return false;
+      return HEADER_ANIM_IN.includes(step.name) || HEADER_ANIM_OUT.includes(step.name) || HEADER_ANIM_LOOP.includes(step.name);
+    });
+  }
+  const parts = String(value == null ? '' : value).split(',');
+  const out = [];
+  for (const part of parts) {
+    if (out.length >= HEADER_LIMITS.sequence) break;
+    const bits = String(part).split(':').map((bit) => bit.trim());
+    const name = String(bits[0] || '').toLowerCase();
+    if (!name || name === 'none' || name === 'marquee') continue;
+    const known = HEADER_ANIM_IN.includes(name) || HEADER_ANIM_OUT.includes(name) || HEADER_ANIM_LOOP.includes(name);
+    if (!known) continue;
+    out.push({
+      name,
+      ms: sequenceDuration(name, bits[1]),
+      delay: intOf(bits[2], HEADER_LIMITS.animDelay, 0),
+    });
+  }
+  return out;
+}
+
+// قيم كل سطر (إزاحة/تكبير): مفاتيح الشيت أولًا، وبعدها مصفوفة موحّدة سابقة.
+function lineBoxValues(read, axis, range) {
+  const list = read(axis === 'x' ? 'lineX' : axis === 'y' ? 'lineY' : 'lineScale');
+  return [0, 1, 2, 3, 4].map((index) => {
+    const n = index + 1;
+    const direct = read(`header_line${n}_${axis}`, `line${n}${axis.charAt(0).toUpperCase()}${axis.slice(1)}`);
+    if (direct !== undefined) return optionalSizeOf(direct, range);
+    return Array.isArray(list) ? optionalSizeOf(list[index], range) : null;
+  });
+}
+
+function dirOf(value) {
+  const raw = String(value == null ? '' : value).trim().toLowerCase();
+  return raw === 'rtl' || raw === 'ltr' ? raw : 'auto';
+}
+
+function detectDirection(text) {
+  const value = String(text == null ? '' : text);
+  const arabic = (value.match(/[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF]/g) || []).length;
+  const latin = (value.match(/[A-Za-z]/g) || []).length;
+  if (latin && !arabic) return 'ltr';
+  if (arabic) return 'rtl';
+  return '';
+}
+
+// اتجاه السطر النهائي: إعداد المالك (rtl/ltr) بيكسب، وإلا «auto» = حسب لغة النص.
+function lineDirection(setting, text) {
+  const raw = String(setting == null ? '' : setting).trim().toLowerCase();
+  if (raw === 'rtl' || raw === 'ltr') return raw;
+  return detectDirection(text);
+}
+
+// نوع الوسائط المسموح للهيدر: صورة ثابتة أو GIF أو فيديو.
+function mediaTypeOf(value, fallback = 'image') {
+  const raw = String(value == null ? '' : value).trim().toLowerCase();
+  return ['image', 'video', 'gif'].includes(raw) ? raw : fallback;
+}
+
+// توحيد الإعدادات: بتقبل مفاتيح الشيت (snake_case) أو أسماء الكود (camelCase).
+// الإعدادات «مفعلة» بس لما يكون فيه نص في سطر أول أو تاني — غير كده المتجر بيرسم الهيدر الحالي زي ما هو.
+function normalizeHeader(raw = {}) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const read = (...names) => {
+    for (const name of names) {
+      if (Object.prototype.hasOwnProperty.call(source, name)) return source[name];
+    }
+    return undefined;
+  };
+  const line1 = cleanLine(read('header_line1', 'line1'));
+  const line2 = cleanLine(read('header_line2', 'line2'));
+  const line3 = cleanLine(read('header_line3', 'line3'));
+  const line4 = cleanLine(read('header_line4', 'line4'));
+  const line5 = cleanLine(read('header_line5', 'line5'));
+  const direction = String(read('header_direction', 'direction') || '').trim().toLowerCase();
+  const align = String(read('header_align', 'align') || '').trim().toLowerCase();
+  return {
+    enabled: Boolean(line1 || line2 || line3 || line4 || line5),
+    line1,
+    line2,
+    line3,
+    line4,
+    line5,
+    font: headerFont(read('header_font', 'font')).key,
+    size: intOf(read('header_size', 'size'), HEADER_LIMITS.size, HEADER_DEFAULTS.size),
+    size2: lineSizeOf(read('header_size2', 'size2')),
+    size3: lineSizeOf(read('header_size3', 'size3')),
+    size4: lineSizeOf(read('header_size4', 'size4')),
+    size5: lineSizeOf(read('header_size5', 'size5')),
+    vOffset: intOf(read('header_v_offset', 'vOffset'), HEADER_LIMITS.vOffset, HEADER_DEFAULTS.vOffset),
+    line1Color: isHexColor(read('header_line1_color', 'line1Color'))
+      ? String(read('header_line1_color', 'line1Color')).toLowerCase()
+      : HEADER_DEFAULTS.line1Color,
+    line2Color: isHexColor(read('header_line2_color', 'line2Color'))
+      ? String(read('header_line2_color', 'line2Color')).toLowerCase()
+      : HEADER_DEFAULTS.line2Color,
+    line3Color: isHexColor(read('header_line3_color', 'line3Color'))
+      ? String(read('header_line3_color', 'line3Color')).toLowerCase()
+      : HEADER_DEFAULTS.line3Color,
+    line4Color: isHexColor(read('header_line4_color', 'line4Color'))
+      ? String(read('header_line4_color', 'line4Color')).toLowerCase()
+      : HEADER_DEFAULTS.line4Color,
+    line5Color: isHexColor(read('header_line5_color', 'line5Color'))
+      ? String(read('header_line5_color', 'line5Color')).toLowerCase()
+      : HEADER_DEFAULTS.line5Color,
+    line1Colors: colorList(read('header_line1_colors', 'line1Colors')),
+    line2Colors: colorList(read('header_line2_colors', 'line2Colors')),
+    line3Colors: colorList(read('header_line3_colors', 'line3Colors')),
+    line4Colors: colorList(read('header_line4_colors', 'line4Colors')),
+    line5Colors: colorList(read('header_line5_colors', 'line5Colors')),
+    line1Dir: dirOf(read('header_line1_dir', 'line1Dir')),
+    line2Dir: dirOf(read('header_line2_dir', 'line2Dir')),
+    line3Dir: dirOf(read('header_line3_dir', 'line3Dir')),
+    line4Dir: dirOf(read('header_line4_dir', 'line4Dir')),
+    line5Dir: dirOf(read('header_line5_dir', 'line5Dir')),
+    // الإزاحة والتكبير: بتتقري من مفاتيح الشيت، أو من المصفوفة اللي خرجت من توحيد سابق
+    // (التوحيد بيحصل أكتر من مرة: كاش ← رسم)، عشان القيم ما تضيعش في الطريق.
+    lineX: lineBoxValues(read, 'x', HEADER_LIMITS.freePos),
+    lineY: lineBoxValues(read, 'y', HEADER_LIMITS.freePos),
+    lineScale: lineBoxValues(read, 'scale', HEADER_LIMITS.lineScale),
+    weight: headerWeight(read('header_weight', 'weight')).key,
+    italic: boolOf(read('header_italic', 'italic'), HEADER_DEFAULTS.italic),
+    letterSpacing: intOf(read('header_letter_spacing', 'letterSpacing'), HEADER_LIMITS.letterSpacing, HEADER_DEFAULTS.letterSpacing),
+    opacity: intOf(read('header_opacity', 'opacity'), HEADER_LIMITS.opacity, HEADER_DEFAULTS.opacity),
+    direction: DIRECTIONS.includes(direction) ? direction : HEADER_DEFAULTS.direction,
+    align: ALIGNS.includes(align) ? align : HEADER_DEFAULTS.align,
+    style: String(read('header_style', 'style') || '').trim().slice(0, 24) || HEADER_DEFAULTS.style,
+    typing: boolOf(read('header_typing', 'typing'), HEADER_DEFAULTS.typing),
+    typingSpeed: intOf(read('header_typing_speed', 'typingSpeed', 'speed'), HEADER_LIMITS.speed, HEADER_DEFAULTS.typingSpeed),
+    wave: boolOf(read('header_wave', 'wave'), HEADER_DEFAULTS.wave),
+    waveSpeed: intOf(read('header_wave_speed', 'waveSpeed'), HEADER_LIMITS.effectSpeed, HEADER_DEFAULTS.waveSpeed),
+    sparkle: boolOf(read('header_sparkle', 'sparkle'), HEADER_DEFAULTS.sparkle),
+    sparkleSpeed: intOf(read('header_sparkle_speed', 'sparkleSpeed'), HEADER_LIMITS.effectSpeed, HEADER_DEFAULTS.sparkleSpeed),
+    rise: boolOf(read('header_rise', 'rise'), HEADER_DEFAULTS.rise),
+    riseSpeed: intOf(read('header_rise_speed', 'riseSpeed'), HEADER_LIMITS.effectSpeed, HEADER_DEFAULTS.riseSpeed),
+    shake: boolOf(read('header_shake', 'shake'), HEADER_DEFAULTS.shake),
+    shakeSpeed: intOf(read('header_shake_speed', 'shakeSpeed'), HEADER_LIMITS.effectSpeed, HEADER_DEFAULTS.shakeSpeed),
+    fade: boolOf(read('header_fade', 'fade'), HEADER_DEFAULTS.fade),
+    fadeSpeed: intOf(read('header_fade_speed', 'fadeSpeed'), HEADER_LIMITS.effectSpeed, HEADER_DEFAULTS.fadeSpeed),
+    ornament: boolOf(read('header_ornament', 'ornament'), HEADER_DEFAULTS.ornament),
+    stickers: stickerList(read('header_stickers', 'stickers')),
+    // ملصقات يرفعها المالك بنفسه: طبقة زخرفة فوق النص، مش صور أصناف.
+    stickerCustom: safeStickerUrl(read('header_sticker_custom', 'stickerCustom')),
+    stickerCustom2: safeStickerUrl(read('header_sticker_custom2', 'stickerCustom2')),
+    stickerCustom3: safeStickerUrl(read('header_sticker_custom3', 'stickerCustom3')),
+    stickerCustomSize: intOf(read('header_sticker_custom_size', 'stickerCustomSize'), HEADER_LIMITS.stickerSize, HEADER_DEFAULTS.stickerCustomSize),
+    stickerCustomSize2: optionalSizeOf(read('header_sticker_custom_size2', 'stickerCustomSize2'), HEADER_LIMITS.stickerSize),
+    stickerCustomSize3: optionalSizeOf(read('header_sticker_custom_size3', 'stickerCustomSize3'), HEADER_LIMITS.stickerSize),
+    bubble: headerBubble(read('header_bubble', 'bubble')),
+    bubbleColor: isHexColor(read('header_bubble_color', 'bubbleColor'))
+      ? String(read('header_bubble_color', 'bubbleColor')).toLowerCase()
+      : HEADER_DEFAULTS.bubbleColor,
+    bubbleAlpha: intOf(read('header_bubble_alpha', 'bubbleAlpha'), HEADER_LIMITS.bubbleAlpha, HEADER_DEFAULTS.bubbleAlpha),
+    frameWidth: intOf(read('header_frame_width', 'frameWidth'), HEADER_LIMITS.frameWidth, HEADER_DEFAULTS.frameWidth),
+    frameColor: isHexColor(read('header_frame_color', 'frameColor'))
+      ? String(read('header_frame_color', 'frameColor')).toLowerCase()
+      : HEADER_DEFAULTS.frameColor,
+    shadowOffset: intOf(read('header_shadow_offset', 'shadowOffset'), HEADER_LIMITS.shadowOffset, HEADER_DEFAULTS.shadowOffset),
+    shadowColor: isHexColor(read('header_shadow_color', 'shadowColor'))
+      ? String(read('header_shadow_color', 'shadowColor')).toLowerCase()
+      : HEADER_DEFAULTS.shadowColor,
+    bgImage: safeImageUrl(read('header_bg_image', 'bgImage')),
+    bgOverlay: intOf(read('header_bg_overlay', 'bgOverlay'), HEADER_LIMITS.bgOverlay, HEADER_DEFAULTS.bgOverlay),
+    // لون خلفية الهيدر: فاضي = التدرّج الأزرق الافتراضي.
+    bgColor: isHexColor(read('header_bg_color', 'bgColor')) ? String(read('header_bg_color', 'bgColor')).toLowerCase() : '',
+    bgFit: String(read('header_bg_fit', 'bgFit') || '').trim().toLowerCase() === 'cover' ? 'cover' : 'contain',
+    // صورة زيادة (لوجو أو صورة صنف) فوق النص أو جنبه.
+    extraImage: safeImageUrl(read('header_extra_image', 'extraImage')),
+    extraWhere: String(read('header_extra_where', 'extraWhere') || '').trim().toLowerCase() === 'beside' ? 'beside' : 'above',
+    extraSize: intOf(read('header_extra_size', 'extraSize'), HEADER_LIMITS.extraSize, HEADER_DEFAULTS.extraSize),
+    // خلفية متحركة: صورة/GIF/فيديو. لو فيه وسائط بتغلب صورة الخلفية الثابتة.
+    bgMedia: safeMediaUrl(read('header_bg_media', 'bgMedia')),
+    bgMediaType: mediaTypeOf(read('header_bg_media_type', 'bgMediaType'), HEADER_DEFAULTS.bgMediaType),
+    extraMedia: safeMediaUrl(read('header_extra_media', 'extraMedia')),
+    extraMediaType: mediaTypeOf(read('header_extra_media_type', 'extraMediaType'), HEADER_DEFAULTS.extraMediaType),
+    extraX: optionalSizeOf(read('header_extra_x', 'extraX'), HEADER_LIMITS.freePos),
+    extraY: optionalSizeOf(read('header_extra_y', 'extraY'), HEADER_LIMITS.freePos),
+    textX: intOf(read('header_text_x', 'textX'), HEADER_LIMITS.freePos, HEADER_DEFAULTS.textX),
+    animIn: enumOf(read('header_anim_in', 'animIn'), HEADER_ANIM_IN, HEADER_DEFAULTS.animIn),
+    animInMs: intOf(read('header_anim_in_ms', 'animInMs'), HEADER_LIMITS.animMs, HEADER_DEFAULTS.animInMs),
+    animInDelay: intOf(read('header_anim_in_delay', 'animInDelay'), HEADER_LIMITS.animDelay, HEADER_DEFAULTS.animInDelay),
+    animOut: enumOf(read('header_anim_out', 'animOut'), HEADER_ANIM_OUT, HEADER_DEFAULTS.animOut),
+    animOutMs: intOf(read('header_anim_out_ms', 'animOutMs'), HEADER_LIMITS.animMs, HEADER_DEFAULTS.animOutMs),
+    animOutDelay: intOf(read('header_anim_out_delay', 'animOutDelay'), HEADER_LIMITS.animDelay, HEADER_DEFAULTS.animOutDelay),
+    animLoop: enumOf(read('header_anim_loop', 'animLoop'), HEADER_ANIM_LOOP, HEADER_DEFAULTS.animLoop),
+    animLoopMs: intOf(read('header_anim_loop_ms', 'animLoopMs'), HEADER_LIMITS.loopMs, HEADER_DEFAULTS.animLoopMs),
+    animLoopDelay: intOf(read('header_anim_loop_delay', 'animLoopDelay'), HEADER_LIMITS.animDelay, HEADER_DEFAULTS.animLoopDelay),
+    animLoop2: enumOf(read('header_anim_loop2', 'animLoop2'), HEADER_ANIM_LOOP, HEADER_DEFAULTS.animLoop2),
+    animLoop2Ms: intOf(read('header_anim_loop2_ms', 'animLoop2Ms'), HEADER_LIMITS.loopMs, HEADER_DEFAULTS.animLoop2Ms),
+    animSequence: animSequenceOf(read('header_anim_sequence', 'animSequence')),
+    marqueeDir: String(read('header_marquee_dir', 'marqueeDir') || '').trim().toLowerCase() === 'ltr' ? 'ltr' : 'rtl',
+    marqueeSpeed: intOf(read('header_marquee_speed', 'marqueeSpeed'), HEADER_LIMITS.marqueeSpeed, HEADER_DEFAULTS.marqueeSpeed),
+    neon: boolOf(read('header_neon', 'neon'), HEADER_DEFAULTS.neon),
+    neonColor: isHexColor(read('header_neon_color', 'neonColor')) ? String(read('header_neon_color', 'neonColor')).toLowerCase() : HEADER_DEFAULTS.neonColor,
+    shadow3d: boolOf(read('header_shadow_3d', 'shadow3d'), HEADER_DEFAULTS.shadow3d),
+    shadow3dDepth: intOf(read('header_shadow_3d_depth', 'shadow3dDepth'), HEADER_LIMITS.shadow3dDepth, HEADER_DEFAULTS.shadow3dDepth),
+    highlight: boolOf(read('header_highlight', 'highlight'), HEADER_DEFAULTS.highlight),
+    highlightColor: isHexColor(read('header_highlight_color', 'highlightColor')) ? String(read('header_highlight_color', 'highlightColor')).toLowerCase() : HEADER_DEFAULTS.highlightColor,
+    blend: intOf(read('header_blend', 'blend'), HEADER_LIMITS.blend, HEADER_DEFAULTS.blend),
+    particles: particleList(read('header_particles', 'particles')),
+    particlesDensity: enumOf(read('header_particles_density', 'particlesDensity'), HEADER_PARTICLES_DENSITY, HEADER_DEFAULTS.particlesDensity),
+    particlesSpeed: intOf(read('header_particles_speed', 'particlesSpeed'), HEADER_LIMITS.particlesSpeed, HEADER_DEFAULTS.particlesSpeed),
+    particlesSize: intOf(read('header_particles_size', 'particlesSize'), HEADER_LIMITS.particlesSize, HEADER_DEFAULTS.particlesSize),
+    particlesColor: isHexColor(read('header_particles_color', 'particlesColor')) ? String(read('header_particles_color', 'particlesColor')).toLowerCase() : '',
+  };
+}
+
+// الشكل اللي بيتبعت للخدمة عند الحفظ (مفاتيح الشيت + on/off).
+function headerPayload(config = {}) {
+  const value = normalizeHeader(config);
+  const onOff = (flag) => (flag ? 'on' : 'off');
+  return {
+    [HEADER_KEYS.line1]: value.line1,
+    [HEADER_KEYS.line2]: value.line2,
+    [HEADER_KEYS.line3]: value.line3,
+    [HEADER_KEYS.line4]: value.line4,
+    [HEADER_KEYS.line5]: value.line5,
+    [HEADER_KEYS.font]: value.font,
+    [HEADER_KEYS.size]: String(value.size),
+    [HEADER_KEYS.size2]: value.size2 == null ? '' : String(value.size2),
+    [HEADER_KEYS.size3]: value.size3 == null ? '' : String(value.size3),
+    [HEADER_KEYS.size4]: value.size4 == null ? '' : String(value.size4),
+    [HEADER_KEYS.size5]: value.size5 == null ? '' : String(value.size5),
+    [HEADER_KEYS.vOffset]: String(value.vOffset),
+    [HEADER_KEYS.line1Color]: value.line1Color,
+    [HEADER_KEYS.line2Color]: value.line2Color,
+    [HEADER_KEYS.line3Color]: value.line3Color,
+    [HEADER_KEYS.line4Color]: value.line4Color,
+    [HEADER_KEYS.line5Color]: value.line5Color,
+    [HEADER_KEYS.line1Colors]: value.line1Colors.join(','),
+    [HEADER_KEYS.line2Colors]: value.line2Colors.join(','),
+    [HEADER_KEYS.line3Colors]: value.line3Colors.join(','),
+    [HEADER_KEYS.line4Colors]: value.line4Colors.join(','),
+    [HEADER_KEYS.line5Colors]: value.line5Colors.join(','),
+    [HEADER_KEYS.line1Dir]: value.line1Dir,
+    [HEADER_KEYS.line2Dir]: value.line2Dir,
+    [HEADER_KEYS.line3Dir]: value.line3Dir,
+    [HEADER_KEYS.line4Dir]: value.line4Dir,
+    [HEADER_KEYS.line5Dir]: value.line5Dir,
+    ...Object.fromEntries([1, 2, 3, 4, 5].flatMap((n) => [
+      [HEADER_KEYS[`line${n}X`], value.lineX[n - 1] == null ? '' : String(value.lineX[n - 1])],
+      [HEADER_KEYS[`line${n}Y`], value.lineY[n - 1] == null ? '' : String(value.lineY[n - 1])],
+      [HEADER_KEYS[`line${n}Scale`], value.lineScale[n - 1] == null ? '' : String(value.lineScale[n - 1])],
+    ])),
+    [HEADER_KEYS.weight]: value.weight,
+    [HEADER_KEYS.italic]: onOff(value.italic),
+    [HEADER_KEYS.letterSpacing]: String(value.letterSpacing),
+    [HEADER_KEYS.opacity]: String(value.opacity),
+    [HEADER_KEYS.direction]: value.direction,
+    [HEADER_KEYS.align]: value.align,
+    [HEADER_KEYS.style]: value.style,
+    [HEADER_KEYS.typing]: onOff(value.typing),
+    [HEADER_KEYS.typingSpeed]: String(value.typingSpeed),
+    [HEADER_KEYS.wave]: onOff(value.wave),
+    [HEADER_KEYS.waveSpeed]: String(value.waveSpeed),
+    [HEADER_KEYS.sparkle]: onOff(value.sparkle),
+    [HEADER_KEYS.sparkleSpeed]: String(value.sparkleSpeed),
+    [HEADER_KEYS.rise]: onOff(value.rise),
+    [HEADER_KEYS.riseSpeed]: String(value.riseSpeed),
+    [HEADER_KEYS.shake]: onOff(value.shake),
+    [HEADER_KEYS.shakeSpeed]: String(value.shakeSpeed),
+    [HEADER_KEYS.fade]: onOff(value.fade),
+    [HEADER_KEYS.fadeSpeed]: String(value.fadeSpeed),
+    [HEADER_KEYS.ornament]: onOff(value.ornament),
+    [HEADER_KEYS.stickers]: value.stickers.join(','),
+    [HEADER_KEYS.stickerCustom]: value.stickerCustom,
+    [HEADER_KEYS.stickerCustom2]: value.stickerCustom2,
+    [HEADER_KEYS.stickerCustom3]: value.stickerCustom3,
+    [HEADER_KEYS.stickerCustomSize]: String(value.stickerCustomSize),
+    [HEADER_KEYS.stickerCustomSize2]: value.stickerCustomSize2 == null ? '' : String(value.stickerCustomSize2),
+    [HEADER_KEYS.stickerCustomSize3]: value.stickerCustomSize3 == null ? '' : String(value.stickerCustomSize3),
+    [HEADER_KEYS.bubble]: value.bubble,
+    [HEADER_KEYS.bubbleColor]: value.bubbleColor,
+    [HEADER_KEYS.bubbleAlpha]: String(value.bubbleAlpha),
+    [HEADER_KEYS.frameWidth]: String(value.frameWidth),
+    [HEADER_KEYS.frameColor]: value.frameColor,
+    [HEADER_KEYS.shadowOffset]: String(value.shadowOffset),
+    [HEADER_KEYS.shadowColor]: value.shadowColor,
+    [HEADER_KEYS.bgImage]: value.bgImage,
+    [HEADER_KEYS.bgOverlay]: String(value.bgOverlay),
+    [HEADER_KEYS.bgColor]: value.bgColor,
+    [HEADER_KEYS.bgFit]: value.bgFit,
+    [HEADER_KEYS.extraImage]: value.extraImage,
+    [HEADER_KEYS.extraWhere]: value.extraWhere,
+    [HEADER_KEYS.extraSize]: String(value.extraSize),
+    [HEADER_KEYS.bgMedia]: value.bgMedia,
+    [HEADER_KEYS.bgMediaType]: value.bgMediaType,
+    [HEADER_KEYS.extraMedia]: value.extraMedia,
+    [HEADER_KEYS.extraMediaType]: value.extraMediaType,
+    [HEADER_KEYS.textX]: String(value.textX),
+    [HEADER_KEYS.extraX]: value.extraX == null ? '' : String(value.extraX),
+    [HEADER_KEYS.extraY]: value.extraY == null ? '' : String(value.extraY),
+    [HEADER_KEYS.animIn]: value.animIn,
+    [HEADER_KEYS.animInMs]: String(value.animInMs),
+    [HEADER_KEYS.animInDelay]: String(value.animInDelay),
+    [HEADER_KEYS.animOut]: value.animOut,
+    [HEADER_KEYS.animOutMs]: String(value.animOutMs),
+    [HEADER_KEYS.animOutDelay]: String(value.animOutDelay),
+    [HEADER_KEYS.animLoop]: value.animLoop,
+    [HEADER_KEYS.animLoopMs]: String(value.animLoopMs),
+    [HEADER_KEYS.animLoopDelay]: String(value.animLoopDelay),
+    [HEADER_KEYS.animLoop2]: value.animLoop2,
+    [HEADER_KEYS.animLoop2Ms]: String(value.animLoop2Ms),
+    [HEADER_KEYS.animSequence]: value.animSequence.map((step) => `${step.name}:${step.ms}:${step.delay}`).join(','),
+    [HEADER_KEYS.marqueeDir]: value.marqueeDir,
+    [HEADER_KEYS.marqueeSpeed]: String(value.marqueeSpeed),
+    [HEADER_KEYS.neon]: onOff(value.neon),
+    [HEADER_KEYS.neonColor]: value.neonColor,
+    [HEADER_KEYS.shadow3d]: onOff(value.shadow3d),
+    [HEADER_KEYS.shadow3dDepth]: String(value.shadow3dDepth),
+    [HEADER_KEYS.highlight]: onOff(value.highlight),
+    [HEADER_KEYS.highlightColor]: value.highlightColor,
+    [HEADER_KEYS.blend]: String(value.blend),
+    [HEADER_KEYS.particles]: value.particles.join(','),
+    [HEADER_KEYS.particlesDensity]: value.particlesDensity,
+    [HEADER_KEYS.particlesSpeed]: String(value.particlesSpeed),
+    [HEADER_KEYS.particlesSize]: String(value.particlesSize),
+    [HEADER_KEYS.particlesColor]: value.particlesColor,
+  };
+}
+
+// لينك الخط المختار بس (خط واحد لكل تحميل، مش السبعة كلهم).
+function headerFontLink(config = {}) {
+  const font = headerFont(config.font);
+  const weights = font.weights ? `:wght@${font.weights}` : '';
+  const family = font.family.replace(/ /g, '+');
+  return `https://fonts.googleapis.com/css2?family=${family}${weights}&display=swap`;
+}
+
+// ترتيب ظهور الكلمات: كل كلمة بتاخد وقتها حسب عدد حروفها وسرعة الكتابة،
+// والموجة بتبدأ بعد ما الكتابة تخلص. كله محسوب هنا عشان المعاينة والمتجر يتفقوا بالظبط.
+function wordTimings(words, speed = HEADER_DEFAULTS.typingSpeed) {
+  const ms = intOf(speed, HEADER_LIMITS.speed, HEADER_DEFAULTS.typingSpeed);
+  let cursor = 0;
+  const rows = (Array.isArray(words) ? words : []).map((word) => {
+    const letters = Math.max(1, [...String(word)].length);
+    const typing = letters * ms;
+    const row = { letters, typing, start: cursor };
+    cursor += typing + 60;
+    return row;
+  });
+  const total = rows.length ? rows[rows.length - 1].start + rows[rows.length - 1].typing : 0;
+  return rows.map((row, index) => ({ ...row, waveStart: total + index * 180 }));
+}
+
+function typingTotal(words, speed = HEADER_DEFAULTS.typingSpeed) {
+  const timings = wordTimings(words, speed);
+  const last = timings[timings.length - 1];
+  return last ? last.start + last.typing : 0;
+}
+
+// ٦ أنماط جاهزة: كل نمط مجموعة قيم حقول (مش صورة)، والتطبيق بيحطها في الفورم ويحفظها.
+const HEADER_PRESETS = [
+  {
+    key: 'classic',
+    label: 'كلاسيكي',
+    values: { font: 'cairo', size: 24, weight: 'black', line1Color: '#ffd36a', line2Color: '#fff3c4', typing: true, typingSpeed: 90, wave: true, sparkle: true, ornament: true, stickers: [], bubble: 'none', frameWidth: 0, shadowOffset: 0 },
+  },
+  {
+    key: 'royal',
+    label: 'ملكي',
+    values: { font: 'amiri', size: 30, weight: 'black', line1Color: '#fff3c4', line2Color: '#ffd36a', typing: true, typingSpeed: 110, wave: true, sparkle: true, ornament: true, stickers: ['star', 'flourish'], bubble: 'none', frameWidth: 2, frameColor: '#ffd36a', shadowOffset: 4, shadowColor: '#000000' },
+  },
+  {
+    key: 'soft',
+    label: 'هادي',
+    values: { font: 'tajawal', size: 24, weight: 'bold', line1Color: '#12204a', line2Color: '#2a4aa8', typing: false, wave: false, sparkle: false, ornament: false, stickers: [], bubble: 'pill', bubbleColor: '#ffffff', bubbleAlpha: 90, frameWidth: 0, shadowOffset: 2, shadowColor: '#12204a' },
+  },
+  {
+    key: 'bold',
+    label: 'عريض',
+    values: { font: 'changa', size: 34, weight: 'black', italic: false, line1Color: '#ffffff', line2Color: '#ffd36a', typing: false, wave: false, sparkle: true, sparkleSpeed: 1800, shake: true, shakeSpeed: 1600, ornament: false, stickers: [], bubble: 'card', bubbleColor: '#b0285a', bubbleAlpha: 80 },
+  },
+  {
+    key: 'minimal',
+    label: 'بسيط',
+    values: { font: 'almarai', size: 22, weight: 'bold', line1Color: '#12204a', line2Color: '#6b7a99', typing: false, wave: false, sparkle: false, ornament: false, stickers: [], bubble: 'none', frameWidth: 0, shadowOffset: 0 },
+  },
+  {
+    key: 'festive',
+    label: 'احتفالي',
+    values: { font: 'reemkufi', size: 28, weight: 'black', line1Color: '#ffd36a', line2Color: '#ff9db1', typing: true, typingSpeed: 70, wave: true, waveSpeed: 2400, sparkle: true, rise: true, riseSpeed: 800, fade: false, ornament: true, stickers: ['confetti', 'star', 'sparkle'], bubble: 'ribbon', bubbleColor: '#16224a', bubbleAlpha: 70, frameWidth: 1, frameColor: '#ff9db1', shadowOffset: 3, shadowColor: '#000000' },
+  },
+];
+
+function headerPreset(key) {
+  const value = String(key == null ? '' : key).trim().toLowerCase();
+  return HEADER_PRESETS.find((preset) => preset.key === value) || null;
+}
+
+// تحذير تباين للمحرر: لو لون النص قريب من لون الخلفية، التطبيق يقدر ينبّه المالك
+// ويقترح لون أفتح أو أغمق بدل ما النص يضيع على الصورة.
+function contrastRatio(foreground, background) {
+  const lum = (hex) => {
+    const raw = String(hex || '').trim().replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(raw)) return null;
+    const parts = [0, 2, 4].map((index) => {
+      const channel = parseInt(raw.slice(index, index + 2), 16) / 255;
+      return channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2];
+  };
+  const a = lum(foreground), b = lum(background);
+  if (a == null || b == null) return null;
+  const light = Math.max(a, b), dark = Math.min(a, b);
+  return Math.round(((light + 0.05) / (dark + 0.05)) * 100) / 100;
+}
+
+/** تحذير نص عربي للمالك لو التباين ضعيف (أقل من ٣:١) مع اقتراح اللون البديل. */
+function contrastWarning(textColor, backgroundHex, field = '') {
+  const ratio = contrastRatio(textColor, backgroundHex);
+  if (ratio == null || ratio >= 3) return null;
+  const background = String(backgroundHex || '').trim().replace('#', '');
+  const dark = Number.parseInt(background || 'ffffff', 16) > 0x888888;
+  return {
+    field,
+    ratio,
+    suggest: dark ? '#12204a' : '#ffffff',
+    message: dark ? 'لون النص قريب من الخلفية. جرّب لون أغمق زي #12204a.' : 'لون النص قريب من الخلفية. جرّب لون أفتح زي #ffffff.',
+  };
+}
+
+// رسم هيدر المتجر من الإعدادات: نفس الدالة بتستخدمها الصفحة الرئيسية وكل الصفحات،
+// وبستخدمها محرر الهيدر في المعاينة — عشان اللي بيتشاف قبل الحفظ هو اللي يظهر بعد الحفظ.
+// كل الزخارف SVG محلي في الكود، ومفيش أي مكتبة أو صورة خارجية غير صورة الخلفية اللي المالك يختارها.
+
+// إزاحة وتكبير كل سطر لوحده: transform على السطر نفسه (مش إعادة تخطيط)،
+// والفاضي معناه مكانه الطبيعي و١٠٠٪. القيمة اللي بيحددها المالك بتتحول لبكسل/نسبة.
+// ملاحظة: إزاحة/تكبير كل سطر واتجاه كل سطر وملاءمة الصورة (contain) لسه مش موجودة في محرر
+// تطبيق المالك، فأي قيم قديمة ليها في الشيت بتتجاهل هنا لحد ما المحرر يدعمها.
+function applyLineBox(element, index, config) {
+  const x = config.lineX[index];
+  const y = config.lineY[index];
+  const scale = config.lineScale[index];
+  if (x == null && y == null && scale == null) return element;
+  const parts = [];
+  if (x != null || y != null) parts.push(`translate(${x == null ? 0 : x}px, ${y == null ? 0 : y}px)`);
+  if (scale != null) parts.push(`scale(${(scale / 100).toFixed(3)})`);
+  element.style.transform = parts.join(' ');
+  element.style.transformOrigin = 'center center';
+  element.classList.add('hdr-line-moved');
+  return element;
+}
+
+// اتجاه السطر: لاتيني بيتعرض شمال-يمين من غير قلب ترتيب الكلمات، وعربي يمين-شمال.
+// ده بيحل مشكلة «Rose sweets» اللي كانت بتظهر «SWEETS ROSE» جوه هيدر rtl.
+function applyDirection(element, setting, text) {
+  const dir = lineDirection(setting, text);
+  if (!dir) return element;
+  element.setAttribute('dir', dir);
+  element.classList.add(dir === 'ltr' ? 'is-ltr' : 'is-rtl');
+  return element;
+}
+
+const FONT_LINK_ID = 'store-header-font';
+const SPARK_POSITIONS = [[12, 22], [78, 16], [88, 68], [22, 74], [52, 8]];
+const STICKER_POSITIONS = [[6, 16], [86, 10], [90, 72], [8, 76], [44, 2], [68, 88]];
+
+function hexToRgba(hex, alpha) {
+  const clean = String(hex || '').replace('#', '');
+  if (clean.length !== 6) return `rgba(18, 32, 74, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function headerStyleText(config) {
+  const value = normalizeHeader(config);
+  const font = headerFont(value.font);
+  const weight = headerWeight(value.weight);
+  const alpha = Math.min(1, Math.max(0, value.bubbleAlpha / 100));
+  const overlay = Math.min(0.95, Math.max(0, value.bgOverlay / 100));
+  const parts = [
+    `--hdr-font: "${font.family}", "Noto Sans Arabic", system-ui, sans-serif`,
+    `--hdr-size: ${value.size}px`,
+    `--hdr-c2: ${value.line2Color}`,
+    `--hdr-c3: ${value.line3Color}`,
+    `--hdr-c4: ${value.line4Color}`,
+    `--hdr-c5: ${value.line5Color}`,
+    `--hdr-v-offset: ${value.vOffset}px`,
+    `--hdr-weight: ${weight.value}`,
+    `--hdr-ls: ${value.letterSpacing}px`,
+    `--hdr-op: ${value.opacity / 100}`,
+    `--hdr-bubble-bg: ${hexToRgba(value.bubbleColor, alpha)}`,
+    `--hdr-frame-w: ${value.frameWidth}px`,
+    `--hdr-frame-c: ${value.frameColor}`,
+    `--hdr-shadow: ${value.shadowOffset}px ${value.shadowOffset}px ${Math.max(2, value.shadowOffset * 2)}px ${value.shadowColor}`,
+    `--hdr-ov: ${overlay}`,
+    `--hdr-bg-color: ${value.bgColor || 'transparent'}`,
+    `--hdr-extra-size: ${value.extraSize}px`,
+    `--hdr-neon: ${value.neonColor}`,
+    `--hdr-hl: ${value.highlightColor}`,
+    `--hdr-blend: ${value.blend / 100}`,
+    `--hdr-pt-size: ${value.particlesSize}px`,
+    `--hdr-pt-color: ${value.particlesColor || 'currentColor'}`,
+    `--hdr-stk-size: ${value.stickerCustomSize}px`,
+    `--hdr-text-x: ${value.textX}px`,
+    `--hdr-bg-fit: cover`,
+  ];
+  if (value.bgImage) parts.push(`--hdr-bg-img: url("${value.bgImage}")`);
+  // خلفية وسائط (صورة/GIF): بتتحط كخلفية CSS، والفيديو ليه عنصر <video> في الكارت.
+  if (value.bgMedia && value.bgMediaType !== 'video') parts.push(`--hdr-bg-media: url("${value.bgMedia}")`);
+  // مقاسات السطور ٢–٥: بتتحط بس لو المالك حددها؛ غير كده CSS بيحسبها نسبةً من حجم السطر الأول.
+  if (value.size2 != null) parts.push(`--hdr-size2: ${value.size2}px`);
+  if (value.size3 != null) parts.push(`--hdr-size3: ${value.size3}px`);
+  if (value.size4 != null) parts.push(`--hdr-size4: ${value.size4}px`);
+  if (value.size5 != null) parts.push(`--hdr-size5: ${value.size5}px`);
+  return `${parts.join('; ')};`;
+}
+
+// لينك الخط: خط واحد بس (اللي اتختار)، وبيتحمّل مرة واحدة للصفحة.
+// لو الإعدادات رجعت للتصميم الحالي، اللينك بيتشال عشان مفيش تحميل زيادة على العميل.
+function ensureHeaderFont(doc, config = {}) {
+  if (!doc || !doc.head) return '';
+  const existing = doc.getElementById(FONT_LINK_ID);
+  const value = normalizeHeader(config);
+  if (!value.enabled) {
+    if (existing) existing.remove();
+    return '';
+  }
+  const href = headerFontLink(value);
+  if (!existing) {
+    const link = doc.createElement('link');
+    link.id = FONT_LINK_ID;
+    link.rel = 'stylesheet';
+    link.href = href;
+    doc.head.appendChild(link);
+    return href;
+  }
+  if (existing.getAttribute('href') !== href) existing.setAttribute('href', href);
+  return href;
+}
+
+// حركات الكلمة: لمعة / كتابة حرف حرف / موجة / ظهور من تحت / اهتزاز / تلاشي.
+// كل واحدة ليها سرعتها، والترتيب هنا هو ترتيب الأولوية لو أكتر من حركة بتغيّر نفس الخاصية.
+function wordAnimations(config, timing) {
+  const value = normalizeHeader(config);
+  const list = [];
+  // حركة الدخول: مرة واحدة، بمدة وتأخير من الإعدادات.
+  if (value.animIn !== 'none') {
+    list.push(`hdrIn-${value.animIn} ${value.animInMs}ms cubic-bezier(.2,.9,.25,1.05) ${value.animInDelay}ms both`);
+  }
+  // حركة الخروج: بتشتغل بعد الدخول ووقفة قصيرة، وبتلف رايحة جاية عشان الهيدر يفضل ظاهر.
+  if (value.animOut !== 'none') {
+    const start = value.animInDelay + value.animInMs + 1200 + value.animOutDelay;
+    list.push(`hdrOut-${value.animOut} ${value.animOutMs}ms ease-in-out ${start}ms infinite alternate`);
+  }
+  // لوبين ممكن يشتغلوا مع بعض.
+  // الماركي بيتحرك على صندوق النص كله (مش على كل كلمة)، فمش بيدخل في قايمة الكلمة.
+  if (value.animLoop !== 'none' && value.animLoop !== 'marquee') {
+    list.push(`hdrLoop-${value.animLoop} ${value.animLoopMs}ms ease-in-out ${value.animLoopDelay}ms infinite`);
+  }
+  if (value.animLoop2 !== 'none' && value.animLoop2 !== 'marquee') {
+    list.push(`hdrLoop-${value.animLoop2} ${value.animLoop2Ms}ms ease-in-out ${value.animLoopDelay}ms infinite`);
+  }
+  if (value.sparkle) list.push(`brandSheen ${value.sparkleSpeed}ms linear infinite`);
+  if (value.typing) list.push(`wordType ${timing.typing}ms steps(${timing.letters}) ${timing.start}ms both`);
+  if (value.rise) list.push(`hdrRise ${value.riseSpeed}ms ease-out ${timing.start}ms both`);
+  if (value.shake) list.push(`hdrShake ${value.shakeSpeed}ms ease-in-out ${timing.start}ms infinite`);
+  if (value.fade) list.push(`hdrFade ${value.fadeSpeed}ms ease-in-out ${timing.waveStart}ms infinite`);
+  if (value.wave) list.push(`seaWave ${value.waveSpeed}ms ease-in-out ${timing.waveStart}ms infinite`);
+  return list;
+}
+
+function wordSpan(doc, word, index, timing, color, className, config) {
+  const span = doc.createElement('span');
+  span.className = className;
+  span.textContent = word;
+  span.style.setProperty('--i', String(index));
+  span.style.setProperty('--n', String(timing.letters));
+  span.style.setProperty('--wc', color);
+  span.style.setProperty('--type', `${timing.typing}ms`);
+  span.style.setProperty('--td', `${timing.start}ms`);
+  span.style.setProperty('--td2', `${timing.waveStart}ms`);
+  const animations = wordAnimations(config, timing);
+  if (animations.length) span.style.animation = animations.join(', ');
+  return span;
+}
+
+function wordsOf(doc, text, colors, baseColor, config, className, animated) {
+  const words = splitWords(text);
+  const timings = wordTimings(words, config.typingSpeed);
+  return words.map((word, index) => wordSpan(
+    doc,
+    word,
+    index,
+    timings[index],
+    colorForWord(colors, baseColor, index),
+    className,
+    animated ? config : { ...config, sparkle: false, typing: false, wave: false, rise: false, shake: false, fade: false },
+  ));
+}
+
+// تسلسل الحركات: بيشغّل خطوة ورا خطوة بالترتيب وبيكرّر من الأول.
+// أسماء الحركات هي نفسها القديمة (anim_in/anim_out/anim_loop) عشان مفيش كود جديد للحركات.
+function sequenceKeyframes(name) {
+  if (HEADER_ANIM_LOOP.includes(name) && name !== 'none' && name !== 'marquee') return `hdrLoop-${name}`;
+  if (HEADER_ANIM_IN.includes(name) && name !== 'none') return `hdrIn-${name}`;
+  if (HEADER_ANIM_OUT.includes(name) && name !== 'none') return `hdrOut-${name}`;
+  return '';
+}
+
+function playSequence(element, steps) {
+  if (!element || !Array.isArray(steps) || !steps.length) return null;
+  let index = 0;
+  let timer = null;
+  let stopped = false;
+  let everConnected = false;
+  const schedule = (fn, ms) => {
+    const handle = setTimeout(fn, ms);
+    // في الاختبارات (Node) المؤقت ده مش المفروض يخلّي العملية مستنية.
+    if (handle && typeof handle.unref === 'function') handle.unref();
+    return handle;
+  };
+  const run = () => {
+    if (stopped) return;
+    // بنكمل حتى لو الكارت لسه ما اتضافش للصفحة، وبنسكت بس لما يتشال منها.
+    if (element.isConnected) everConnected = true;
+    else if (everConnected) { stopped = true; return; }
+    const step = steps[index % steps.length];
+    index += 1;
+    const frames = sequenceKeyframes(step.name);
+    if (!frames) { timer = schedule(run, 0); return; }
+    element.style.animation = 'none';
+    void element.offsetWidth; // إعادة تشغيل الحركة من الأول
+    element.style.animation = `${frames} ${step.ms}ms ease-in-out ${step.delay}ms 1 both`;
+    timer = schedule(run, step.delay + step.ms + 40);
+  };
+  run();
+  return () => { stopped = true; if (timer) clearTimeout(timer); };
+}
+
+function ornament(doc) {
+  const span = doc.createElement('span');
+  span.className = 'orn';
+  span.setAttribute('aria-hidden', 'true');
+  span.textContent = '✦';
+  return span;
+}
+
+// الزخارف حوالين النص: SVG محلي، وبيتحرك مع الموج بنفس سرعته.
+function stickerLayer(doc, config) {
+  if (!config.stickers.length) return null;
+  const layer = doc.createElement('span');
+  layer.className = 'hdr-stickers';
+  layer.setAttribute('aria-hidden', 'true');
+  if (config.wave) {
+    layer.style.animation = `seaWave ${config.waveSpeed}ms ease-in-out infinite`;
+  }
+  config.stickers.forEach((key, index) => {
+    const sticker = headerSticker(key);
+    if (!sticker) return;
+    const [left, top] = STICKER_POSITIONS[index % STICKER_POSITIONS.length];
+    const box = doc.createElement('span');
+    box.className = `hdr-sticker hdr-sticker--${sticker.key}`;
+    box.setAttribute('style', `left:${left}%;top:${top}%;animation-delay:${index * 0.4}s`);
+    box.innerHTML = `<svg viewBox="0 0 24 24" fill="${sticker.fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${sticker.path}"/></svg>`;
+    layer.appendChild(box);
+  });
+  return layer;
+}
+
+// مؤثرات متحركة فوق الهيدر (مطر/تلج/بالونات/...): عناصر خفيفة، وكلها pointer-events:none
+// فما بتعطّلش أي زرار. العدد بيتحدد من الكثافة، والسرعة والمقاس من الإعدادات.
+function particleLayer(doc, config) {
+  if (!config.particles.length) return null;
+  const count = PARTICLE_COUNTS[config.particlesDensity] || PARTICLE_COUNTS.medium;
+  const layer = doc.createElement('span');
+  layer.className = 'hdr-particles';
+  layer.setAttribute('aria-hidden', 'true');
+  config.particles.forEach((type) => {
+    for (let index = 0; index < count; index += 1) {
+      const dot = doc.createElement('i');
+      dot.className = `hdr-pt hdr-pt--${type}`;
+      const left = Math.round((index / count) * 100 + (index % 3) * 3);
+      const delay = ((index * 7) % 20) / 10;
+      const duration = Math.max(1.2, 6 - config.particlesSpeed) + ((index % 5) / 4);
+      // النجوم بتلمع في مكانها، فبنوزّعها عموديًا بدل ما تتكدّس على الحافة.
+      const top = type === 'stars' ? `top:${8 + ((index * 13) % 78)}%;` : '';
+      dot.setAttribute('style', `${top}left:${left}%;animation-delay:${delay}s;animation-duration:${duration.toFixed(2)}s;--pt-rot:${(index * 37) % 360}deg`);
+      layer.appendChild(dot);
+    }
+  });
+  return layer;
+}
+
+// ملصقات المالك المرفوعة (حتى ٣): طبقة زخرفة فوق النص، pointer-events: none،
+// ومش صورة صنف ولا رابط لصفحة صنف — مجرد ديكور بيلف مع الموج زي باقي الزخارف.
+const CUSTOM_STICKER_POSITIONS = [[4, 6], [92, 10], [88, 78]];
+
+function customStickerLayer(doc, config) {
+  const items = [
+    [config.stickerCustom, config.stickerCustomSize],
+    [config.stickerCustom2, config.stickerCustomSize2 == null ? config.stickerCustomSize : config.stickerCustomSize2],
+    [config.stickerCustom3, config.stickerCustomSize3 == null ? config.stickerCustomSize : config.stickerCustomSize3],
+  ].filter(([url]) => Boolean(url));
+  if (!items.length) return null;
+  const layer = doc.createElement('span');
+  layer.className = 'hdr-custom-stickers';
+  layer.setAttribute('aria-hidden', 'true');
+  items.forEach(([url, size], index) => {
+    const img = doc.createElement('img');
+    img.className = 'hdr-custom-sticker';
+    img.src = url;
+    img.alt = '';
+    img.setAttribute('referrerpolicy', 'no-referrer');
+    img.setAttribute('decoding', 'async');
+    img.setAttribute('loading', 'lazy');
+    const [left, top] = CUSTOM_STICKER_POSITIONS[index % CUSTOM_STICKER_POSITIONS.length];
+    img.setAttribute('style', `left:${left}%;top:${top}%;width:${size}px;height:${size}px;animation-delay:${index * 0.5}s`);
+    layer.appendChild(img);
+  });
+  return layer;
+}
+
+// خلفية فيديو: من غير صوت، بيلف لوحده، ومش بيعطّل الصفحة (preload=metadata + poster لو فيه صورة).
+function backgroundVideo(doc, config) {
+  if (!config.bgMedia || config.bgMediaType !== 'video') return null;
+  const video = doc.createElement('video');
+  video.className = 'hdr-bg-video';
+  video.src = config.bgMedia;
+  video.muted = true;
+  video.defaultMuted = true;
+  video.loop = true;
+  video.autoplay = true;
+  video.playsInline = true;
+  video.setAttribute('muted', '');
+  video.setAttribute('playsinline', '');
+  video.setAttribute('webkit-playsinline', '');
+  video.setAttribute('preload', 'metadata');
+  video.setAttribute('disablepictureinpicture', '');
+  video.setAttribute('aria-hidden', 'true');
+  video.setAttribute('tabindex', '-1');
+  if (config.bgImage) video.setAttribute('poster', config.bgImage);
+  return video;
+}
+
+// كارت الهيدر: السطر الأول (اسم المتجر) بكلمات ملوّنة، وتحته السطر التاني.
+function renderHeaderCard(doc, rawConfig = {}) {
+  const config = normalizeHeader(rawConfig);
+  const box = doc.createElement('div');
+  box.id = 'store-line';
+  box.className = 'store-line store-line--festive hdr';
+  box.classList.toggle('is-sparkle', config.sparkle);
+  box.classList.toggle('is-typing', config.typing);
+  box.classList.toggle('is-wave', config.wave);
+  box.classList.toggle('is-plain', !config.ornament);
+  box.classList.toggle('has-bg', Boolean(config.bgImage) && !config.bgMedia);
+  box.classList.toggle('bg-fit-cover', config.bgFit === 'cover');
+  box.classList.toggle('has-bg-media', Boolean(config.bgMedia) && config.bgMediaType !== 'video');
+  box.classList.toggle('has-bg-video', Boolean(config.bgMedia) && config.bgMediaType === 'video');
+  box.classList.toggle('has-bgcolor', Boolean(config.bgColor) && !config.bgImage && !config.bgMedia);
+  box.classList.toggle('is-neon', config.neon);
+  box.classList.toggle('is-3d', config.shadow3d);
+  box.classList.toggle('is-highlight', config.highlight);
+  box.classList.add(`bubble-${config.bubble}`);
+  if (config.extraImage) box.classList.add(`extra-${config.extraWhere}`);
+  if (config.extraMedia) box.classList.add(`extra-${config.extraWhere}`);
+  box.classList.add(`align-${config.align}`);
+  box.setAttribute('style', headerStyleText(config));
+  // إزاحة الكلام بقت حشو على الكارت نفسه (مش top/left على النص): الحشو بيكبّر الكارت
+  // وبيزوّد المساحة في الاتجاه اللي الكلام بيتحرك ناحيته، فالنص ما يتقطعش من أي حد.
+  const basePad = { top: 12, bottom: 12, inline: 14 };
+  if (config.vOffset > 0) box.style.paddingBottom = `${basePad.bottom + config.vOffset}px`;
+  if (config.vOffset < 0) box.style.paddingTop = `${basePad.top + Math.abs(config.vOffset)}px`;
+  if (config.textX < 0) box.style.paddingInlineStart = `${basePad.inline + Math.abs(config.textX)}px`;
+  if (config.textX > 0) box.style.paddingInlineEnd = `${basePad.inline + config.textX}px`;
+  if (config.direction === 'ltr') box.setAttribute('dir', 'ltr');
+  if (config.opacity < 100) box.classList.add('is-faded');
+
+  const video = backgroundVideo(doc, config);
+  if (video) {
+    box.appendChild(video);
+    // طبقة تعتيم فوق الفيديو عشان الكلام يفضل مقروء (نسبة التعتيم من الإعدادات).
+    const veil = doc.createElement('span');
+    veil.className = 'hdr-bg-veil';
+    veil.setAttribute('aria-hidden', 'true');
+    box.appendChild(veil);
+  }
+
+  if (config.sparkle) {
+    SPARK_POSITIONS.forEach(([left, top], index) => {
+      const spark = doc.createElement('span');
+      spark.className = 'brand-spark';
+      spark.setAttribute('aria-hidden', 'true');
+      spark.setAttribute('style', `left:${left}%;top:${top}%;animation-delay:${index * 0.6}s;animation-duration:${config.sparkleSpeed}ms`);
+      box.appendChild(spark);
+    });
+  }
+
+  const particles = particleLayer(doc, config);
+  if (particles) box.appendChild(particles);
+
+  const stickers = stickerLayer(doc, config);
+  if (stickers) box.appendChild(stickers);
+
+  const customStickers = customStickerLayer(doc, config);
+  if (customStickers) box.appendChild(customStickers);
+
+  const body = doc.createElement('span');
+  body.className = 'hdr-body';
+  // الإزاحة (رأسي/أفقي) بتتحرك بـtop/left، ولوحدها الكارت ما بيكبرش فالنص بيتقطع من الحد.
+  // عشان كده بنضيف حشو بنفس مقدار الإزاحة في الاتجاه المقابل، فالكارت بيكبر والنص بيفضل جوّه.
+
+  // صورة زيادة: لوجو أو صورة صنف، فوق النص أو جنبه (حجمها من الإعدادات).
+  // لو فيه وسائط متحركة (GIF/فيديو) هي اللي بتتعرض بدل الصورة الثابتة.
+  const extraTag = config.extraMedia
+    ? (config.extraMediaType === 'video' ? 'video' : 'img')
+    : (config.extraImage ? 'img' : null);
+  const extra = extraTag ? doc.createElement(extraTag) : null;
+  if (extra) {
+    extra.className = 'hdr-extra';
+    if (extraTag === 'video') {
+      extra.src = config.extraMedia;
+      extra.muted = true;
+      extra.defaultMuted = true;
+      extra.loop = true;
+      extra.autoplay = true;
+      extra.playsInline = true;
+      extra.setAttribute('muted', '');
+      extra.setAttribute('playsinline', '');
+      extra.setAttribute('preload', 'metadata');
+      extra.setAttribute('aria-hidden', 'true');
+    } else {
+      extra.src = config.extraMedia || config.extraImage;
+      extra.alt = '';
+    }
+    extra.setAttribute('referrerpolicy', 'no-referrer');
+    extra.setAttribute('decoding', 'async');
+  }
+  // موضع حر: لو المالك حدد إحداثيات، الصورة بتتحط في مكانها جوه الكارت مش فوق/جنب النص.
+  const extraFree = Boolean(extra) && (config.extraX != null || config.extraY != null);
+  if (extraFree) {
+    const layer = doc.createElement('span');
+    layer.className = 'hdr-extra-free';
+    layer.setAttribute('aria-hidden', 'true');
+    const x = config.extraX == null ? 50 : config.extraX;
+    const y = config.extraY == null ? 50 : config.extraY;
+    layer.setAttribute('style', `left:${x}%;top:${y}%`);
+    layer.appendChild(extra);
+    box.appendChild(layer);
+  } else if (extra && config.extraWhere === 'above') {
+    body.appendChild(extra);
+  }
+  const textBox = extra && !extraFree && config.extraWhere === 'beside' ? doc.createElement('span') : body;
+  if (textBox !== body) {
+    textBox.className = 'hdr-text';
+    body.appendChild(extra);
+    body.appendChild(textBox);
+  }
+
+  if (config.line1) {
+    const title = doc.createElement('span');
+    title.className = 'store-title';
+    if (config.ornament) title.appendChild(ornament(doc));
+    applyDirection(title, 'auto', config.line1);
+    const name = doc.createElement('span');
+    name.className = 'store-name hdr-line1';
+    wordsOf(doc, config.line1, config.line1Colors, config.line1Color, config, 'w', true)
+      .forEach((span) => name.appendChild(span));
+    title.appendChild(name);
+    if (config.ornament) title.appendChild(ornament(doc));
+    textBox.appendChild(title);
+  }
+
+  // السطور من التاني للخامس: ثابتة (من غير حركة) عشان تفضل مقروءة، وبس ألوانها ومقاسها بيتغيروا.
+  const extraLines = [
+    [config.line2, config.line2Colors, config.line2Color, 'hdr-line2', 'w2', config.line2Dir, 1],
+    [config.line3, config.line3Colors, config.line3Color, 'hdr-line3', 'w3', config.line3Dir, 2],
+    [config.line4, config.line4Colors, config.line4Color, 'hdr-line4', 'w4', config.line4Dir, 3],
+    [config.line5, config.line5Colors, config.line5Color, 'hdr-line5', 'w5', config.line5Dir, 4],
+  ];
+  extraLines.forEach(([text, colors, color, className, wordClass, dir, lineIndex]) => {
+    if (!text) return;
+    const line = doc.createElement('span');
+    line.className = className;
+    applyDirection(line, 'auto', text);
+    wordsOf(doc, text, colors, color, config, wordClass, false).forEach((span) => line.appendChild(span));
+    textBox.appendChild(line);
+  });
+
+  // تسلسل الحركات: لو موجود هو الأساس، والحركات القديمة تفضل شغالة لو مش موجود.
+  if (config.animSequence.length) {
+    playSequence(body, config.animSequence);
+  }
+  // الماركي: النص بيمشي أفقي بسرعة البكسل/ثانية المختارة.
+  const marquee = !config.animSequence.length && [config.animLoop, config.animLoop2].includes('marquee');
+  if (marquee) {
+    const duration = Math.max(1200, Math.round((390 / Math.max(10, config.marqueeSpeed)) * 1000));
+    body.style.animation = `hdrMarquee-${config.marqueeDir} ${duration}ms linear infinite`;
+  }
+  box.appendChild(body);
+  // صورة الخلفية اللي المالك بيستخدمها كلوجو: النص ما يقعدش فوقها.
+  // الصورة بتتزح ناحية بداية السطر، ومنطقة النص بتبدأ بعد عرض اللوجو الفعلي،
+  // والسطر الأول بيرسم بلونه السادة (مش جراديينت) عشان ما يبهتش على الصورة.
+  if (config.bgImage && !config.bgMedia) {
+    box.classList.add('hdr-solid-l1');
+    try {
+      const ImageCtor = doc.defaultView && doc.defaultView.Image;
+      if (ImageCtor) {
+        const probe = new ImageCtor();
+        probe.onload = function measureLogo() {
+          try {
+            const rect = box.getBoundingClientRect();
+            const aspect = probe.naturalWidth && probe.naturalHeight ? probe.naturalWidth / probe.naturalHeight : 1;
+            // اللوجو ما ياخدش أكتر من ٤٢٪ من عرض الكارت، عشان النص يبقى عنده مساحة سطر كامل.
+            const logoW = Math.max(48, Math.min(rect.width * 0.42, rect.height * aspect));
+            box.style.setProperty('--hdr-logo-w', `${Math.round(logoW)}px`);
+          } catch (error) { /* القياس اختياري، والافتراضي في CSS كفاية */ }
+        };
+        probe.src = config.bgImage;
+      }
+    } catch (error) { /* ignore */ }
+  }
+
+  return box;
+}
+
+
+
+    // نفس الكود اللي المتجر بيرسم بيه: renderHeaderCard و ensureHeaderFont من assets/js/header-render.js.
+    // مفيش نسخة تانية من الرسم هنا، الصفحة دي مجرد غلاف حوالين الدالة نفسها.
+
+
+    const stage = document.getElementById('stage');
+    const host = document.getElementById('host');
+    const note = document.getElementById('note');
+    const LIVE_SERVICE = 'https://script.google.com/macros/s/AKfycby93UxpyayDz17ykYzN3a6VRN8nj-2pi3AnBsqgd_ofhW5Gt5AXwdij_bkJIihSyiwx/exec';
+
+    let scale = 1;
+    let lastHeight = 0;
+
+    function post(type, detail) {
+      const message = Object.assign({ type }, detail || {});
+      try { parent.postMessage(message, '*'); } catch (error) { /* مش جوه iframe */ }
+      try { window.dispatchEvent(new CustomEvent(type, { detail: message })); } catch (error) { /* ignore */ }
+    }
+
+    function say(text) {
+      if (!text) { note.hidden = true; note.textContent = ''; return; }
+      note.hidden = false;
+      note.textContent = text;
+    }
+
+    // التحجيم: العرض المرجعي ٣٩٠، والباقي نسبة عليه. الطول بيتبعت للتطبيق عشان يظبط ارتفاع الـWebView.
+    function fit() {
+      const width = Math.max(120, window.innerWidth || 390);
+      scale = Math.min(1.6, Math.max(0.4, width / 390));
+      stage.style.transform = scale === 1 ? 'none' : `scale(${scale})`;
+      stage.style.transformOrigin = 'top right';
+      const height = Math.ceil(stage.getBoundingClientRect().height);
+      lastHeight = height;
+      document.body.style.height = `${height}px`;
+      return height;
+    }
+
+    // ?still=1 بيوقف حركات الدخول والخروج واللوب: مفيد للقطات وللصور المصغّرة،
+    // لأن الحركة بتترصد في أول فريم (النص لسه مختفي) فأي لقطة سريعة تطلع فاضية.
+    const STILL = new URLSearchParams(location.search).get('still') === '1';
+
+    function draw(raw, meta) {
+      let values = raw && typeof raw === 'object' && raw.header && typeof raw.header === 'object' ? raw.header : raw;
+      if (STILL && values && typeof values === 'object') {
+        values = { ...values, header_anim_in: 'none', header_anim_out: 'none', header_anim_loop: 'none', header_anim_loop2: 'none' };
+      }
+      if (!values || typeof values !== 'object') {
+        say('مفيش إعدادات هيدر جاية للمعاينة.');
+        post('hdr-rendered', { height: 0, empty: true });
+        return;
+      }
+      const config = normalizeHeader(values);
+      host.textContent = '';
+      if (!config.enabled) {
+        // نفس المتجر: من غير أي سطر فيه نص مفيش كارت خالص.
+        ensureHeaderFont(document, config);
+        say('مفيش سطر فيه نص، فالمتجر مش بيرسم هيدر.');
+        fit();
+        post('hdr-rendered', { height: 0, empty: true, scale });
+        return;
+      }
+      say('');
+      const card = renderHeaderCard(document, config);
+      host.appendChild(card);
+      ensureHeaderFont(document, config);
+      // الخط بيوصل بعد لحظة؛ إعادة القياس بعد تحميله عشان الارتفاع اللي بيتبعت يبقى مضبوط.
+      const done = () => {
+        const height = fit();
+        post('hdr-rendered', { height, scale, width: 390, lines: [config.line1, config.line2, config.line3, config.line4, config.line5].filter(Boolean).length, source: (meta && meta.source) || 'message' });
+      };
+      requestAnimationFrame(done);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(done).catch(() => {});
+      setTimeout(done, 450);
+    }
+
+    async function fromUrl(url, meta) {
+      try {
+        const response = await fetch(url, { method: 'GET' });
+        const text = await response.text();
+        const parsed = JSON.parse(text);
+        draw(parsed, meta);
+      } catch (error) {
+        say('مقدرتش أجيب الإعدادات من الرابط.');
+        post('hdr-error', { reason: 'fetch' });
+      }
+    }
+
+    function handleMessage(event) {
+      const data = event && event.data;
+      if (!data || typeof data !== 'object') return;
+      const type = String(data.type || '');
+      if (type === 'hdr-ping') { post('hdr-ready', { version: 1 }); return; }
+      if (type === 'hdr-reload' && data.url) { fromUrl(String(data.url), { source: 'message-url' }); return; }
+      if (type !== 'hdr' && type !== 'header' && type !== 'render' && type !== 'settings' && type !== 'preview') return;
+      let payload = data.settings != null ? data.settings : (data.config != null ? data.config : (data.header != null ? data.header : data.payload));
+      if (typeof payload === 'string') {
+        try { payload = JSON.parse(payload); } catch (error) { payload = null; }
+      }
+      if (!payload && data.url) { fromUrl(String(data.url), { source: 'message-url' }); return; }
+      draw(payload, { source: 'message' });
+    }
+
+    // نفس الدالة متاحة من غير postMessage كمان، لو التطبيق حب يناديها مباشرة.
+    window.renderHeaderPreview = (settings) => { draw(settings, { source: 'direct' }); return lastHeight; };
+    window.fitHeaderPreview = () => fit();
+
+    window.addEventListener('message', handleMessage);
+    window.addEventListener('resize', fit);
+
+    const params = new URLSearchParams(location.search);
+    const settingsParam = params.get('settings') || params.get('s');
+    const urlParam = params.get('url');
+    const wantLive = params.get('live') === '1' || params.get('action') === 'header.get';
+
+    window.addEventListener('load', () => {
+      fit();
+      post('hdr-ready', { version: 1, width: 390, scale });
+      if (settingsParam) {
+        try { draw(JSON.parse(settingsParam), { source: 'query' }); }
+        catch (error) { say('إعدادات الرابط مش JSON صالح.'); post('hdr-error', { reason: 'query-json' }); }
+        return;
+      }
+      if (urlParam) { fromUrl(urlParam, { source: 'query-url' }); return; }
+      if (wantLive) { fromUrl(`${LIVE_SERVICE}?action=header.get`, { source: 'live' }); }
+    });
+  
+</script>
+</body>
+</html>
