@@ -1499,6 +1499,34 @@ test('أي header_* فاضي = مسح صريح (قرار وائل): الجزيئ
   assert.equal(read.header_size2, '', 'مقاس السطر اتمسح');
   assert.equal(read.header_bg_color, '', 'لون الخلفية اتمسح');
   assert.equal(read.header_particles_color, '');
-  assert.equal(read.header_line3_color, '#fff3c4', 'لون السطر بيرجع للافتراضي');
+  assert.equal(read.header_line3_color, '', 'لون السطر رجع فاضي زي ما اتبعت (مفيش تحويل لافتراضي)');
   assert.equal(read.header_line3_colors, '');
+});
+
+test('header.get بيرجّع الفاضي زي ما هو (مفيش افتراضيات) فالتطبيق مايشوفش اختلاف كاذب', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const sent = {
+    header_line1: 'روز',
+    header_line4_color: '',
+    header_line5_color: '',
+    header_bg_media_type: '',
+    header_extra_media_type: '',
+    header_particles: '',
+    header_size2: '',
+  };
+  const saved = service.run('headerSave', { token, ...sent });
+  assert.equal(saved.ok, true, saved.error);
+  const read = service.run('headerGet', {}).header;
+  for (const key of Object.keys(sent)) {
+    assert.equal(read[key], sent[key], `${key} رجع مختلف: ${JSON.stringify(read[key])}`);
+  }
+});
+
+test('القيمة الغلط (مش فاضية) لسه بترجع للافتراضي الآمن', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('headerSave', { token, header_line1: 'روز', header_bg_media_type: 'flash', header_bubble: 'star' });
+  assert.equal(saved.header.header_bg_media_type, 'image', 'نوع غريب بيرجع image');
+  assert.equal(saved.header.header_bubble, 'none', 'فقاعة غريبة بترجع none');
 });

@@ -1777,6 +1777,16 @@ function headerValues_(params) {
     header_particles_color: headerHex_(params.header_particles_color, '')
   };
   // تحذيرات الحفظ (زي خط غير مدعوم): بترجع للمالك مع ok:true بدل ما تتجاهل بصمت.
+  // قاعدة مهمة: أي حقل جاي فاضي يفضل فاضي في الشيت — مفيش تحويل لقيمة افتراضية.
+  // السبب: تطبيق المالك بيبعت الصف كامل وبعد الحفظ بيقارن اللي رجع باللي بعت؛
+  // لو الخدمة حوّلت الفاضي لافتراضي، التطبيق يعتبره اختلاف ويعرض إنذار كاذب.
+  // الافتراضيات بقت مسؤولية الرسم (المتجر والتطبيق) مش مسؤولية التخزين.
+  for (var w = 0; w < HEADER_KEYS.length; w += 1) {
+    var fieldKey = HEADER_KEYS[w];
+    if (fieldKey === 'header_updated') continue;
+    var rawValue = params[fieldKey];
+    if (rawValue === undefined || rawValue === null || String(rawValue).trim() === '') values[fieldKey] = '';
+  }
   values.__warnings = warnings;
   return values;
 }
