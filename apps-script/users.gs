@@ -1919,8 +1919,10 @@ function headerSave(params) {
     var existing = headerRead_();
     for (var k = 0; k < HEADER_KEYS.length; k += 1) {
       var name = HEADER_KEYS[k];
-      if (name !== 'header_updated' && !Object.prototype.hasOwnProperty.call(params, name)) continue;
-      var value = name === 'header_updated' ? now : values[name];
+      var inClear = clearAll || clearList.indexOf(name) >= 0;
+      // الحقل بيتكتب لو جاي في الطلب أو لو مطلوب مسحه صريح؛ غير كده بيتساب زي ما هو.
+      if (name !== 'header_updated' && !inClear && !Object.prototype.hasOwnProperty.call(params, name)) continue;
+      var value = name === 'header_updated' ? now : (Object.prototype.hasOwnProperty.call(params, name) ? values[name] : '');
       // نص سطر أو صورة: القيمة الفاضية ما بتمسحش الموجود إلا لو الطلب قال «امسح» صريح.
       if (name !== 'header_updated' && value === '' && existing[name]) {
         var isText = name.indexOf('header_line') === 0 && !/_(color|colors|dir|x|y|scale)$/.test(name);

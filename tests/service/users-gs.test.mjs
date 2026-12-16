@@ -1417,3 +1417,36 @@ test('settings.save بحقول هيدر بس بيرفض برسالة بتقول 
   assert.equal(JSON.stringify([...result.ignored].sort()), JSON.stringify(['header_line1', 'header_line2']));
   assert.equal(service.run('headerGet', {}).header.header_line1, 'ROSE SWEETS', 'الهيدر ما اتلمسش');
 });
+
+test('header_clear لوحده كافي لمسح سطر أو صورة من غير ما تبعت الحقل فاضي', () => {
+  const service = serviceWith({
+    settings: {
+      header_line1: 'روز', header_line2: 'عام سعيد',
+      header_bg_image: 'https://drive.google.com/thumbnail?id=bg&sz=w1200',
+      header_extra_image: 'https://drive.google.com/thumbnail?id=ex&sz=w900',
+    },
+  });
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const one = service.run('headerSave', { token, header_clear: 'header_line2' });
+  assert.equal(one.header.header_line2, '', 'السطر التاني اتمسح بـheader_clear لوحده');
+  assert.equal(one.header.header_line1, 'روز', 'السطر الأول ما اتلمسش');
+  const imgs = service.run('headerSave', { token, header_clear: 'header_bg_image,header_extra_image' });
+  assert.equal(imgs.header.header_bg_image, '', 'صورة الخلفية اتمسحت');
+  assert.equal(imgs.header.header_extra_image, '', 'الصورة الزيادة اتمسحت');
+  const media = service.run('headerSave', {
+    token,
+    header_bg_media: 'https://drive.google.com/file/d/vid/preview',
+    header_bg_media_type: 'video',
+  });
+  assert.equal(media.ok, true, media.error);
+  const clearedMedia = service.run('headerSave', { token, header_clear: 'header_bg_media' });
+  assert.equal(clearedMedia.header.header_bg_media, '', 'فيديو الخلفية اتمسح');
+});
+
+test('مسح اللوجو من إعدادات المتجر: قيمة فاضية بتمسح المرجع', () => {
+  const service = serviceWith({ settings: { 'لوجو المتجر': 'https://drive.google.com/thumbnail?id=old&sz=w900' } });
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const cleared = service.run('settingsSave', { token, 'لوجو المتجر': '' });
+  assert.equal(cleared.ok, true, cleared.error);
+  assert.equal(cleared.settings['لوجو المتجر'], '', 'اللوجو اتمسح');
+});
