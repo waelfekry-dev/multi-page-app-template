@@ -930,10 +930,9 @@ function setPassword(params) {
     var user = findUser(phone);
     if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
     if (!ownerReset) {
-      // إثبات الملكية: توكن صاحب الحساب نفسه، أو كلمة السر الحالية الصحيحة.
-      var tokenOwnsAccount = Boolean(caller && caller === phone);
-      var passwordOk = verifyPassword(current, user).ok;
-      if (!tokenOwnsAccount && !passwordOk) return { ok: false, field: 'current', error: 'كلمة السر الحالية غير صحيحة.' };
+      // لازم كلمة السر الحالية دايمًا: التوكن لوحده مش إثبات كفاية،
+      // لأن أي حد ماسك الموبايل مفتوح يقدر يغيّر كلمة السر من غير ما يعرفها.
+      if (!verifyPassword(current, user).ok) return { ok: false, field: 'current', error: 'كلمة السر الحالية غير صحيحة.' };
     }
     var freshHash = newPasswordHash(next);
     user.salt = freshHash.salt;
@@ -1874,10 +1873,14 @@ function disableDevice_(deviceToken) {
 // إعدادات الإرسال من خصائص السكربت (مش في الريبو ولا في الشيت).
 // الإرسال نفسه بيتم من خدمة الإشعارات بتاعة تطبيق المالك: مسار محمي بسر،
 // فمش محتاجين مفتاح حساب خدمة ولا أي سر من Firebase عندنا.
+// مسار الإرسال بتاع خدمة إشعارات تطبيق المالك (مش سر).
+var PUSH_RELAY_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxVpb5Cibw6SRNR4TsJzCFLdfS4hJ27sE3PYoPqF397YbqXv2iTMoisQV3icUor_PQb/exec';
+
 function pushConfig() {
   var props = PropertiesService.getScriptProperties();
-  var url = String(props.getProperty('PUSH_RELAY_URL') || '').trim();
-  var secret = String(props.getProperty('PUSH_RELAY_SECRET') || '').trim();
+  var url = String(props.getProperty('PUSH_RELAY_URL') || PUSH_RELAY_URL_DEFAULT).trim();
+  // نفس السر المشترك اللي بنبعته لخدمة المالك (new.order / new.feedback).
+  var secret = String(props.getProperty('PUSH_RELAY_SECRET') || props.getProperty('OWNER_PUSH_SECRET') || '').trim();
   if (!url || !secret) {
     return { ok: false, error: 'إشعارات الموبايل مش متظبطة على السيرفر بعد.' };
   }

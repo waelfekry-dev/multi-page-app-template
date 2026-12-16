@@ -21,7 +21,7 @@ function serviceWith({ orders = [], properties = {}, relayResponses = [] } = {})
   seedOrders(service.book, orders);
   seedSettings(service.book, { delivery_fee: '20' });
   Object.entries({
-    PUSH_RELAY_URL: 'https://notify.example/send', PUSH_RELAY_SECRET: 'relay-secret',
+    OWNER_PUSH_SECRET: 'relay-secret',
     PUSH_SCAN_SECRET: 'scan-secret', ...properties,
   }).forEach(([key, value]) => service.properties.set(key, value));
   return service;
@@ -93,7 +93,7 @@ test('المسح بيبعت إشعار مرة واحدة لكل (طلب + حال
   assert.equal(second.sent, 0);
   assert.equal(second.skipped, 1, 'نفس الحالة مش بتتبعت تاني');
 
-  const relayCalls = service.fetchCalls.filter((call) => call.url.includes('notify.example'));
+  const relayCalls = service.fetchCalls.filter((call) => call.url.includes('AKfycbxVpb5Cibw6'));
   assert.equal(relayCalls.length, 1);
   const body = JSON.parse(relayCalls[0].params.payload);
   assert.deepEqual(body.tokens, ['c'.repeat(40)]);
@@ -113,7 +113,7 @@ test('تغيير الحالة لحالة تانية بيبعت إشعار جدي
   sheet.data[1][7] = 'جاهز';
   const second = service.run('pushScan', {});
   assert.equal(second.sent, 1);
-  const calls = service.fetchCalls.filter((call) => call.url.includes('notify.example'));
+  const calls = service.fetchCalls.filter((call) => call.url.includes('AKfycbxVpb5Cibw6'));
   assert.match(JSON.parse(calls[1].params.payload).title, /جاهز/);
 });
 
@@ -124,7 +124,7 @@ test('إشعار مش بيتبعت لجهاز رقم تاني', () => {
   const result = service.run('pushScan', {});
   assert.equal(result.ok, true);
   assert.equal(result.sent, 0);
-  assert.equal(service.fetchCalls.filter((call) => call.url.includes('notify.example')).length, 0);
+  assert.equal(service.fetchCalls.filter((call) => call.url.includes('AKfycbxVpb5Cibw6')).length, 0);
 });
 
 test('توكن ميت بيتوقف بدل ما يفضل يتكرر', () => {
@@ -142,7 +142,7 @@ test('توكن ميت بيتوقف بدل ما يفضل يتكرر', () => {
 });
 
 test('من غير إعدادات FCM المسح بيقول إن الإشعارات مش متظبطة', () => {
-  const service = serviceWith({ properties: { PUSH_RELAY_URL: '', PUSH_RELAY_SECRET: '' } });
+  const service = serviceWith({ properties: { OWNER_PUSH_SECRET: '' } });
   const result = service.run('pushScan', {});
   assert.equal(result.ok, false);
   assert.equal(result.code, 'push_not_configured');

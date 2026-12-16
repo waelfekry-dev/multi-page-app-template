@@ -221,7 +221,7 @@ export function loadService(options = {}) {
         return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ access_token: 'test-access-token' }) };
       }
       // مسار الإرسال (خدمة إشعارات تطبيق المالك): بيرد بالكود والجسم اللي في options.relayResponses.
-      if (target.indexOf('notify.example') >= 0) {
+      if (target.indexOf('notify.example') >= 0 || target.indexOf('AKfycbxVpb5Cibw6') >= 0) {
         const next = options.relayResponses && options.relayResponses.length
           ? options.relayResponses.shift()
           : { status: 200, body: { ok: true } };

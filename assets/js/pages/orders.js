@@ -1,5 +1,5 @@
 import { loadCustomerOrders, readOrders, readSession, signOut, writeSessionToken } from '../store.js';
-import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton } from '../ui.js';
+import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton, itemsCountLabel } from '../ui.js';
 import { applySheetData, liveSettings, prepareData } from '../data/live.js';
 
 const STATUS = {
@@ -70,7 +70,7 @@ export function renderOrders(env = {}) {
     row.dataset.orderId = order.id;
     row.innerHTML = [
       `<span class="cat-ico">${icon('box')}</span>`,
-      `<span class="grow"><span class="title">${escapeHtml(order.id)}</span><span class="muted small" style="display:block">${order.items.length} عنصر · ${order.total === null || order.total === undefined || order.priceOnConfirm ? 'السعر عند التأكيد' : price(order.total)}</span></span>`,
+      `<span class="grow"><span class="title">${escapeHtml(order.id)}</span><span class="muted small" style="display:block">${itemsCountLabel(order.items.length)} · ${order.total === null || order.total === undefined || order.priceOnConfirm ? 'السعر عند التأكيد' : price(order.total)}</span></span>`,
       `<span class="pill ${status.cls}">${status.label}</span>`,
     ].join('');
     list.appendChild(row);

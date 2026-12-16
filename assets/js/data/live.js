@@ -11,6 +11,8 @@ function escapeHtml(value) {
 }
 
 // مفتاح كاش جديد بإصدار: أي كاش قديم من نسخة بيانات القالب ما بيتقريش خالص.
+import { applyOffers } from './offers.js';
+
 const CACHE_KEY = 'demo-app:catalog-cache:v2';
 const CACHE_VERSION = 2;
 const CACHE_SOURCE = 'catalog';
@@ -172,6 +174,12 @@ export function applySheetData(data) {
   }
   state.orders = Array.isArray(data.orders) ? data.orders : [];
   state.offers = Array.isArray(data.offers) ? data.offers : [];
+  // أسعار العروض بتتحسب في الواجهة بنفس قواعد الخدمة، عشان السلة والتأكيد
+  // يعرضوا نفس الرقم اللي بيتسجل في الطلب.
+  if (state.offers.length && Array.isArray(data.items) && data.items.length > 0) {
+    const discounted = applyOffers(data.items, state.offers, Array.isArray(data.categories) ? data.categories : CATEGORIES);
+    replaceContents(ITEMS, discounted);
+  }
   state.ads = Array.isArray(data.ads) ? data.ads : [];
   state.settings = data.settings && typeof data.settings === 'object' ? { ...data.settings } : {};
   // الهيدر بيترسم قبل وصول البيانات، فلازم يتحدّث بعدها عشان اللوجو يظهر.
@@ -468,8 +476,10 @@ async function prepareFromCatalog(config, env) {
       if (Array.isArray(seeded.items) && seeded.items.length > 0 && !isDemoPayload(seeded)) {
         applySheetData(seeded);
         writeCache(seeded);
-        state.status = 'live';
-        state.message = '';
+        // نسخة النشر مش بيانات حية: لازم العميل يعرف إن الأسعار من آخر تحديث،
+        // وميحسبهاش كأنها متأكدة من الخدمة.
+        state.status = 'cached';
+        state.message = 'الأسعار دي من آخر نسخة محفوظة، ومش قادرين نحدّثها دلوقتي.';
         state.loadedAt = Date.now();
         if (!env.noRefresh) refreshInBackground(config, env);
         return dataSourceState();

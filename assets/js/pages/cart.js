@@ -122,10 +122,26 @@ export function renderCart(env = {}) {
   });
 
   const sums = totals(storage);
+  // سطر الخصم: بيظهر لو فيه صنف عليه عرض، عشان العميل يشوف إن السعر اتخصم.
+  const discountRow = doc.querySelector('#sum-discount');
+  if (discountRow) {
+    const saved = lines.reduce((sum, line) => {
+      const before = Number(line.item.oldPrice) > 0 ? Number(line.item.oldPrice) : 0;
+      if (!before || !line.priced) return sum;
+      return sum + Math.max(0, (before - Number(line.item.price)) * line.qty);
+    }, 0);
+    const rounded = Math.round(saved * 100) / 100;
+    discountRow.hidden = !(rounded > 0);
+    const valueBox = discountRow.querySelector('span:last-child');
+    if (valueBox) valueBox.textContent = `- ${price(rounded)}`;
+  }
   // أصناف من غير سعر: «المجموع» ما ينفعش يطلع ٠ ج.م كأنه سعر حقيقي.
   doc.querySelector('#sum-subtotal').textContent = sums.unpriced > 0 ? 'بيتحدد عند التأكيد' : price(sums.subtotal);
   doc.querySelector('#sum-delivery').textContent = sums.deliveryKnown ? price(sums.delivery) : 'بيتحدد عند التأكيد';
-  doc.querySelector('#sum-total').textContent = sums.known ? price(sums.total) : 'عند التأكيد';
+  // لو كل الأصناف مسعّرة والتوصيل مش متحدد: بنعرض مجموع الأصناف + «التوصيل» بدل ما نخفي الإجمالي كله.
+  doc.querySelector('#sum-total').textContent = sums.known
+    ? price(sums.total)
+    : (sums.unpriced === 0 ? `${price(sums.subtotal)} + التوصيل` : 'عند التأكيد');
   noteUnpriced(doc, sums.unpriced, '#cart-body .summary');
   renderBadges(doc, storage);
   return lines.length;

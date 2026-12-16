@@ -189,6 +189,15 @@ export function thumbStyle(category) {
 
 
 // كمية السلة بصيغة مفهومة: نص كيلو / كيلو / كيلو ونص للأصناف بالكيلو، والعدد للقطع.
+// عدد الأصناف بالعربي: ١ عنصر، ٢ عنصرين، ٣-١٠ عناصر، وأكتر من كده عنصرًا.
+export function itemsCountLabel(count) {
+  const value = Number(count) || 0;
+  if (value === 1) return 'عنصر واحد';
+  if (value === 2) return 'عنصرين';
+  if (value >= 3 && value <= 10) return `${value} عناصر`;
+  return `${value} عنصرًا`;
+}
+
 export function qtyLabel(qty, unit) {
   const value = Number(qty);
   if (unit !== 'كيلو') return String(value);

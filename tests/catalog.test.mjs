@@ -145,10 +145,13 @@ test('الكتالوج: أول فتح بيرسم من نسخة النشر فور
     return { ok: true, json: async () => PAYLOAD };
   };
   const state = await prepareData({ fetch: fetcher, seed: true, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 10 } });
-  assert.equal(state.status, 'live');
+  // نسخة النشر بتترسم فورًا لكن حالتها «محفوظة» مش «حية»: العميل لازم يعرف إن الأسعار مش متأكدة من الخدمة.
+  assert.equal(state.status, 'cached');
+  assert.match(String(state.message || ''), /آخر نسخة محفوظة/);
   assert.equal(calls[0], 'assets/data/catalog-seed.json', 'أول طلب لازم يكون نسخة النشر المحفوظة');
   assert.equal(ITEMS.length, 2, 'المنتجات ظهرت من النسخة المحفوظة');
   await pendingRefresh();
   assert.ok(calls.length >= 2, 'وبعدين بيطلب الكتالوج الحقيقي في الخلفية');
+  assert.equal(dataSourceState().status, 'live', 'بعد نجاح التحديث بتبقى حية');
   restore();
 });

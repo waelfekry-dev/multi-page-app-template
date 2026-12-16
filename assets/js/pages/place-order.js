@@ -52,7 +52,7 @@ export function renderPlaceOrder(env = {}) {
   const money = totals(storage);
   const set = (id, value) => { const el = doc.querySelector(id); if (el) el.textContent = value; };
   set('#po-delivery', money.deliveryKnown ? price(money.delivery) : 'بيتحدد عند التأكيد');
-  set('#po-total', money.known ? price(money.subtotal + money.delivery) : 'عند التأكيد');
+  set('#po-total', money.known ? price(money.subtotal + money.delivery) : (money.unpriced === 0 ? `${price(money.subtotal)} + التوصيل` : 'عند التأكيد'));
   // أصناف من غير سعر: تنبيه واضح + موافقة صريحة قبل الزرار ما يشتغل.
   renderPriceAck(doc, storage, money);
 

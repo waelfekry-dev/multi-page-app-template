@@ -1,5 +1,5 @@
 import { findOrder } from '../store.js';
-import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton } from '../ui.js';
+import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton, itemsCountLabel } from '../ui.js';
 import { prepareData } from '../data/live.js';
 import { PAYMENT_LABELS } from './checkout.js';
 
@@ -27,14 +27,15 @@ export function renderConfirmation(env = {}) {
     return null;
   }
   box.dataset.state = 'done';
-  const count = order.items.reduce((n, item) => n + item.qty, 0);
+  // عدد الأصناف مش مجموع الكميات (نص كيلو صنف واحد).
+  const count = order.items.length;
   box.innerHTML = [
     '<div class="banner ok">',
     `<span>${icon('check')}</span>`,
     `<div><div class="strong">تم تسجيل طلبك</div><div class="muted small">رقم الطلب ${escapeHtml(order.id)}</div></div>`,
     '</div>',
     '<div class="summary" style="margin-top:14px">',
-    `<div class="line"><span>عدد العناصر</span><span>${count}</span></div>`,
+    `<div class="line"><span>عدد العناصر</span><span>${itemsCountLabel(count)}</span></div>`,
     `<div class="line"><span>طريقة الدفع</span><span>${PAYMENT_LABELS[order.payment] || order.payment}</span></div>`,
     `<div class="line"><span>الاسم</span><span>${escapeHtml(order.address.name)}</span></div>`,
     `<div class="line"><span>العنوان</span><span>${escapeHtml(order.address.address)}</span></div>`,
