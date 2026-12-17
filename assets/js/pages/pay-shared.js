@@ -557,6 +557,18 @@ export function wireConfirmPay(env = {}) {
     button.setAttribute('aria-busy', 'true');
     button.textContent = 'جارٍ إرسال الطلب…';
     let result = null;
+    // رفع صورة التحويل بياخد وقت: بنقول للعميل إن الشاشة بتشتغل مش معلقة.
+    if (receipt.photo) {
+      const note = doc.querySelector('#pay-upload-note') || (() => {
+        const p = doc.createElement('p');
+        p.id = 'pay-upload-note';
+        p.className = 'muted small';
+        p.style.marginTop = '8px';
+        if (button.parentNode) button.parentNode.appendChild(p);
+        return p;
+      })();
+      note.textContent = 'بنرفع صورة التحويل… استنى لحظة، ما تقفلش الصفحة.';
+    }
     try {
       result = await submitOrder({
         document: doc,
