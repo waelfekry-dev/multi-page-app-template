@@ -6,10 +6,12 @@ import {
   HEADER_ANIM_LOOP,
   HEADER_ANIM_OUT,
   HEADER_DEFAULTS,
+  HEADER_FONTS,
   PARTICLE_COUNTS,
   colorForWord,
   headerFont,
   headerFontLink,
+  headerTextsFontLink,
   headerSticker,
   headerWeight,
   lineDirection,
@@ -58,6 +60,34 @@ function hexToRgba(hex, alpha) {
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+// طبقة النصوص الحرة: كل نص بخطه وحجمه ولونه ومحاذاته وحركته.
+export function headerTextsLayer(doc, texts = []) {
+  const box = doc.createElement('div');
+  box.className = 'hdr-texts';
+  texts.forEach((row) => {
+    const line = doc.createElement('span');
+    line.className = 'hdr-text';
+    line.dataset.animation = row.animation || 'none';
+    line.dataset.effect = row.effect || 'none';
+    line.setAttribute('dir', 'auto');
+    line.style.fontFamily = `'${(HEADER_FONTS.find((font) => font.key === row.font) || HEADER_FONTS[0]).family}', system-ui, sans-serif`;
+    line.style.fontSize = `${row.size}px`;
+    line.style.color = row.color;
+    line.style.textAlign = row.align;
+    line.style.display = 'block';
+    line.textContent = row.text;
+    if (row.effect === 'glow') line.style.textShadow = `0 0 12px ${row.color}`;
+    if (row.effect === 'shadow') line.style.textShadow = '0 3px 6px rgba(0,0,0,.45)';
+    if (row.effect === 'outline') line.style.webkitTextStroke = '1px rgba(0,0,0,.45)';
+    if (row.animation === 'wave') line.style.animation = 'hdrWave 3s ease-in-out infinite';
+    if (row.animation === 'pulse') line.style.animation = 'hdrPulse 2.2s ease-in-out infinite';
+    if (row.animation === 'slide') line.style.animation = 'hdrRise .9s ease-out both';
+    if (row.animation === 'fade') line.style.animation = 'hdrFade 1.2s ease-in both';
+    box.appendChild(line);
+  });
+  return box;
 }
 
 export function headerStyleText(config) {
@@ -116,7 +146,8 @@ export function ensureHeaderFont(doc, config = {}) {
     if (existing) existing.remove();
     return '';
   }
-  const href = headerFontLink(value);
+  // النصوص الحرة ممكن تستخدم أكتر من خط: بنحمّل خطوطها كلها.
+  const href = (value.texts && value.texts.length ? headerTextsFontLink(value.texts) : '') || headerFontLink(value);
   if (!existing) {
     const link = doc.createElement('link');
     link.id = FONT_LINK_ID;
@@ -479,7 +510,11 @@ export function renderHeaderCard(doc, rawConfig = {}) {
     body.appendChild(textBox);
   }
 
-  if (config.line1) {
+  // نصوص الهيدر الحرة: لو المالك ضاف نصوص في المحرر، هي اللي بتترسم بالترتيب
+  // وبإعداداتها، والسطور القديمة بتفضل احتياطي لما الحقل يكون فاضي.
+  if (Array.isArray(config.texts) && config.texts.length) {
+    textBox.appendChild(headerTextsLayer(doc, config.texts));
+  } else if (config.line1) {
     const title = doc.createElement('span');
     title.className = 'store-title';
     if (config.ornament) title.appendChild(ornament(doc));
@@ -494,12 +529,12 @@ export function renderHeaderCard(doc, rawConfig = {}) {
   }
 
   // السطور من التاني للخامس: ثابتة (من غير حركة) عشان تفضل مقروءة، وبس ألوانها ومقاسها بيتغيروا.
-  const extraLines = [
+  const extraLines = (!Array.isArray(config.texts) || !config.texts.length) ? [
     [config.line2, config.line2Colors, config.line2Color, 'hdr-line2', 'w2', config.line2Dir, 1],
     [config.line3, config.line3Colors, config.line3Color, 'hdr-line3', 'w3', config.line3Dir, 2],
     [config.line4, config.line4Colors, config.line4Color, 'hdr-line4', 'w4', config.line4Dir, 3],
     [config.line5, config.line5Colors, config.line5Color, 'hdr-line5', 'w5', config.line5Dir, 4],
-  ];
+  ] : [];
   extraLines.forEach(([text, colors, color, className, wordClass, dir, lineIndex]) => {
     if (!text) return;
     const line = doc.createElement('span');
@@ -522,7 +557,8 @@ export function renderHeaderCard(doc, rawConfig = {}) {
   box.appendChild(body);
   // من غير أي سطر نص: الكارت بيفضل (عشان البانر يبان) بس كتلة النص بتتشال،
   // عشان ما تسيبش حشو فاضي ولا مساحة زيادة في نص الكارت.
-  if (!config.line1 && !config.line2 && !config.line3 && !config.line4 && !config.line5 && !extra) {
+  const hasFreeTexts = Array.isArray(config.texts) && config.texts.length > 0;
+  if (!hasFreeTexts && !config.line1 && !config.line2 && !config.line3 && !config.line4 && !config.line5 && !extra) {
     body.remove();
   }
   // صورة الخلفية اللي المالك بيستخدمها كلوجو: النص ما يقعدش فوقها.

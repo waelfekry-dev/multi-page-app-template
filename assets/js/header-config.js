@@ -522,13 +522,16 @@ export function normalizeHeader(raw = {}) {
   const line3 = cleanLine(read('header_line3', 'line3'));
   const line4 = cleanLine(read('header_line4', 'line4'));
   const line5 = cleanLine(read('header_line5', 'line5'));
+  // نصوص الهيدر الحرة (header_texts): لو موجودة هي الأساس، والسطور القديمة احتياطي.
+  const texts = headerTextsOf(source);
   // الكارت بيتفعّل لو فيه نص أو صورة خلفية: المالك ممكن يسيبه بانر لوحده من غير أي سطر.
-  const hasText = Boolean(line1 || line2 || line3 || line4 || line5);
+  const hasText = Boolean(line1 || line2 || line3 || line4 || line5 || texts.length);
   const hasBackground = Boolean(safeImageUrl(read('header_bg_image', 'bgImage')) || safeMediaUrl(read('header_bg_media', 'bgMedia')));
   const direction = String(read('header_direction', 'direction') || '').trim().toLowerCase();
   const align = String(read('header_align', 'align') || '').trim().toLowerCase();
   return {
     enabled: hasText || hasBackground,
+    texts,
     line1,
     line2,
     line3,
@@ -778,6 +781,53 @@ export function headerFontLink(config = {}) {
   const weights = font.weights ? `:wght@${font.weights}` : '';
   const family = font.family.replace(/ /g, '+');
   return `https://fonts.googleapis.com/css2?family=${family}${weights}&display=swap`;
+}
+
+// نصوص الهيدر الحرة: المالك بيضيف أي عدد من النصوص وكل واحد بإعداداته.
+// بتيجي من الشيت كـJSON string في المفتاح header_texts، ولو مش موجودة أو فاضية
+// بنرجع للسطور القديمة header_line1..5 (توافق للخلف).
+export function headerTextsOf(raw = {}) {
+  let list = raw && raw.header_texts != null ? raw.header_texts : null;
+  if (typeof list === 'string') {
+    try { list = JSON.parse(list || '[]'); } catch (error) { list = null; }
+  }
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  list.forEach((row, index) => {
+    if (!row || typeof row !== 'object') return;
+    const text = String(row.text == null ? '' : row.text).trim();
+    if (!text) return;
+    const hidden = row.visible === false || row.visible === 'false' || row.visible === 0 || row.visible === '0';
+    if (hidden) return;
+    const size = Number(row.size);
+    out.push({
+      text,
+      font: headerFont(row.font || 'cairo').key,
+      size: Number.isFinite(size) && size > 0 ? Math.min(72, Math.max(10, size)) : 22,
+      color: /^#[0-9a-f]{3,8}$/i.test(String(row.color || '')) ? String(row.color) : '#ffd36a',
+      align: ['right', 'center', 'left'].includes(String(row.align || '')) ? String(row.align) : 'center',
+      animation: String(row.animation || 'none'),
+      effect: String(row.effect || 'none'),
+      order: Number.isFinite(Number(row.order)) ? Number(row.order) : index,
+    });
+  });
+  return out.sort((a, b) => a.order - b.order);
+}
+
+// لينك الخطوط المستخدمة في النصوص الحرة (خط لكل نص ظاهر، من غير تكرار).
+export function headerTextsFontLink(texts = []) {
+  const families = [];
+  texts.forEach((row) => {
+    const font = headerFont(row.font);
+    if (families.indexOf(font.family) < 0) families.push(font.family);
+  });
+  if (!families.length) return '';
+  const parts = families.map((family) => {
+    const font = HEADER_FONTS.find((row) => row.family === family) || HEADER_FONTS[0];
+    const weights = font.weights ? `:wght@${font.weights}` : '';
+    return `family=${font.family.replace(/ /g, '+')}${weights}`;
+  });
+  return `https://fonts.googleapis.com/css2?${parts.join('&')}&display=swap`;
 }
 
 // ترتيب ظهور الكلمات: كل كلمة بتاخد وقتها حسب عدد حروفها وسرعة الكتابة،

@@ -1321,3 +1321,9 @@ html.viewer-open body {
   pointer-events: none;
   cursor: not-allowed;
 }
+
+/* ===== نصوص الهيدر الحرة (header_texts) ===== */
+.hdr-texts { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.hdr-texts .hdr-text { line-height: 1.35; font-weight: 800; word-break: break-word; }
+@keyframes hdrWave { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes hdrPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
