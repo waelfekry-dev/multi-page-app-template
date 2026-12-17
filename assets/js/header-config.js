@@ -504,7 +504,27 @@ export function lineDirection(setting, text) {
 // نوع الوسائط المسموح للهيدر: صورة ثابتة أو GIF أو فيديو.
 export function mediaTypeOf(value, fallback = 'image') {
   const raw = String(value == null ? '' : value).trim().toLowerCase();
+  const aliases = { mp4: 'video', webm: 'video', mov: 'video', m4v: 'video', 'video/mp4': 'video', 'image/gif': 'gif', animated: 'gif' };
+  if (aliases[raw]) return aliases[raw];
   return ['image', 'video', 'gif'].includes(raw) ? raw : fallback;
+}
+
+// روابط درايف اللي بتتنسخ من زرار «مشاركة» بترجّع صفحة HTML مش صورة،
+// فمستحيل تظهر في <img> أو كخلفية. بنحوّلها للرابط المباشر اللي بيرجّع الملف نفسه.
+// نوع الوسائط من امتداد اللينك: .mp4/.webm/.mov = فيديو، .gif = صورة متحركة.
+export function guessTypeFromUrl(url) {
+  const raw = String(url == null ? '' : url).trim().toLowerCase();
+  if (/\.(mp4|webm|mov|m4v)(\?|#|$)/.test(raw)) return 'video';
+  if (/\.gif(\?|#|$)/.test(raw)) return 'gif';
+  if (/\.(png|jpe?g|webp|avif)(\?|#|$)/.test(raw)) return 'image';
+  return '';
+}
+
+export function directMediaUrl(url) {
+  const raw = String(url == null ? '' : url).trim();
+  const drive = raw.match(/^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([A-Za-z0-9_-]{10,})/i);
+  if (drive) return `https://drive.google.com/uc?export=view&id=${drive[1]}`;
+  return raw;
 }
 
 // توحيد الإعدادات: بتقبل مفاتيح الشيت (snake_case) أو أسماء الكود (camelCase).
@@ -615,7 +635,7 @@ export function normalizeHeader(raw = {}) {
     shadowColor: isHexColor(read('header_shadow_color', 'shadowColor'))
       ? String(read('header_shadow_color', 'shadowColor')).toLowerCase()
       : HEADER_DEFAULTS.shadowColor,
-    bgImage: safeImageUrl(read('header_bg_image', 'bgImage')),
+    bgImage: directMediaUrl(safeImageUrl(read('header_bg_image', 'bgImage'))),
     bgOverlay: intOf(read('header_bg_overlay', 'bgOverlay'), HEADER_LIMITS.bgOverlay, HEADER_DEFAULTS.bgOverlay),
     // لون خلفية الهيدر: فاضي = التدرّج الأزرق الافتراضي.
     bgColor: isHexColor(read('header_bg_color', 'bgColor')) ? String(read('header_bg_color', 'bgColor')).toLowerCase() : '',
@@ -625,8 +645,11 @@ export function normalizeHeader(raw = {}) {
     extraWhere: String(read('header_extra_where', 'extraWhere') || '').trim().toLowerCase() === 'beside' ? 'beside' : 'above',
     extraSize: intOf(read('header_extra_size', 'extraSize'), HEADER_LIMITS.extraSize, HEADER_DEFAULTS.extraSize),
     // خلفية متحركة: صورة/GIF/فيديو. لو فيه وسائط بتغلب صورة الخلفية الثابتة.
-    bgMedia: safeMediaUrl(read('header_bg_media', 'bgMedia')),
-    bgMediaType: mediaTypeOf(read('header_bg_media_type', 'bgMediaType'), HEADER_DEFAULTS.bgMediaType),
+    bgMedia: directMediaUrl(safeMediaUrl(read('header_bg_media', 'bgMedia'))),
+    bgMediaType: mediaTypeOf(
+      read('header_bg_media_type', 'bgMediaType') || guessTypeFromUrl(read('header_bg_media', 'bgMedia')),
+      HEADER_DEFAULTS.bgMediaType,
+    ),
     extraMedia: safeMediaUrl(read('header_extra_media', 'extraMedia')),
     extraMediaType: mediaTypeOf(read('header_extra_media_type', 'extraMediaType'), HEADER_DEFAULTS.extraMediaType),
     extraX: optionalSizeOf(read('header_extra_x', 'extraX'), HEADER_LIMITS.freePos),

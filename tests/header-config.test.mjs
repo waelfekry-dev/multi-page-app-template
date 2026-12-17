@@ -360,3 +360,14 @@ test('Header entry and exit duration accept 4000 ms in the render and save contr
   assert.equal(payload.header_anim_out_ms, '4000');
   assert.equal(payload.header_anim_sequence, 'slide_up:4000:0,slide_down:4000:0,pulse:3000:0');
 });
+
+test('وسائط الهيدر: mp4 بيدخل كفيديو، وروابط درايف بتتحول للرابط المباشر', async () => {
+  const { normalizeHeader, mediaTypeOf, directMediaUrl } = await import('../assets/js/header-config.js');
+  assert.equal(mediaTypeOf('mp4', 'image'), 'video');
+  assert.equal(directMediaUrl('https://drive.google.com/file/d/10Wv2gR-NpWSck2q2y2LyKOqDZE-K-cLM/view?usp=sharing'),
+    'https://drive.google.com/uc?export=view&id=10Wv2gR-NpWSck2q2y2LyKOqDZE-K-cLM');
+  const mp4 = normalizeHeader({ header_bg_media: 'https://x.test/movie.mp4', header_line1: 'أ', header_line2: 'ب' });
+  assert.equal(mp4.bgMediaType, 'video', 'mp4 من غير نوع صريح = فيديو');
+  const gif = normalizeHeader({ header_bg_media: 'https://x.test/a.gif', header_line1: 'أ', header_line2: 'ب' });
+  assert.equal(gif.bgMediaType, 'gif');
+});
