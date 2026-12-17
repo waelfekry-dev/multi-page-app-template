@@ -150,3 +150,35 @@ test('الكتالوج بيمرر مناطق التوصيل للواجهة (mapC
   assert.equal(mapped.areas.length, 1);
   assert.equal(mapped.areas[0].area, 'خورشيد');
 });
+
+/* ===== ممنوع «١٥» من الإعدادات القديمة ===== */
+
+test('الكتالوج ما قالش رأيه في المناطق: مفيش سعر توصيل من الإعدادات', async () => {
+  // كتالوج قديم من غير مفتاح areas، والإعدادات فيها سعر 15 — ده اللي كان بيطلع ١٥ لكل الناس.
+  const { applySheetData: apply } = await import('../../assets/js/data/live.js');
+  apply({ ...CATALOG, settings: { delivery: 15 } }, { fresh: false });
+  const { document, storage } = loadPage('cart.html');
+  addToCart(storage, 'k1', 2);
+  await initCart({ document, storage, load: noLoad });
+  assert.equal(document.querySelector('#sum-delivery').textContent.trim(), 'التوصيل يتحدد بالتليفون');
+  // مفيش رقم توصيل مخترع: المجموع + كلمة إن التوصيل بيتحدد.
+  assert.equal(document.querySelector('#sum-total').textContent.trim(), '20 ج.م + التوصيل');
+});
+
+test('كاش قديم من غير مناطق بيترفض بدل ما يتحسب منه توصيل غلط', async () => {
+  const { CACHE_VERSION } = await import('../../assets/js/data/live.js').catch(() => ({}));
+  const live = await import('../../assets/js/data/live.js');
+  // نحط كاش بالشكل القديم (من غير areas) ونشوف إن التطبيق ما بيعتمدش عليه
+  const store = new Map();
+  store.set('demo-app:catalog-cache:v2', JSON.stringify({ v: CACHE_VERSION || 2, source: 'catalog', at: Date.now(), data: { items: [{ id: 'k1', name: 'كنافة', price: 10 }], categories: [] } }));
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); },
+  };
+  const state = await live.prepareData({ fetch: null });
+  assert.equal(live.deliveryAreasKnown(), false, 'المناطق مش معروفة من كاش قديم');
+  assert.deepEqual(live.deliveryAreas(), []);
+  delete globalThis.localStorage;
+  assert.ok(state);
+});

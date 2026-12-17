@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const USERS_URL = process.argv[2] || '';
+// كتالوج المتجر: منه بنجيب صنف متاح ومنطقة توصيل صحيحة.
+const CATALOG_URL = 'https://script.google.com/macros/s/AKfycbwOyPUIAkYYDoHBXk7xQOrtvqbVWdb7NSmu-QSaflAN_R9t9hWDslJtEmMelJnkOLeU/exec';
 const buildArgIndex = process.argv.indexOf('--build');
 const expectedBuild = buildArgIndex > 0 ? process.argv[buildArgIndex + 1] : '';
 
@@ -107,10 +109,15 @@ try {
     rollbackHint('الفحص محتاج صنف واحد متاح على الأقل');
     process.exit(1);
   }
+  // مناطق التوصيل: لو التاب فيه مناطق، الطلب لازم يتبعت بمنطقة صحيحة.
+  const catalog = await fetch(CATALOG_URL + (CATALOG_URL.includes('?') ? '&' : '?') + 'action=public.catalog').then((r) => r.json()).catch(() => null);
+  const areas = (catalog && catalog.data && Array.isArray(catalog.data.areas)) ? catalog.data.areas : [];
+  const area = areas.length ? String(areas[0].area || '') : '';
   const order = await post({
     action: 'createOrder',
     token,
     id: orderId,
+    area,
     items: JSON.stringify([{ id: String(item.code), qty: 1 }]),
     payment: 'cod',
     customer_name: 'فحص نشر',
@@ -118,7 +125,7 @@ try {
     city: 'كفر الشيخ',
     address: 'فحص',
   });
-  if (!record('٣. إنشاء طلب', order.ok === true, order.error || `${order.id || ''} (صنف: ${item.name || item.code})`)) {
+  if (!record('٣. إنشاء طلب', order.ok === true, order.error || `${order.id || ''} (صنف: ${item.name || item.code}${area ? ` · منطقة: ${area} · توصيل: ${order.delivery}` : ''})`)) {
     rollbackHint('إنشاء الطلب مش شغال');
     process.exit(1);
   }

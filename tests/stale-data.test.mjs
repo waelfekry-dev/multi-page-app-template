@@ -57,7 +57,7 @@ test('كاش قديم فيه بيانات القالب بيتشال وما بي�
 
 test('كاش جديد فيه بيانات القالب مرفوض', async () => {
   empty();
-  const store = memStore({ 'demo-app:catalog-cache:v2': JSON.stringify({ v: 2, source: 'catalog', at: Date.now(), data: DEMO_PAYLOAD }) });
+  const store = memStore({ 'demo-app:catalog-cache:v2': JSON.stringify({ v: 3, source: 'catalog', at: Date.now(), data: DEMO_PAYLOAD }) });
   await withSession(store, async () => {
     const fetcher = async () => { throw new Error('offline'); };
     const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 10, attempts: 1 }, wait: async () => {} });
@@ -69,8 +69,8 @@ test('كاش جديد فيه بيانات القالب مرفوض', async () => 
 
 test('كاش كتالوج صحيح بيرسم فورًا والتحديث بيحصل في الخلفية', async () => {
   empty();
-  const good = { items: [{ id: '31', name: 'كنافة مكسرات', category: '3', price: null }], categories: [{ id: '3', name: 'قسم الكنافة' }], offers: [], ads: [], settings: {}, orders: [] };
-  const store = memStore({ 'demo-app:catalog-cache:v2': JSON.stringify({ v: 2, source: 'catalog', at: Date.now(), data: good }) });
+  const good = { areas: [], items: [{ id: '31', name: 'كنافة مكسرات', category: '3', price: null }], categories: [{ id: '3', name: 'قسم الكنافة' }], offers: [], ads: [], settings: {}, orders: [] };
+  const store = memStore({ 'demo-app:catalog-cache:v2': JSON.stringify({ v: 3, source: 'catalog', at: Date.now(), data: good }) });
   await withSession(store, async () => {
     let calls = 0;
     const fetcher = async () => { calls += 1; throw new Error('offline'); };
@@ -136,8 +136,8 @@ test('الشريط الأصفر: نصوص الإعلانات بترتيب order�
 
 test('التنقل بين الأقسام فوري: الكاش بيرسم من غير ما ينتظر الشبكة', async () => {
   empty();
-  const good = { items: [{ id: '31', name: 'كنافة مكسرات', category: '3', price: null }], categories: [{ id: '3', name: 'قسم الكنافة' }], offers: [], ads: [], settings: {}, orders: [] };
-  const store = memStore({ 'demo-app:catalog-cache:v2': JSON.stringify({ v: 2, source: 'catalog', at: Date.now(), data: good }) });
+  const good = { areas: [], items: [{ id: '31', name: 'كنافة مكسرات', category: '3', price: null }], categories: [{ id: '3', name: 'قسم الكنافة' }], offers: [], ads: [], settings: {}, orders: [] };
+  const store = memStore({ 'demo-app:catalog-cache:v2': JSON.stringify({ v: 3, source: 'catalog', at: Date.now(), data: good }) });
   await withSession(store, async () => {
     // طلب شبكة معلّق للأبد: لو الصفحة بتستناه، الاختبار هيعلّق ويفشل بالمهلة.
     const fetcher = () => new Promise(() => {});
@@ -158,8 +158,8 @@ test('مفيش تأخير صناعي في رسم الصفحات', async () => {
 
 test('كاش قديم (أكتر من دقيقة): بيترسم مع تنبيه وبيتحدّث في الخلفية', async () => {
   empty();
-  const good = { items: [{ id: '31', name: 'كنافة مكسرات', category: '3', price: null }], categories: [{ id: '3', name: 'قسم الكنافة' }], offers: [], ads: [], settings: {}, orders: [] };
-  const store = memStore({ 'demo-app:catalog-cache:v2': JSON.stringify({ v: 2, source: 'catalog', at: Date.now() - 5 * 60 * 1000, data: good }) });
+  const good = { areas: [], items: [{ id: '31', name: 'كنافة مكسرات', category: '3', price: null }], categories: [{ id: '3', name: 'قسم الكنافة' }], offers: [], ads: [], settings: {}, orders: [] };
+  const store = memStore({ 'demo-app:catalog-cache:v2': JSON.stringify({ v: 3, source: 'catalog', at: Date.now() - 5 * 60 * 1000, data: good }) });
   await withSession(store, async () => {
     let calls = 0;
     const fetcher = async () => { calls += 1; throw new Error('offline'); };
@@ -179,7 +179,7 @@ test('الكتالوج: بانر «بيانات محفوظة» ما يظهرش �
   const { loadPage } = await import('./helpers/dom.mjs');
   const store = loadPage('index.html').storage;
   const payload = { ok: true, data: { items: [{ code: '1', name: 'إكلير', category: '1', price: '' }], categories: [{ code: '1', name: 'شرقي' }], offers: [], ads: [], settings: {} } };
-  store.setItem('demo-app:catalog-cache:v2', JSON.stringify({ v: 2, source: 'catalog', at: Date.now() - 2 * 60 * 60 * 1000, data: payload.data }));
+  store.setItem('demo-app:catalog-cache:v2', JSON.stringify({ v: 3, source: 'catalog', at: Date.now() - 2 * 60 * 60 * 1000, data: payload.data }));
   const fetcher = async () => ({ ok: true, json: async () => payload });
   const state = await prepareData({ fetch: fetcher, seed: false, dataConfig: { catalog: 'https://example.test/exec', cacheMinutes: 10 } });
   assert.equal(state.status, 'live', 'النسخة القديمة بتتعرض كأنها حية والتحذير مايظهرش');

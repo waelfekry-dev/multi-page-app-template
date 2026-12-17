@@ -178,7 +178,7 @@ function handle(e, params) {
 var ORDERS_SHEET = 'الطلبات';
 var ORDER_HEADERS = ['الكود', 'التاريخ', 'اسم العميل', 'هاتف العميل', 'المدينة', 'العنوان', 'الدفع', 'الحالة',
   'كود الصنف', 'اسم الصنف', 'سعر الصنف', 'الكمية', 'هاتف المندوب', 'اسم المندوب', 'خط سير المندوب',
-  'رقم التحويل', 'رابط الإيصال', 'هاتف الحساب', 'المنطقة'];
+  'رقم التحويل', 'رابط الإيصال', 'هاتف الحساب', 'المنطقة', 'التوصيل', 'الإجمالي'];
 // تاب مناطق التوصيل: area | price | active | order
 var AREAS_SHEET = 'مناطق التوصيل';
 var MAX_ORDER_LINES = 40;
@@ -518,6 +518,9 @@ function createOrder(params) {
       if (cols.map.receipt >= 0) cells[cols.map.receipt] = cellText(receipt.url || '');
       if (cols.map.account >= 0) cells[cols.map.account] = cellText(account);
       if (cols.map.area >= 0) cells[cols.map.area] = cellText(areaPick.area || '');
+      // سعر التوصيل والإجمالي بيتخزنوا مع الطلب نفسه: أي شاشة بعد كده تقرأ الرقم اللي اتحسب فعلًا.
+      if (cols.map.delivery >= 0) cells[cols.map.delivery] = areaPick.price === null ? '' : areaPick.price;
+      if (cols.map.total >= 0) cells[cols.map.total] = orderTotalOf(subtotal, unpriced, areaPick.price);
       return cells;
     });
     var range = tab.getRange(tab.getLastRow() + 1, 1, values.length, width);
@@ -693,6 +696,8 @@ function orderColumns(tab) {
       receipt: columnIndex(header, ['رابط الإيصال', 'receipt_url']),
       account: columnIndex(header, ['هاتف الحساب', 'account_phone']),
       area: columnIndex(header, ['المنطقة', 'area']),
+      delivery: columnIndex(header, ['التوصيل', 'delivery']),
+      total: columnIndex(header, ['الإجمالي', 'total']),
     },
   };
 }
@@ -2243,6 +2248,10 @@ function myOrders(params) {
     if (!byId[id]) {
       byId[id] = {
         id: id, createdAt: String(row[map.created] || ''), status: normalizeStatus(row[map.status]),
+        // المنطقة وسعر التوصيل والإجمالي اللي اتسجلوا مع الطلب وقت إنشائه.
+        area: map.area >= 0 ? String(row[map.area] || '').trim() : '',
+        storedDelivery: map.delivery >= 0 ? parseMoney(row[map.delivery]) : null,
+        storedTotal: map.total >= 0 ? parseMoney(row[map.total]) : null,
         payment: String(row[map.payment] || 'cash'),
         address: { name: String(row[map.name] || ''), phone: rowPhone, city: String(row[map.city] || ''), address: String(row[map.address] || '') },
         driverPhone: map.driver >= 0 ? String(row[map.driver] || '').replace(/[^0-9+]/g, '') : '',
@@ -2265,11 +2274,19 @@ function myOrders(params) {
   var list = Object.keys(byId).map(function (id) {
     var order = byId[id];
     var priceOnConfirm = order.unpriced > 0;
-    order.delivery = fee;
-    order.deliveryKnown = fee !== null;
+    // الأولوية للرقم المسجل مع الطلب؛ الطلبات القديمة اللي اتسجلت قبل كده بترجع لسعر الإعدادات.
+    var stored = order.storedDelivery;
+    order.delivery = stored === null || stored === undefined ? fee : stored;
+    order.deliveryKnown = order.delivery !== null && order.delivery !== undefined;
     order.priceOnConfirm = priceOnConfirm;
-    order.total = priceOnConfirm || fee === null ? null : Math.round((order.subtotal + fee) * 100) / 100;
+    if (order.storedTotal !== null && order.storedTotal !== undefined && !priceOnConfirm) {
+      order.total = order.storedTotal;
+    } else {
+      order.total = priceOnConfirm || !order.deliveryKnown ? null : Math.round((order.subtotal + order.delivery) * 100) / 100;
+    }
     delete order.unpriced;
+    delete order.storedDelivery;
+    delete order.storedTotal;
     return order;
   });
   // الأحدث الأول.

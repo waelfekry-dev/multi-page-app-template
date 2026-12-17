@@ -2,7 +2,7 @@ import { CATEGORIES, findCategory } from '../data/categories.js';
 import { findItem } from '../data/items.js';
 import { readCart, removeFromCart, readSession, setLineQty } from '../store.js';
 import { boot, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, safeImageUrl, showSkeleton, hideSkeleton, thumbStyle, toast, emptyState } from '../ui.js';
-import { deliveryAreas, prepareData, storeInfo } from '../data/live.js';
+import { deliveryAreas, deliveryAreasKnown, prepareData, storeInfo } from '../data/live.js';
 import { chooseArea, deliveryFor, readChosenArea } from '../data/areas.js';
 
 // الاحتياطي لو «سعر التوصيل» مش متظبط في الإعدادات.
@@ -15,7 +15,10 @@ export function deliveryFee(storage) {
     const picked = deliveryFor(areas, storage);
     return picked.known ? picked.price : null;
   }
-  // مفيش مناطق: بنرجع للسعر القديم من الإعدادات (فاضي عند وائل) وإلا مفيش رقم خالص.
+  // المناطق لسه ما وصلتش (كاش قديم أو الكتالوج ما حمّلش): ممنوع رقم من عندنا،
+  // لأن سعر الإعدادات القديم كان بيطلع ١٥ لكل الناس.
+  if (!deliveryAreasKnown()) return null;
+  // الكتالوج قال صريح إن مفيش مناطق: بنرجع لسعر الإعدادات القديم.
   const fee = Number(storeInfo().delivery);
   return Number.isFinite(fee) && fee > 0 ? fee : null;
 }

@@ -17,7 +17,7 @@ import { normalizeAreas } from './areas.js';
 import { clearHeaderCache } from './header.js';
 
 const CACHE_KEY = 'demo-app:catalog-cache:v2';
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 3;
 const CACHE_SOURCE = 'catalog';
 const LEGACY_CACHE_KEYS = ['demo-app:sheet-cache', 'demo-app:catalog-cache', 'demo-app:catalog-cache:v1'];
 // نسخة كتالوج محفوظة مع كل نشر: أول فتح من غير كاش بيرسم منها فورًا (بدل 4 ثواني شاشة فاضية)
@@ -62,6 +62,9 @@ const state = {
   refreshPromise: null,
   offers: [],
   areas: [],
+  // الكتالوج اللي وصل بيقول إن مفيش مناطق، ولا لسه ما وصلش كتالوج فيه مناطق؟
+  // الافتراضي: مفيش مناطق (متجر مش متظبط) لحد ما كتالوج يقول غير كده.
+  areasKnown: true,
   ads: [],
   settings: {},
   status: 'demo',
@@ -76,6 +79,11 @@ const state = {
 
 export function dataSourceState() {
   return { ...state };
+}
+
+// هل الكتالوج اللي في الإيد قال رأيه في المناطق؟ (كاش قديم من غير مناطق = لأ)
+export function deliveryAreasKnown() {
+  return Boolean(state.areasKnown);
 }
 
 export function deliveryAreas() {
@@ -185,7 +193,9 @@ function replaceContents(target, next) {
   return target;
 }
 
-export function applySheetData(data) {
+// fresh=false: بيانات جاية من الكاش أو من نسخة النشر القديمة، فمفتاح areas ممكن يكون ناقص.
+export function applySheetData(data, options = {}) {
+  const fresh = options.fresh !== false;
   if (Array.isArray(data.items) && data.items.length > 0) state.hasData = true;
   if (Array.isArray(data.categories) && data.categories.length > 0) {
     replaceContents(CATEGORIES, data.categories);
@@ -196,7 +206,11 @@ export function applySheetData(data) {
   state.orders = Array.isArray(data.orders) ? data.orders : [];
   state.offers = Array.isArray(data.offers) ? data.offers : [];
   // مناطق التوصيل: الليستة اللي العميل بيختار منها، والسعر بيتحسب منها على الخادم.
-  state.areas = normalizeAreas(data.areas || (data.settings && data.settings.areas));
+  const areasRaw = Array.isArray(data.areas) ? data.areas : (Array.isArray(data.settings && data.settings.areas) ? data.settings.areas : null);
+  // رد طازة من الخدمة من غير مفتاح areas = مفيش مناطق فعلًا.
+  // كاش/نسخة نشر من غير المفتاح = معلومات ناقصة، وممنوع نحسب منها توصيل.
+  state.areasKnown = areasRaw !== null || fresh;
+  state.areas = normalizeAreas(areasRaw || []);
   // أسعار العروض بتتحسب في الواجهة بنفس قواعد الخدمة، عشان السلة والتأكيد
   // يعرضوا نفس الرقم اللي بيتسجل في الطلب.
   if (state.offers.length && Array.isArray(data.items) && data.items.length > 0) {
@@ -247,6 +261,11 @@ function readCacheEntry(minutes) {
     if (!cached || !cached.at) return null;
     if (cached.v !== CACHE_VERSION || cached.source !== CACHE_SOURCE) return null;
     if (!Array.isArray(cached.data?.items) || cached.data.items.length === 0) return null;
+    // كاش من نسخة قديمة ما كانتش بتقرا مناطق التوصيل: بنرميه بدل ما نحسب توصيل غلط.
+    if (!Array.isArray(cached.data?.areas)) {
+      store.removeItem(CACHE_KEY);
+      return null;
+    }
     if (isDemoPayload(cached.data)) {
       store.removeItem(CACHE_KEY);
       return null;
@@ -268,6 +287,11 @@ function readCache(minutes) {
     if (!cached || !cached.at) return null;
     if (cached.v !== CACHE_VERSION || cached.source !== CACHE_SOURCE) return null;
     if (!Array.isArray(cached.data?.items) || cached.data.items.length === 0) return null;
+    // كاش من نسخة قديمة ما كانتش بتقرا مناطق التوصيل: بنرميه بدل ما نحسب توصيل غلط.
+    if (!Array.isArray(cached.data?.areas)) {
+      store.removeItem(CACHE_KEY);
+      return null;
+    }
     if (isDemoPayload(cached.data)) {
       store.removeItem(CACHE_KEY);
       return null;
@@ -363,7 +387,7 @@ async function prepareDataInner(env = {}) {
   } catch (error) {
     const cached = readCache(config.cacheMinutes);
     if (cached) {
-      applySheetData(cached);
+      applySheetData(cached, { fresh: false });
       state.status = 'cached';
       state.message = error instanceof SheetError ? error.message : 'تعذر تحديث بيانات المتجر.';
       state.loadedAt = Date.now();
@@ -552,7 +576,7 @@ async function prepareFromCatalog(config, env) {
   const fresh = readCacheEntry(config.cacheMinutes);
   const entry = fresh || readCacheEntry(Infinity);
   if (entry) {
-    applySheetData(entry.data);
+    applySheetData(entry.data, { fresh: false });
     // نسخة قديمة شوية مش مشكلة: بنعرضها كأنها حية وبنحدّث في الخلفية.
     // التحذير بيظهر بس لو التحديث فشل فعلًا (شوف refreshInBackground).
     state.status = 'live';
@@ -569,7 +593,7 @@ async function prepareFromCatalog(config, env) {
     try {
       const seeded = mapCatalog(seed);
       if (Array.isArray(seeded.items) && seeded.items.length > 0 && !isDemoPayload(seeded)) {
-        applySheetData(seeded);
+        applySheetData(seeded, { fresh: false });
         writeCache(seeded);
         // نسخة النشر بترسم أول لحظة، والحالة تفضل «بيتحمّل» لحد ما التحديث يخلص.
         // الشريط مايظهرش غير لو التحديث فشل فعلًا (ساعتها الكلام عن نسخة محفوظة صح).

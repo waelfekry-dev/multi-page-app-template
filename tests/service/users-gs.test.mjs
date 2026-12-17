@@ -1569,3 +1569,77 @@ test('Header entry and exit durations survive save and fresh read at 4000 ms', (
   assert.equal(read.header_anim_loop_ms, '5000');
   assert.equal(read.header_anim_sequence, 'slide_up:4000:0,slide_down:4000:0,pulse:3000:0');
 });
+
+
+/* ===== مناطق التوصيل: قراءة التاب والتحقق من المنطقة ===== */
+
+function seedAreas(book, rows, header = ['area', 'price', 'active', 'order']) {
+  return book.seed('مناطق التوصيل', [header].concat(rows));
+}
+
+test('من غير تاب مناطق: التوصيل بيسيب السلوك القديم (سعر الإعدادات)', () => {
+  const service = serviceWith();
+  const token = tokenFor(service);
+  const result = service.run('createOrder', { id: 'R-AREA0001', token, items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.delivery, 20);
+  assert.equal(result.area, '');
+});
+
+test('منطقة فاضية أو غلط أو موقوفة: الطلب بيترفض ومش بيتسجل', () => {
+  const service = serviceWith();
+  seedAreas(service.book, [['كفر الشيخ', '25', 'مفعّل', '1'], ['دسوق', '40', 'موقوف', '2']]);
+  const token = tokenFor(service);
+  const empty = service.run('createOrder', { id: 'R-AREA0002', token, items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  assert.equal(empty.ok, false);
+  assert.equal(empty.code, 'area');
+  assert.equal(empty.error, 'اختار منطقة توصيل صحيحة');
+  const wrong = service.run('createOrder', { id: 'R-AREA0003', token, area: 'دسوق', items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  assert.equal(wrong.ok, false);
+  assert.equal(wrong.code, 'area');
+  assert.equal(ordersRows(service).length, 0);
+});
+
+test('منطقة صحيحة: التوصيل من سعر المنطقة والمنطقة بتتكتب في الصف', () => {
+  const service = serviceWith();
+  seedAreas(service.book, [['كفر الشيخ', '25', 'مفعّل', '1'], ['دسوق', '40', 'مفعّل', '2']]);
+  const token = tokenFor(service);
+  const result = service.run('createOrder', { id: 'R-AREA0005', token, area: 'دسوق', items: JSON.stringify([{ id: '1', qty: 2 }]) });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.delivery, 40);
+  assert.equal(result.total, result.subtotal + 40);
+  const [row] = ordersRows(service);
+  assert.equal(row['المنطقة'], 'دسوق');
+});
+
+/* ===== المنطقة والتوصيل بيتخزنوا مع الطلب ===== */
+
+
+test('الطلب بمنطقة: التوصيل والإجمالي والمنطقة بترجع زي ما اتسجلت في myOrders', () => {
+  const service = serviceWith();
+  seedAreas(service.book, [['الطويله', '30', 'on', '1']]);
+  const token = tokenFor(service);
+  const created = service.run('createOrder', { id: 'R-AREA1001', token, area: 'الطويله', items: JSON.stringify([{ id: '1', qty: 2 }]) });
+  assert.equal(created.ok, true, created.error);
+  assert.equal(created.delivery, 30);
+  const [row] = ordersRows(service);
+  assert.equal(row['المنطقة'], 'الطويله');
+  assert.equal(Number(row['التوصيل']), 30);
+  assert.equal(Number(row['الإجمالي']), created.total);
+  const mine = service.run('myOrders', { token });
+  const order = mine.orders.find((row2) => row2.id === 'R-AREA1001');
+  assert.equal(order.area, 'الطويله');
+  assert.equal(order.delivery, 30);
+  assert.equal(order.total, created.total, 'الإجمالي في طلباتي = الإجمالي اللي اتحسب');
+  assert.equal(order.total, order.subtotal + 30);
+});
+
+test('طلب قديم من غير عمود التوصيل: بيرجع لسعر الإعدادات بدل ما يطلع صفر', () => {
+  const service = serviceWith();
+  const token = tokenFor(service);
+  service.run('createOrder', { id: 'R-OLD00001', token, items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  const mine = service.run('myOrders', { token });
+  const order = mine.orders.find((row) => row.id === 'R-OLD00001');
+  assert.equal(order.delivery, 20, 'سعر الإعدادات');
+  assert.equal(order.total, order.subtotal + 20);
+});
