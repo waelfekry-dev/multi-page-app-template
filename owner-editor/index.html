@@ -410,34 +410,66 @@ function panelFont() {
   panel.appendChild(al);
 }
 var SWATCHES = ['#ffffff', '#ffd36a', '#111111', '#E91E63', '#1e6bff', '#0fb9b1', '#39ff14', '#ff7a00', '#8e44ad'];
+function hsl2hex(hh, ss, ll) {
+  var c = (1 - Math.abs(2 * ll - 1)) * ss, x = c * (1 - Math.abs(((hh / 60) % 2) - 1)), m = ll - c / 2;
+  var r = 0, g = 0, b = 0;
+  if (hh < 60) { r = c; g = x; } else if (hh < 120) { r = x; g = c; } else if (hh < 180) { g = c; b = x; }
+  else if (hh < 240) { g = x; b = c; } else if (hh < 300) { r = x; b = c; } else { r = c; b = x; }
+  function h2(v) { var n = Math.round((v + m) * 255); return ('0' + Math.max(0, Math.min(255, n)).toString(16)).slice(-2); }
+  return '#' + h2(r) + h2(g) + h2(b);
+}
 function panelColor() {
   panel.innerHTML = '';
   var o = selText();
-  panel.appendChild(h('h4', {}, 'لون النص'));
-  var wheel = h('input', { type: 'color', value: (o && typeof o.fill === 'string') ? o.fill : '#ffd36a' });
-  wheel.style.cssText = 'width:56px;height:40px;border:0;background:transparent';
-  wheel.oninput = function () { var t = needText(); if (!t) return; t.set('fill', wheel.value); live('اللون ' + wheel.value); };
-  panel.appendChild(row(wheel));
+  panel.appendChild(h('h4', {}, 'عجلة الألوان — دوس في أي مكان'));
+  var wheel = h('div', {});
+  wheel.style.cssText = 'position:relative;width:150px;height:150px;border-radius:75px;margin:2px auto;background:conic-gradient(#ff0000,#ffff00,#00ff00,#00ffff,#0000ff,#ff00ff,#ff0000);touch-action:none';
+  var inner = h('div', {});
+  inner.style.cssText = 'position:absolute;inset:0;border-radius:75px;background:radial-gradient(circle,#fff 0%,rgba(255,255,255,0.85) 35%,rgba(255,255,255,0) 72%)';
+  var dot = h('div', {});
+  dot.style.cssText = 'position:absolute;width:18px;height:18px;border-radius:9px;border:2px solid #fff;box-shadow:0 0 3px #000;transform:translate(-9px,-9px);pointer-events:none;left:75px;top:75px';
+  wheel.appendChild(inner); wheel.appendChild(dot);
+  var light = h('input', { type: 'range', min: '10', max: '95', value: '55' });
+  var lightVal = h('span', { class: 'hintline' }, 'إضاءة ' + light.value + '%');
+  function pick(ev) {
+    var r = wheel.getBoundingClientRect();
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var dx = ev.clientX - cx, dy = ev.clientY - cy;
+    var rad = Math.min(1, Math.sqrt(dx * dx + dy * dy) / (r.width / 2));
+    var ang = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+    var hex = hsl2hex(ang, rad, Number(light.value) / 100);
+    dot.style.left = (75 + dx) + 'px'; dot.style.top = (75 + dy) + 'px'; dot.style.background = hex;
+    var t = needText(); if (!t) return;
+    t.set('fill', hex); live('اللون \u202A' + hex + '\u202C');
+  }
+  wheel.addEventListener('pointerdown', function (ev) { pick(ev); wheel.setPointerCapture(ev.pointerId); });
+  wheel.addEventListener('pointermove', function (ev) { if (ev.buttons) pick(ev); });
+  panel.appendChild(wheel);
+  light.oninput = function () { lightVal.textContent = 'إضاءة ' + light.value + '%'; };
+  panel.appendChild(light); panel.appendChild(lightVal);
+
+  panel.appendChild(h('h4', {}, 'ألوان جاهزة'));
   var sw = h('div', { class: 'row' });
   SWATCHES.forEach(function (c) {
     var b = h('div', { class: 'sw' }); b.style.background = c;
-    b.onclick = function () { var t = needText(); if (!t) return; t.set('fill', c); live('اللون ' + c); };
+    b.onclick = function () { var t = needText(); if (!t) return; t.set('fill', c); live('اللون \u202A' + c + '\u202C'); };
     sw.appendChild(b);
   });
-  panel.appendChild(h('h4', {}, 'ألوان جاهزة'));
   panel.appendChild(sw);
+
   var op = h('input', { type: 'range', min: '5', max: '100', value: String(Math.round((o ? (o.opacity == null ? 1 : o.opacity) : 1) * 100)) });
-  var opv = h('span', { class: 'hintline' }, op.value + '%');
-  op.oninput = function () { var t = needText(); if (!t) return; t.set('opacity', Number(op.value) / 100); opv.textContent = op.value + '%'; live('شفافية ' + op.value + '%'); };
+  var opv = h('span', { class: 'hintline' }, 'شفافية ' + op.value + '%');
+  op.oninput = function () { var t = needText(); if (!t) return; t.set('opacity', Number(op.value) / 100); opv.textContent = 'شفافية ' + op.value + '%'; live('شفافية ' + op.value + '%'); };
   panel.appendChild(h('h4', {}, 'الشفافية'));
   panel.appendChild(op); panel.appendChild(opv);
+
   var g1 = h('input', { type: 'color', value: '#ffd36a' }); g1.style.cssText = 'width:44px;height:34px;border:0';
   var g2 = h('input', { type: 'color', value: '#E91E63' }); g2.style.cssText = 'width:44px;height:34px;border:0';
-  var apply = h('button', { class: 'chip' }, 'تدرج');
+  var apply = h('button', { class: 'chip' }, 'طبّق التدرج');
   apply.onclick = function () {
     var t = needText(); if (!t) return;
-    var g = new fabric.Gradient({ type: 'linear', coords: { x1: 0, y1: 0, x2: t.width, y2: 0 }, colorStops: [{ offset: 0, color: g1.value }, { offset: 1, color: g2.value }] });
-    t.set('fill', g); live('تدرج على النص');
+    t.set('fill', new fabric.Gradient({ type: 'linear', coords: { x1: 0, y1: 0, x2: t.width, y2: 0 }, colorStops: [{ offset: 0, color: g1.value }, { offset: 1, color: g2.value }] }));
+    live('تدرج على النص');
   };
   panel.appendChild(h('h4', {}, 'تدرج لونين'));
   panel.appendChild(row(g1, g2, apply));
