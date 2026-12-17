@@ -73,3 +73,18 @@ test('ملف الإصدار المنشور مطابق للمصدر الوحيد 
   assert.equal(published.releasedAt, APP.releasedAt);
   assert.deepEqual(published.notes, APP.releaseNotes);
 });
+
+test('زرار التحديث: رد ظاهر فورًا، وبديل «إعادة تحميل» لو الصفحة ما اتغيّرتش', async () => {
+  const { dom, document } = loadPage('release.html');
+  const result = await applyUpdate(document, { reload: () => {} });
+  assert.equal(result.ok, true);
+  const status = document.querySelector('#rel-status');
+  assert.ok(status, 'فيه سطر حالة ظاهر على الشاشة');
+  assert.equal(status.hidden, false);
+  assert.match(status.textContent, /بنحدّث|التحديث/);
+  const fallback = document.querySelector('#rel-reload');
+  assert.ok(fallback, 'زرار «إعادة تحميل بعد مسح الكاش» موجود');
+  assert.equal(fallback.hidden, false);
+  assert.match(fallback.textContent, /إعادة تحميل/);
+  assert.equal(document.querySelector('#rel-update').disabled, true, 'الزرار بيتقفل لحد ما يخلص');
+});
