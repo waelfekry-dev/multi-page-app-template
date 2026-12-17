@@ -1,5 +1,5 @@
 import { CATEGORIES, ITEMS, searchItems } from '../data/catalog.js';
-import { boot, emptyState, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
+import { boot, emptyState, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, toArabicDigits, wireCardActions } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
 export function runSearch(env = {}) {
@@ -15,7 +15,7 @@ export function runSearch(env = {}) {
     grid.appendChild(emptyState(doc, { ico: 'search', title: 'مفيش نتائج بالكود أو الاسم ده', text: 'جرّب كود الصنف أو جزء من اسمه، أو تصفح التصنيفات.' }));
   }
   const counter = doc.querySelector('#results-count');
-  if (counter) counter.textContent = String(cards);
+  if (counter) counter.textContent = toArabicDigits(cards);
   const title = doc.querySelector('#results-title');
   if (title) title.textContent = query.trim() ? `نتائج البحث عن «${query.trim()}»` : 'كل العناصر';
   return cards;

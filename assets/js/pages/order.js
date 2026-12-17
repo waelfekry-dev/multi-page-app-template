@@ -1,12 +1,21 @@
 import { findOrder, loadCustomerOrder, readSession, readSessionToken, signOut, updateOrder, writeSessionToken } from '../store.js';
 import { deliverOrderRequest } from '../data/users-api.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton, qtyLabel } from '../ui.js';
+import { findItem } from '../data/catalog.js';
 import { prepareData } from '../data/live.js';
 import { PAYMENT_LABELS } from './checkout.js';
 
 import { ORDER_STEPS, orderStatus } from '../data/order-status.js';
 
 // لينك واتساب للمندوب: 01xxxxxxxxx يتحول لصيغة دولية من غير أي نص جاهز.
+// الوحدة من الطلب نفسه، ولو مش متخزنة (طلبات قديمة) بنجيبها من الكتالوج بنفس الكود.
+function unitOf(item) {
+  const stored = item && item.unit ? String(item.unit) : '';
+  if (stored) return stored;
+  const fromCatalog = findItem(item && item.id);
+  return fromCatalog && fromCatalog.unit ? String(fromCatalog.unit) : '';
+}
+
 export function whatsappHref(phone) {
   const digits = String(phone || '').replace(/[^0-9]/g, '');
   if (!digits) return '';
@@ -64,7 +73,7 @@ export function renderOrder(env = {}) {
   box.innerHTML = [
     `<div class="row-between"><h2>${escapeHtml(order.code || order.id)}</h2><span class="pill ${status.cls}">${status.label}</span></div>`,
     '<div class="summary" style="margin-top:14px">',
-    ...order.items.map((item) => `<div class="line"><span>${escapeHtml(item.name)} × ${escapeHtml(qtyLabel(item.qty, item.unit))}</span><span>${Number(item.price) > 0 ? price(item.price * item.qty) : 'عند الطلب'}</span></div>`),
+    ...order.items.map((item) => `<div class="line"><span>${escapeHtml(item.name)} × ${escapeHtml(qtyLabel(item.qty, unitOf(item)))}</span><span>${Number(item.price) > 0 ? price(item.price * item.qty) : 'عند الطلب'}</span></div>`),
     `<div class="line"><span>التوصيل</span><span>${order.deliveryKnown === false || !(Number(order.delivery) > 0) ? 'بيتحدد عند التأكيد' : price(order.delivery)}</span></div>`,
     `<div class="total"><span>الإجمالي</span><span>${order.total === null || order.total === undefined || order.priceOnConfirm ? 'عند التأكيد' : price(order.total)}</span></div>`,
     '</div>',

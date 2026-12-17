@@ -14,7 +14,7 @@ import { ensureHeaderFont, renderHeaderCard } from './header-render.js';
 // صفحات مش بتقرا الكتالوج بنفسها: ريلها بيتصلح بعد ما الكتالوج يتحمّل.
 const RAIL_REFRESH_PAGES = new Set([
   'settings', 'save-settings', 'reset-settings', 'delete-data', 'delete-data-confirm',
-  'clear-cache', 'clear-cache-confirm', 'release',
+  'clear-cache', 'clear-cache-confirm', 'release', 'order',
 ]);
 
 const PATHS = {

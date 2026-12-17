@@ -18,7 +18,7 @@ test('المفضلة: تعرض ما حُفظ فقط', async () => {
   const count = await init({ document, storage, load: noLoad });
 
   assert.equal(count, 2);
-  assert.equal(document.querySelector('#favorites-count').textContent, '2');
+  assert.equal(document.querySelector('#favorites-count').textContent, '٢');
   const ids = [...document.querySelectorAll('#favorites .card')].map((card) => card.dataset.itemId);
   assert.deepEqual(ids, ['p-03', 'p-09']);
 });

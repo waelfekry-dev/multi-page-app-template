@@ -47,7 +47,7 @@ test('غير متوفر: الصفحة بتعرض الموقوف بس والعد�
   const { document, storage } = loadPage('unavailable.html');
   const count = await init({ document, storage, load: noLoad, fetch: null });
   assert.equal(count, 2);
-  assert.equal(document.querySelector('#unavailable-count').textContent, '2');
+  assert.equal(document.querySelector('#unavailable-count').textContent, '٢');
   const cards = document.querySelectorAll('#unavailable .item-card');
   assert.equal(cards.length, 2);
   assert.match(document.querySelector('#unavailable').textContent, /موقوف/);

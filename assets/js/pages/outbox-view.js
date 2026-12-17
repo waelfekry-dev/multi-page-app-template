@@ -8,15 +8,22 @@ function esc(value) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+// نفس صيغة السعر في باقي التطبيق: أرقام عربية و«ج.م».
+const ARABIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+
 function money(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return '';
   const text = Number.isInteger(number) ? String(number) : number.toFixed(2);
-  return `${text} ج.م`;
+  return `${text.replace(/[0-9]/g, (digit) => ARABIC_DIGITS[Number(digit)])} ج.م`;
 }
 
+// الإجمالي اللي العميل شافه في السلة (مع التوصيل)، مش مجموع الأصناف بس.
 function totalOf(order) {
-  return ((order && order.items) || []).reduce((sum, line) => sum + (Number(line.price) || 0) * (Number(line.qty) || 0), 0);
+  const total = Number(order && order.total);
+  if (Number.isFinite(total) && total > 0) return total;
+  const items = ((order && order.items) || []).reduce((sum, line) => sum + (Number(line.price) || 0) * (Number(line.qty) || 0), 0);
+  return items + (Number(order && order.delivery) || 0);
 }
 
 function readyEntries(storage) {

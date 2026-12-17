@@ -1,6 +1,6 @@
 import { CATEGORIES, ITEMS } from '../data/catalog.js';
 import { unavailableItems } from '../data/availability.js';
-import { boot, emptyState, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
+import { boot, emptyState, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, toArabicDigits, wireCardActions } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
 // صفحة «غير متوفر حاليًا»: الأصناف اللي المدير وقّفها، عشان العميل يعرف إنها هترجع مش إنها اختفت.
@@ -22,7 +22,7 @@ export function renderUnavailable(env = {}) {
     }));
   }
   const counter = doc.querySelector('#unavailable-count');
-  if (counter) counter.textContent = String(cards);
+  if (counter) counter.textContent = toArabicDigits(cards);
   return cards;
 }
 

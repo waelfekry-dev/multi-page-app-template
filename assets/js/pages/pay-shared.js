@@ -187,7 +187,7 @@ async function submitOrderOnce(env, method) {
   const order = {
     id: nextOrderId(storage),
     createdAt: new Date().toISOString(),
-    items: items.map((line) => ({ id: line.id, name: line.item.name, price: line.item.price, qty: line.qty })),
+    items: items.map((line) => ({ id: line.id, name: line.item.name, price: line.item.price, qty: line.qty, unit: line.item.unit || '' })),
     subtotal: money.subtotal,
     delivery: money.delivery,
     total: money.known ? money.total : null,
@@ -331,6 +331,7 @@ async function submitOrderOnce(env, method) {
         name: line.name,
         price: Number(line.price) || 0,
         qty: Number(line.qty) || 0,
+        unit: line.unit || '',
       }));
     }
     // كود الطلب المقروء (ROS#0001) جاي من الخدمة: بنحفظه مع الطلب عشان كل الشاشات تعرضه.

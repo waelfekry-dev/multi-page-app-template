@@ -1,6 +1,6 @@
 import { CATEGORIES, ITEMS } from '../data/catalog.js';
 import { readFavorites } from '../store.js';
-import { boot, emptyState, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
+import { boot, emptyState, loadDelay, renderItemGrid, showSkeleton, hideSkeleton, toArabicDigits, wireCardActions } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
 export function renderFavorites(env = {}) {
@@ -22,7 +22,7 @@ export function renderFavorites(env = {}) {
     }));
   }
   const counter = doc.querySelector('#favorites-count');
-  if (counter) counter.textContent = String(cards);
+  if (counter) counter.textContent = toArabicDigits(cards);
   return cards;
 }
 
