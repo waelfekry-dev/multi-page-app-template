@@ -3,6 +3,8 @@ import { readSession, readDelivery, readPriceAck, setPriceAck } from '../store.j
 import { boot, emptyState, escapeHtml, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
 import { cartLines, totals, summaryText } from './cart.js';
+import { deliveryAreas } from '../data/live.js';
+import { deliveryFor } from '../data/areas.js';
 import { PAY_METHODS, payMethodFrom } from './pay-shared.js';
 import { PAYMENT_LABELS, choosePayment, isAddressConfirmed, readChosenPayment } from './checkout.js';
 
@@ -132,6 +134,12 @@ export function confirmOrder(env = {}) {
   if (money.unpriced > 0 && !readPriceAck(storage)) {
     toast(doc, 'فيه أصناف سعرها لسه ما اتحددش. وافق على إن السعر يتحدد مع المحل الأول');
     return { ok: false, reason: 'price' };
+  }
+  // مناطق التوصيل مفعّلة: الاختيار إجباري قبل الدفع.
+  const areas = deliveryAreas();
+  if (areas.length && !deliveryFor(areas, storage).known) {
+    toast(doc, 'اختار منطقة التوصيل الأول');
+    return { ok: false, reason: 'area' };
   }
   const method = readChosenPayment(storage);
   if (!method) { toast(doc, 'اختار طريقة الدفع الأول'); navigate('payment-method.html'); return { ok: false, reason: 'payment' }; }

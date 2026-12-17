@@ -67,3 +67,28 @@ test('منطقة اتشالت من الليستة: مفيش سعر توصيل ب
   assert.equal(pick.known, false);
   assert.equal(readChosenArea({ getItem: () => JSON.stringify({ name: 'ميت الديبة' }) }).name, 'ميت الديبة');
 });
+
+test('اختيار المنطقة إجباري قبل الدفع لما فيه مناطق مفعّلة، وبيروح مع الطلب كاسم بس', async () => {
+  applySheetData({ ...CATALOG, areas: [{ area: 'ميت الديبة', price: '15', active: '1' }] });
+  const { document, storage } = loadPage('place-order.html');
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
+  addToCart(storage, 'k1', 1);
+  const { confirmOrder } = await import('../../assets/js/pages/place-order.js');
+  const blocked = confirmOrder({ document, storage, navigate: () => {} });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.reason, 'area', 'ما يقدرش يكمّل من غير منطقة');
+
+  chooseArea(storage, 'ميت الديبة');
+  const after = confirmOrder({ document, storage, navigate: () => {} });
+  assert.notEqual(after.reason, 'area', 'بعد الاختيار عدّى شرط المنطقة');
+});
+
+test('سعر المنطقة هو اللي بيدخل الطلب (مش سعر من العميل)', async () => {
+  applySheetData({ ...CATALOG, areas: [{ area: 'ميت الديبة', price: '15', active: '1' }] });
+  const { storage } = loadPage('cart.html');
+  addToCart(storage, 'k1', 2);
+  chooseArea(storage, 'ميت الديبة');
+  const money = totals(storage);
+  assert.equal(money.delivery, 15);
+  assert.equal(money.total, 35);
+});

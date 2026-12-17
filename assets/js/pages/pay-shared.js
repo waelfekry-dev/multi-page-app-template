@@ -3,7 +3,8 @@ import { createOrderRequest, usersApiEnabled } from '../data/users-api.js';
 import { queueOrder } from '../data/outbox.js';
 import { cartLines, totals, deliveryFee } from './cart.js';
 import { escapeHtml, price, qtyLabel, toast } from '../ui.js';
-import { applyFreshItems, storeInfo, whatsappLink } from '../data/live.js';
+import { applyFreshItems, deliveryAreas, storeInfo, whatsappLink } from '../data/live.js';
+import { deliveryFor } from '../data/areas.js';
 import { priceChangeLines, recheckPrices } from './price-check.js';
 import { catalogConfigured } from '../data/live.js';
 
@@ -155,6 +156,8 @@ async function submitOrderOnce(env, method) {
     receiptName: receipt.name || '',
     status: 'new',
     account: session.phone,
+    // منطقة التوصيل: الاسم بس. السعر بيتحسب على الخادم من التاب.
+    area: (() => { const picked = deliveryFor(deliveryAreas(), storage); return picked.known ? picked.area : ''; })(),
   };
 
   // بنبعت الطلب للخدمة ونستنى ردها: السلة ما تتفضاش ولا نقول «تم» غير لما الخدمة تقبل.
@@ -183,6 +186,7 @@ async function submitOrderOnce(env, method) {
       receipt_name: order.receiptName || '',
       receipt_data: order.receiptPhoto || '',
       items: JSON.stringify(order.items),
+      area: order.area || '',
       // مفتاح واحد ثابت لكل محاولة دفع: إعادة الإرسال بعد timeout ما تعملش طلب تاني.
       idempotency_key: readIdempotencyKey(storage, orderFingerprint(order)),
     };
@@ -219,6 +223,12 @@ async function submitOrderOnce(env, method) {
       }
       toast(doc, 'الطلب ما اتبعتش. راجع النت واضغط تأكيد تاني.');
       return { ok: false, reason: 'network' };
+    }
+    if (sent && sent.ok !== true && sent.code === 'area') {
+      // الخدمة رفضت المنطقة (فاضية/غلط/موقوفة): بنعرض رسالتها زي ما هي وبنخلي العميل يختار تاني.
+      const message = sent.error || 'اختار منطقة توصيل صحيحة';
+      toast(doc, message);
+      return { ok: false, reason: 'area', error: message };
     }
     if (!sent || sent.ok !== true) {
       // جلسة منتهية على السيرفر: بنمسح الجلسة المحلية ونطلب دخول جديد بدل ما نكدب على العميل.
