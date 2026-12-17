@@ -9,3 +9,6 @@ android/keystore/
 keystore.properties
 .clasp.json
 .clasp-stage/
+
+# خطوط وأيقونات تطبيق المالك جوه assets/node_modules لازم تتشر مع البناء
+!owner-app/assets/node_modules/
