@@ -178,7 +178,7 @@ function handle(e, params) {
 var ORDERS_SHEET = 'الطلبات';
 var ORDER_HEADERS = ['الكود', 'التاريخ', 'اسم العميل', 'هاتف العميل', 'المدينة', 'العنوان', 'الدفع', 'الحالة',
   'كود الصنف', 'اسم الصنف', 'سعر الصنف', 'الكمية', 'هاتف المندوب', 'اسم المندوب', 'خط سير المندوب',
-  'رقم التحويل', 'رابط الإيصال', 'هاتف الحساب', 'المنطقة', 'التوصيل', 'الإجمالي'];
+  'رقم التحويل', 'رابط الإيصال', 'هاتف الحساب', 'المنطقة', 'التوصيل', 'الإجمالي', 'كود الطلب'];
 // تاب مناطق التوصيل: area | price | active | order
 var AREAS_SHEET = 'مناطق التوصيل';
 var MAX_ORDER_LINES = 40;
@@ -235,6 +235,32 @@ function deliveryForArea(rawArea) {
     if (norm(areas[i].area) === norm(wanted)) return { ok: true, price: areas[i].price, area: areas[i].area, areas: areas };
   }
   return { ok: false, code: 'area', error: 'اختار منطقة توصيل صحيحة', areas: areas };
+}
+
+// كود طلب مفهوم للعميل: ROS#0001 ويزيد لوحده. الرقم محفوظ في تاب «الإعدادات»
+// تحت المفتاح order_seq، والقراءة والزيادة بيحصلوا جوه قفل التسجيل عشان
+// طلبين في نفس اللحظة ما ياخدوش نفس الرقم.
+function nextOrderCode() {
+  var tab = bookOf().getSheetByName('الإعدادات');
+  if (!tab) {
+    tab = bookOf().insertSheet('الإعدادات');
+    tab.appendRow(['المفتاح', 'القيمة']);
+  }
+  var last = tab.getLastRow();
+  var rows = last >= 2 ? tab.getRange(2, 1, last - 1, 2).getValues() : [];
+  var rowAt = 0;
+  var current = 0;
+  for (var r = 0; r < rows.length; r += 1) {
+    if (String(rows[r][0] == null ? '' : rows[r][0]).trim() === 'order_seq') {
+      rowAt = r + 2;
+      current = Number(rows[r][1]) || 0;
+      break;
+    }
+  }
+  var next = Math.max(0, Math.floor(current)) + 1;
+  if (rowAt) tab.getRange(rowAt, 1, 1, 2).setValues([['order_seq', next]]);
+  else tab.appendRow(['order_seq', next]);
+  return 'ROS#' + ('0000' + next).slice(-4);
 }
 
 function ordersSheet() {
@@ -498,6 +524,7 @@ function createOrder(params) {
     var notes = String(params.notes || '').trim().slice(0, 200);
     var addressText = addressLine + (notes ? ' — ملاحظات: ' + notes : '');
     // وقت الطلب من السيرفر: وقت العميل ممكن يتلعب بيه في نافذة منع التكرار.
+    var orderCode = nextOrderCode();
     var stamp = new Date().toISOString();
     var values = lines.map(function (line) {
       var cells = new Array(width);
@@ -521,13 +548,14 @@ function createOrder(params) {
       // سعر التوصيل والإجمالي بيتخزنوا مع الطلب نفسه: أي شاشة بعد كده تقرأ الرقم اللي اتحسب فعلًا.
       if (cols.map.delivery >= 0) cells[cols.map.delivery] = areaPick.price === null ? '' : areaPick.price;
       if (cols.map.total >= 0) cells[cols.map.total] = orderTotalOf(subtotal, unpriced, areaPick.price);
+      if (cols.map.orderCode >= 0) cells[cols.map.orderCode] = cellText(orderCode);
       return cells;
     });
     var range = tab.getRange(tab.getLastRow() + 1, 1, values.length, width);
     range.setNumberFormat('@');
     range.setValues(values);
     if (idemValid) idemRemember(account, idemKey, id);
-    out = { ok: true, id: id, rows: values.length, subtotal: subtotal, delivery: areaPick.price, total: orderTotalOf(subtotal, unpriced, areaPick.price), area: areaPick.area || '', items: pricedItemsOf(lines) };
+    out = { ok: true, id: id, code: orderCode, rows: values.length, subtotal: subtotal, delivery: areaPick.price, total: orderTotalOf(subtotal, unpriced, areaPick.price), area: areaPick.area || '', items: pricedItemsOf(lines) };
     return out;
   } catch (err) {
     return serviceError(err, 'تعذر تسجيل الطلب. حاول تاني.');
@@ -698,6 +726,7 @@ function orderColumns(tab) {
       area: columnIndex(header, ['المنطقة', 'area']),
       delivery: columnIndex(header, ['التوصيل', 'delivery']),
       total: columnIndex(header, ['الإجمالي', 'total']),
+      orderCode: columnIndex(header, ['كود الطلب', 'order_code']),
     },
   };
 }
@@ -2250,6 +2279,7 @@ function myOrders(params) {
         id: id, createdAt: String(row[map.created] || ''), status: normalizeStatus(row[map.status]),
         // المنطقة وسعر التوصيل والإجمالي اللي اتسجلوا مع الطلب وقت إنشائه.
         area: map.area >= 0 ? String(row[map.area] || '').trim() : '',
+        code: map.orderCode >= 0 ? String(row[map.orderCode] || '').trim() : '',
         storedDelivery: map.delivery >= 0 ? parseMoney(row[map.delivery]) : null,
         storedTotal: map.total >= 0 ? parseMoney(row[map.total]) : null,
         payment: String(row[map.payment] || 'cash'),

@@ -52,7 +52,7 @@ export function renderOrder(env = {}) {
   const status = orderStatus(order.status);
   const activeIndex = ORDER_STEPS.findIndex((step) => step.key === status.key);
   box.innerHTML = [
-    `<div class="row-between"><h2>${escapeHtml(order.id)}</h2><span class="pill ${status.cls}">${status.label}</span></div>`,
+    `<div class="row-between"><h2>${escapeHtml(order.code || order.id)}</h2><span class="pill ${status.cls}">${status.label}</span></div>`,
     '<div class="summary" style="margin-top:14px">',
     ...order.items.map((item) => `<div class="line"><span>${escapeHtml(item.name)} × ${escapeHtml(qtyLabel(item.qty, item.unit))}</span><span>${Number(item.price) > 0 ? price(item.price * item.qty) : 'عند الطلب'}</span></div>`),
     `<div class="line"><span>التوصيل</span><span>${order.deliveryKnown === false || !(Number(order.delivery) > 0) ? 'بيتحدد عند التأكيد' : price(order.delivery)}</span></div>`,

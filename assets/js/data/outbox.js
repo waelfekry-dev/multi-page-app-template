@@ -229,6 +229,7 @@ export async function sendEntry(storage, key, env = {}) {
 
   if (sent && sent.ok === true) {
     const order = { ...entry.order };
+    if (sent.code) order.code = String(sent.code);
     if (sent.subtotal !== undefined && sent.subtotal !== null) order.subtotal = Number(sent.subtotal);
     if (sent.total !== undefined && sent.total !== null) order.total = Number(sent.total);
     try { addOrder(storage, order); } catch (error) { /* لو التخزين اتملى، السيرفر عنده الطلب */ }

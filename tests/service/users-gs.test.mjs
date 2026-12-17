@@ -1643,3 +1643,37 @@ test('طلب قديم من غير عمود التوصيل: بيرجع لسعر �
   assert.equal(order.delivery, 20, 'سعر الإعدادات');
   assert.equal(order.total, order.subtotal + 20);
 });
+
+/* ===== كود الطلب المقروء ROS#0001 ===== */
+
+test('كل طلب جديد بياخد كود متسلسل ROS#0001 وROS#0002', () => {
+  const service = serviceWith();
+  const token = tokenFor(service);
+  const first = service.run('createOrder', { id: 'R-CODE0001', token, items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  const second = service.run('createOrder', { id: 'R-CODE0002', token, items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  assert.equal(first.ok, true, first.error);
+  assert.equal(first.code, 'ROS#0001');
+  assert.equal(second.code, 'ROS#0002');
+  const [row] = ordersRows(service);
+  assert.equal(row['كود الطلب'], 'ROS#0001');
+});
+
+test('إعادة إرسال نفس الطلب ما تاخدش رقم جديد', () => {
+  const service = serviceWith();
+  const token = tokenFor(service);
+  const first = service.run('createOrder', { id: 'R-CODE0003', token, items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  const again = service.run('createOrder', { id: 'R-CODE0003', token, items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  assert.equal(again.duplicate, true);
+  assert.equal(first.code, 'ROS#0001');
+  const third = service.run('createOrder', { id: 'R-CODE0004', token, items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  assert.equal(third.code, 'ROS#0002', 'الرقم بيزيد مرة واحدة بس');
+});
+
+test('myOrders بيرجّع كود الطلب المقروء', () => {
+  const service = serviceWith();
+  const token = tokenFor(service);
+  service.run('createOrder', { id: 'R-CODE0005', token, items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  const mine = service.run('myOrders', { token });
+  assert.equal(mine.orders[0].code, 'ROS#0001');
+  assert.equal(mine.orders[0].id, 'R-CODE0005', 'الكود الداخلي زي ما هو');
+});

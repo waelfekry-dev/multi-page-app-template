@@ -273,6 +273,8 @@ async function submitOrderOnce(env, method) {
         qty: Number(line.qty) || 0,
       }));
     }
+    // كود الطلب المقروء (ROS#0001) جاي من الخدمة: بنحفظه مع الطلب عشان كل الشاشات تعرضه.
+    if (sent.code) order.code = String(sent.code);
     if (sent.subtotal !== undefined && sent.subtotal !== null) order.subtotal = Number(sent.subtotal);
     if (sent.total !== undefined && sent.total !== null) order.total = Number(sent.total);
   }

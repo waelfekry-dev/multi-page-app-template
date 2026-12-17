@@ -5,6 +5,11 @@ import { renderOutboxList } from './outbox-view.js';
 
 import { orderStatus } from '../data/order-status.js';
 
+// الكود اللي العميل بيشوفه: ROS#0001 لو الخدمة رجّعته، وإلا الكود القديم.
+function orderCode(order) {
+  return String((order && (order.code || order.id)) || '');
+}
+
 export function renderOrders(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
@@ -68,7 +73,7 @@ export function renderOrders(env = {}) {
     row.dataset.orderId = order.id;
     row.innerHTML = [
       `<span class="cat-ico">${icon('box')}</span>`,
-      `<span class="grow"><span class="title">${escapeHtml(order.id)}</span><span class="muted small" style="display:block">${itemsCountLabel(order.items.length)} · ${order.total === null || order.total === undefined || order.priceOnConfirm ? 'السعر عند التأكيد' : price(order.total)}</span></span>`,
+      `<span class="grow"><span class="title">${escapeHtml(orderCode(order))}</span><span class="muted small" style="display:block">${itemsCountLabel(order.items.length)} · ${order.total === null || order.total === undefined || order.priceOnConfirm ? 'السعر عند التأكيد' : price(order.total)}</span></span>`,
       `<span class="pill ${status.cls}">${status.listLabel || status.label}</span>`,
     ].join('');
     list.appendChild(row);
