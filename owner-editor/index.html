@@ -41,10 +41,23 @@ var msgEl = document.getElementById('msg');
 var prev = document.getElementById('prev');
 var pending = null;   // { field, value, kind, objectUrl }
 function say(t, kind) { msgEl.textContent = t || ''; msgEl.className = kind || ''; }
+// التوكن: بنقبله من الجزء اللي بعد # (مش بيتبعت للسيرفر ولا بيتسجل في سجلاته)
+// أو من ?token= للتوافق مع اللينكات القديمة. أول ما نقراه بنشيله من شريط العنوان
+// وبنحفظه على الجهاز، فما يفضلش ظاهر في اللينك.
 function token() {
   if (window.__TOK) return window.__TOK;
-  var m = /[?&]token=([^&]+)/.exec(location.search);
-  return (m && decodeURIComponent(m[1])) || localStorage.getItem('owner_token') || '';
+  var fromHash = /[#&]token=([^&]+)/.exec(location.hash || '');
+  var fromQuery = /[?&]token=([^&]+)/.exec(location.search || '');
+  var raw = (fromHash && fromHash[1]) || (fromQuery && fromQuery[1]) || '';
+  var value = raw ? decodeURIComponent(raw) : '';
+  if (value) {
+    try { localStorage.setItem('owner_token', value); } catch (e) { /* التخزين اختياري */ }
+    try {
+      var clean = location.pathname + (fromQuery ? '' : location.search);
+      history.replaceState(null, '', clean);
+    } catch (e) { /* المتصفح القديم */ }
+  }
+  return value || localStorage.getItem('owner_token') || '';
 }
 function post(fields, ms) {
   var ctl = new AbortController();
@@ -99,8 +112,10 @@ document.getElementById('saveBtn').onclick = function () {
   if (!tk) { say('مش هينفع أحفظ: مفيش توكن مالك. افتح الصفحة من التطبيق.', 'err'); return; }
   if (!pending) { say('اختار صورة أو فيديو الأول.', 'err'); return; }
   var isVideo = pending.kind === 'video';
-  say(isVideo ? 'بنرفع الفيديو… (ممكن ياخد دقيقة)' : 'بنرفع الصورة…', 'busy');
-  document.getElementById('saveBtn').textContent = '…';
+  var saveBtn = document.getElementById('saveBtn');
+  // الزرار بيتقفل طول الحفظ: دوسة تانية كانت بتبعت نفس الصورة مرتين.
+  saveBtn.disabled = true;
+  saveBtn.textContent = isVideo ? '… بنرفع الفيديو' : '… بنرفع الصورة';
   fileToDataUrl(pending.file, 1600, 0.9).then(function (dataUrl) {
     var action = isVideo ? 'header.video.save' : 'header.image.save';
     var body = isVideo ? { action: action, token: tk, video: dataUrl } : { action: action, token: tk, image: dataUrl };
@@ -119,13 +134,15 @@ document.getElementById('saveBtn').onclick = function () {
         var stored = isVideo ? String(h.header_bg_media || '') : String(h.header_bg_image || '');
         if (stored !== url) throw new Error('الحفظ رجع لينك مختلف — جرّب تاني');
         say('اتحفظ على المتجر ✓ — افتح المتجر وحدّث الصفحة', 'ok');
-        document.getElementById('saveBtn').textContent = '✓ حفظ على المتجر';
+        saveBtn.disabled = false;
+        saveBtn.textContent = '✓ حفظ على المتجر';
         return url;
       });
     });
   }).catch(function (e) {
     say('فشل: ' + (e.message || e), 'err');
-    document.getElementById('saveBtn').textContent = '✓ حفظ على المتجر';
+    saveBtn.disabled = false;
+    saveBtn.textContent = '✓ حفظ على المتجر';
   });
 };
 
