@@ -4,20 +4,22 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>محرر هيدر المتجر</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700&family=Tajawal:wght@700&family=Almarai:wght@700&family=Changa:wght@700&family=Reem+Kufi:wght@700&family=Lalezar&family=Amiri:wght@700&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
-  html, body { margin: 0; padding: 0; background: #f3f4f6; font-family: -apple-system, "Segoe UI", Tahoma, sans-serif; overscroll-behavior: none; }
-  #wrap { max-width: 760px; margin: 0 auto; padding: 8px; }
+  html, body { margin: 0; padding: 0; background: #f3f4f6; font-family: -apple-system, "Segoe UI", Tahoma, sans-serif; overscroll-behavior: none; max-width: 100%; overflow-x: hidden; }
+  #wrap { max-width: 760px; margin: 0 auto; padding: 8px; overflow-x: hidden; }
   #stage { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.12); position: relative; width: 100%; aspect-ratio: 3 / 1; direction: ltr; touch-action: none; }
   #stage .canvas-container { position: absolute !important; top: 0; left: 0; transform-origin: top left; }
   #stage canvas, #stage .upper-canvas { display: block; touch-action: none; -webkit-user-select: none; user-select: none; }
   .bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  button { flex: 1 1 auto; min-width: 72px; padding: 11px 8px; font-size: 13px; border-radius: 10px; border: 1px solid #d1d5db; background: #fff; color: #111; font-weight: 700; }
+  button { flex: 1 1 auto; min-width: 58px; padding: 11px 8px; font-size: 13px; border-radius: 10px; border: 1px solid #d1d5db; background: #fff; color: #111; font-weight: 700; }
   button:active { background: #e5e7eb; }
   button.red { color: #d92d20; border-color: #f5b5ae; background: #fef3f2; }
   button.on { background: #1e6bff; border-color: #1e6bff; color: #fff; }
   .grp { margin-top: 10px; font-size: 12px; color: #6b7280; font-weight: 700; }
-  .row { display: flex; gap: 6px; margin-top: 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .row button { flex: 1; }
   #hint { font-size: 12px; color: #6b7280; margin: 8px 2px; line-height: 1.5; }
   #msg { font-size: 12px; color: #059669; margin: 8px 2px; min-height: 16px; }
@@ -30,6 +32,7 @@
 
   <div class="bar">
     <button id="add">+ صورة</button>
+    <button id="addtext">+ نص</button>
     <button id="dup">⧉ تكرار</button>
     <button id="del" class="red">🗑 شيل</button>
   </div>
@@ -64,6 +67,29 @@
   <div class="row" style="margin-top:10px">
     <button id="lock">🔓 قفل الحركة</button>
     <button id="save" class="on">حفظ</button>
+  </div>
+  <div id="textpanel" style="display:none">
+    <div class="grp">النص</div>
+    <div class="row">
+      <button id="tedit">✎ تعديل الكلام</button>
+      <button id="tbold">عريض</button>
+    </div>
+    <div class="grp">الخط</div>
+    <div class="row" id="tfonts"></div>
+    <div class="grp">الحجم</div>
+    <div class="row">
+      <button id="tszdown">−</button>
+      <button id="tszval">32</button>
+      <button id="tszup">+</button>
+    </div>
+    <div class="grp">اللون</div>
+    <div class="row" id="tcolors"></div>
+    <div class="grp">المحاذاة</div>
+    <div class="row">
+      <button id="tright">يمين</button>
+      <button id="tcenter">وسط</button>
+      <button id="tleft">شمال</button>
+    </div>
   </div>
   <input id="file" type="file" accept="image/*" style="display:none" />
   <div id="msg"></div>
@@ -118,6 +144,13 @@ function addImageUrl(url, opts) {
   });
 }
 document.getElementById('add').onclick = function () { document.getElementById('file').click(); };
+document.getElementById('addtext').onclick = function () { addText(); };
+cv.on('mouse:dblclick', function (e) {
+  var o = e.target;
+  if (!o || o.kind !== 'text') return;
+  var v = window.prompt('النص:', o.text);
+  if (v != null) { o.set('text', v); cv.requestRenderAll(); say('اتعدّل النص ✓'); }
+});
 document.getElementById('file').onchange = function (e) {
   var f = e.target.files && e.target.files[0]; e.target.value = '';
   if (!f) return;
@@ -126,6 +159,41 @@ document.getElementById('file').onchange = function (e) {
   fr.readAsDataURL(f);
 };
 
+/* ================== النصوص ================== */
+var FONT_FAMILY = { cairo: 'Cairo', tajawal: 'Tajawal', almarai: 'Almarai', changa: 'Changa', reemkufi: 'Reem Kufi', lalezar: 'Lalezar', amiri: 'Amiri' };
+var REF_W = 390;
+function px(v) { return (Number(v) || 0) * (W / REF_W); }
+function makeText(l) {
+  var o = new fabric.Textbox(String(l.text || 'نص'), {
+    left: (l.x == null ? 0.5 : l.x) * W,
+    top: (l.y == null ? 0.5 : l.y) * H,
+    width: Math.max(40, (l.w == null ? 0.8 : l.w) * W),
+    fontSize: Math.max(8, px(l.size || 32)),
+    fontFamily: FONT_FAMILY[l.font] || 'Cairo',
+    fontWeight: l.bold === false ? '400' : '700',
+    fontStyle: l.italic ? 'italic' : 'normal',
+    underline: !!l.underline,
+    linethrough: !!l.strike,
+    charSpacing: (Number(l.letterSpacing) || 0) * 10,
+    textAlign: l.align === 'right' ? 'right' : l.align === 'left' ? 'left' : 'center',
+    fill: l.color || '#ffd36a',
+    angle: Number(l.rot) || 0,
+    opacity: l.opacity == null ? 1 : Number(l.opacity),
+    originX: 'center', originY: 'center',
+    stroke: l.outline ? (l.outlineColor || '#000000') : null,
+    strokeWidth: l.outline ? Math.max(0.5, px(l.outlineWidth || 2) / 2) : 0
+  });
+  if (l.shadow) {
+    o.set('shadow', new fabric.Shadow({ color: l.shadowColor || '#000000', blur: 0, offsetX: px(l.shadowDist || 4), offsetY: px(l.shadowDist || 4) }));
+  }
+  o.layerId = l.id; o.kind = 'text';
+  return o;
+}
+function addText() {
+  var o = makeText({ id: uid(), text: 'نص جديد', x: 0.5, y: 0.5, w: 0.6, size: 32, color: '#ffd36a', rot: 0 });
+  cv.add(o); cv.setActiveObject(o); cv.requestRenderAll(); say('اتضاف نص ✓ — دوس عليه مرتين عشان تكتب');
+  return o;
+}
 /* ================== أدوات ================== */
 function act() { return cv.getActiveObject(); }
 function need() { var o = act(); if (!o) { say('اختار صورة الأول'); return null; } return o; }
@@ -159,6 +227,64 @@ document.getElementById('lock').onclick = function () {
   document.getElementById('lock').textContent = lk ? '🔒 مقفولة — افتحها' : '🔓 قفل الحركة';
   done(lk ? 'اتقفلت ✓' : 'اتفتحت ✓');
 };
+
+/* ================== لوحة النص ================== */
+var TP = document.getElementById('textpanel');
+var TCOLORS = ['#ffffff', '#ffd36a', '#111111', '#E91E63', '#1e6bff', '#0fb9b1', '#39ff14', '#ff7a00'];
+var FONT_LABEL = { cairo: 'القاهرة', tajawal: 'تجوال', almarai: 'المراعي', changa: 'تشانجا', reemkufi: 'ريم كوفي', lalezar: 'لالزار', amiri: 'أميري' };
+(function () {
+  var fw = document.getElementById('tfonts');
+  Object.keys(FONT_FAMILY).forEach(function (k) {
+    var b = document.createElement('button');
+    b.textContent = FONT_LABEL[k];
+    b.style.fontFamily = FONT_FAMILY[k];
+    b.onclick = function () { var o = curText(); if (!o) return; o.set('fontFamily', FONT_FAMILY[k]); o.fontKey = k; cv.requestRenderAll(); say('الخط: ' + b.textContent); };
+    fw.appendChild(b);
+  });
+  var cw = document.getElementById('tcolors');
+  TCOLORS.forEach(function (c) {
+    var b = document.createElement('button');
+    b.style.background = c; b.style.height = '34px'; b.style.minWidth = '34px'; b.style.borderRadius = '17px';
+    b.onclick = function () { var o = curText(); if (!o) return; o.set('fill', c); cv.requestRenderAll(); say('اللون: ' + c); };
+    cw.appendChild(b);
+  });
+})();
+function curText() { var o = cv.getActiveObject(); if (!o || o.kind !== 'text') { say('اختار نص الأول'); return null; } return o; }
+function refreshTextPanel() {
+  var o = cv.getActiveObject();
+  var isT = !!(o && o.kind === 'text');
+  TP.style.display = isT ? 'block' : 'none';
+  if (isT) {
+    document.getElementById('tszval').textContent = Math.round((o.fontSize || 0) * (REF_W / W));
+    document.getElementById('tbold').className = (o.fontWeight === '700' || o.fontWeight === 'bold') ? 'on' : '';
+  }
+}
+cv.on('selection:created', refreshTextPanel);
+cv.on('selection:updated', refreshTextPanel);
+cv.on('selection:cleared', refreshTextPanel);
+document.getElementById('tedit').onclick = function () {
+  var o = curText(); if (!o) return;
+  var v = window.prompt('النص:', o.text);
+  if (v != null) { o.set('text', v); cv.requestRenderAll(); say('اتعدّل النص ✓'); }
+};
+document.getElementById('tbold').onclick = function () {
+  var o = curText(); if (!o) return;
+  var on = o.fontWeight === '700' || o.fontWeight === 'bold';
+  o.set('fontWeight', on ? '400' : '700'); refreshTextPanel(); cv.requestRenderAll();
+};
+document.getElementById('tszup').onclick = function () {
+  var o = curText(); if (!o) return;
+  var ref = (o.fontSize || px(32)) * (REF_W / W);
+  o.set('fontSize', px(Math.min(160, Math.round(ref) + 2))); refreshTextPanel(); cv.requestRenderAll();
+};
+document.getElementById('tszdown').onclick = function () {
+  var o = curText(); if (!o) return;
+  var ref = (o.fontSize || px(32)) * (REF_W / W);
+  o.set('fontSize', px(Math.max(8, Math.round(ref) - 2))); refreshTextPanel(); cv.requestRenderAll();
+};
+document.getElementById('tright').onclick = function () { var o = curText(); if (!o) return; o.set('textAlign', 'right'); cv.requestRenderAll(); };
+document.getElementById('tcenter').onclick = function () { var o = curText(); if (!o) return; o.set('textAlign', 'center'); cv.requestRenderAll(); };
+document.getElementById('tleft').onclick = function () { var o = curText(); if (!o) return; o.set('textAlign', 'left'); cv.requestRenderAll(); };
 
 /* ================== بنتش بإصبعين (تكبير + تدوير + سحب) ==================
    بيشتغل مع السحب بإصبع واحد من غير تعارض: بنعترض بس لما يبقى فيه إصبعين. */
@@ -240,13 +366,30 @@ function toAppFormat() {
   var byId = {};
   base.forEach(function (l, i) { byId[String(l.id)] = i; });
   cv.getObjects().forEach(function (o, i) {
+    if (o.kind === 'text') {
+      var tr = { x: o.left / W, y: o.top / H,
+                 w: (o.width * o.scaleX) / W, rot: Math.round(o.angle) || 0,
+                 text: String(o.text || '').slice(0, 120),
+                 size: Math.round((o.fontSize || px(32)) * (REF_W / W)),
+                 color: typeof o.fill === 'string' ? o.fill : '#ffd36a',
+                 align: o.textAlign === 'right' ? 'right' : o.textAlign === 'left' ? 'left' : 'center',
+                 bold: !(o.fontWeight === '400' || o.fontWeight === 'normal'),
+                 font: o.fontKey || (function () { var k = Object.keys(FONT_FAMILY); for (var i = 0; i < k.length; i++) if (FONT_FAMILY[k[i]] === o.fontFamily) return k[i]; return 'cairo'; })() };
+      if (byId[String(o.layerId)] != null) {
+        var keep = base[byId[String(o.layerId)]];
+        base[byId[String(o.layerId)]] = Object.assign({}, keep, tr, { kind: 'text', id: keep.id, z: keep.z });
+      } else {
+        base.push(Object.assign({ id: o.layerId, kind: 'text', text: tr.text, x: tr.x, y: tr.y, w: tr.w, rot: tr.rot, z: maxZ + 1 + i }));
+      }
+      return;
+    }
     var rec = {
       id: o.layerId || ('l' + i),
       kind: 'image',
-      x: Math.round((o.left / W) * 10000) / 10000,
-      y: Math.round((o.top / H) * 10000) / 10000,
-      w: Math.round(((o.width * o.scaleX) / W) * 10000) / 10000,
-      h: Math.round(((o.height * o.scaleY) / H) * 10000) / 10000,
+      x: o.left / W,
+      y: o.top / H,
+      w: (o.width * o.scaleX) / W,
+      h: (o.height * o.scaleY) / H,
       rot: Math.round(o.angle) || 0,
       url: o.srcUrl || '',
       opacity: o.opacity == null ? 1 : Math.round(o.opacity * 100) / 100,
@@ -270,6 +413,12 @@ function fromAppFormat(d) {
   originalLayers = JSON.parse(JSON.stringify(ls));
   ls.sort(function (a, b) { return (a.z || 0) - (b.z || 0); });
   ls.forEach(function (l) {
+    if (l.kind === 'text') {
+      var t = makeText(l);
+      cv.add(t);
+      if (l.locked) { t.lockedMove = true; t.set({ selectable: false, evented: false, hasControls: false }); }
+      return;
+    }
     if (l.kind !== 'image' || !l.url) return;      // النصوص والأشكال بتفضل في البيانات زي ما هي (الصفحة دي للصور)
     addImageUrl(l.url, { left: l.x * W, top: l.y * H, id: l.id, silent: true }).then(function (img) {
       var s = ((l.w || 0.3) * W) / img.width;
