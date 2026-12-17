@@ -100,3 +100,15 @@ test('عرض على قسم: بيتطبق بالقسم المحوّل (id) كما
   assert.equal(result.price, 90);
   assert.equal(result.oldPrice, 100);
 });
+
+test('لما فيه خصم: السطر اللي فوق بيقول «المجموع قبل الخصم» عشان الرقم ما يبانش غلط', async () => {
+  applySheetData({ ...CATALOG, offers: [{ ...MAPPED_OFFER, ends: '2099-12-18' }] });
+  const { document, storage } = loadPage('cart.html');
+  addToCart(storage, 'k1', 1);
+  await initCart({ document, storage, load: noLoad });
+  const label = document.querySelector('#sum-subtotal').parentElement.querySelector('span:first-child');
+  assert.equal(label.textContent, 'المجموع قبل الخصم');
+  assert.equal(document.querySelector('#sum-subtotal').textContent, '10 ج.م');
+  // الإجمالي = ٩ بعد الخصم + التوصيل، وهو نفس الأساس اللي سطر الخصم مبني عليه.
+  assert.match(document.querySelector('#sum-total').textContent, /^(9|34) ج\.م$/);
+});

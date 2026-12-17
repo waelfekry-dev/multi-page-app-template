@@ -93,7 +93,7 @@ export function renderOrder(env = {}) {
       return [
         '<div class="summary" id="order-deliver-block" style="margin-top:14px">',
         `<button class="btn btn-primary btn-block${open || done ? '' : ' is-locked'}" type="button" id="order-deliver"`,
-        ` data-order-id="${escapeHtml(order.id)}"${open ? '' : ' aria-disabled="true"'}>${done ? 'تم التسليم ✓' : 'تم التسليم'}</button>`,
+        ` data-order-id="${escapeHtml(order.id)}"${open ? '' : ' aria-disabled="true" disabled'}>${done ? 'تم التسليم ✓' : 'تم التسليم'}</button>`,
         `<div class="muted small" id="order-deliver-note" style="margin-top:8px">${done
           ? 'سجلت إن الطلب وصل. شكرًا لك.'
           : (open ? 'دوس لما طلبك يوصلك.' : 'هيتفتح لما المحل يحوّل الطلب «في الطريق».')}</div>`,
@@ -136,6 +136,7 @@ export async function confirmDelivered(env = {}) {
     button.textContent = 'تم التسليم ✓';
     button.classList.add('is-locked');
     button.setAttribute('aria-disabled', 'true');
+    button.disabled = true;
     say('سجلت إن الطلب وصل. شكرًا لك.');
     const pill = doc.querySelector('#order .pill');
     if (pill) { pill.className = 'pill ok'; pill.textContent = 'تم التسليم'; }
@@ -155,9 +156,11 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
+  // الهيكل بيظهر قبل أي تحميل: الصفحة ما تبقاش فاضية ٤-٥ ثواني.
+  const skeleton = doc.querySelector('#order-skeleton');
+  showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
   await prepareData(env);
   boot(doc, storage, 'order');
-  const skeleton = doc.querySelector('#order-skeleton');
   showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
   await load();
   hideSkeleton(skeleton);

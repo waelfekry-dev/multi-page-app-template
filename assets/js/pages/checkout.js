@@ -95,6 +95,8 @@ export function renderCheckout(env = {}) {
     if (valueBox) valueBox.textContent = texts.discount;
   }
   set('#sum-subtotal', texts.subtotal);
+  const subtotalLabel = doc.querySelector('#sum-subtotal')?.parentElement?.querySelector('span:first-child');
+  if (subtotalLabel) subtotalLabel.textContent = money.discount > 0 ? 'المجموع قبل الخصم' : 'المجموع';
   set('#sum-delivery', texts.delivery);
   set('#sum-total', texts.total);
 

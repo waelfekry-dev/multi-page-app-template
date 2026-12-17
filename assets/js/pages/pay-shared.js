@@ -5,6 +5,42 @@ import { cartLines, totals, deliveryFee } from './cart.js';
 import { escapeHtml, price, qtyLabel, toast } from '../ui.js';
 import { applyFreshItems, deliveryAreas, storeInfo, whatsappLink } from '../data/live.js';
 import { deliveryFor } from '../data/areas.js';
+import { orderGetRequest } from '../data/users-api.js';
+
+// مهلة إرسال الطلب: الخدمة أحيانًا بتاخد ١٥-٢٠ ثانية، والمهلة القديمة (١٢ ثانية)
+// كانت بتخلي التطبيق يقول «مش متبعت» والطلب يكون اتسجل فعلًا.
+export const ORDER_SEND_TIMEOUT_MS = 30000;
+
+// سؤال الخدمة عن طلب بالكود: بيرجّع الطلب لو اتسجل فعلًا، وإلا null.
+// الطلب موجود عند الخدمة: بنكمل بيه كأن الإرسال نجح، ومفيش كارت «مش متبعت».
+function confirmedFromService(env, order, known) {
+  const navigate = env.navigate ?? ((url) => { globalThis.location.assign(url); });
+  order.code = known.code || order.code;
+  if (known.subtotal != null) order.subtotal = Number(known.subtotal);
+  if (known.total != null) order.total = Number(known.total);
+  if (known.status) order.status = known.status;
+  if (Array.isArray(known.items) && known.items.length) {
+    order.items = known.items.map((line) => ({ id: line.id, name: line.name, price: Number(line.price) || 0, qty: Number(line.qty) || 0 }));
+  }
+  const storage = env.storage ?? globalThis.localStorage;
+  try { addOrder(storage, order); } catch (error) { /* الطلب عند الخدمة على أي حال */ }
+  if (env.onDone) env.onDone(order);
+  else navigate(`order-confirmation.html?order=${encodeURIComponent(order.id)}`);
+  return { ok: true, order };
+}
+
+export async function lookupSentOrder(env, id) {
+  const orderId = String(id || '').trim();
+  if (!orderId) return null;
+  const token = env.token || readSessionToken(env.storage || globalThis.localStorage);
+  if (!token) return null;
+  try {
+    const request = env.orderGet || orderGetRequest;
+    const result = await withTimeout(request({ token, id: orderId }, { fetchImpl: env.fetchImpl }), 15000);
+    if (result && result.ok && result.order) return result.order;
+  } catch (error) { /* لسه مش معروف: نكمل بالطابور */ }
+  return null;
+}
 import { priceChangeLines, recheckPrices } from './price-check.js';
 import { catalogConfigured } from '../data/live.js';
 
@@ -214,8 +250,18 @@ async function submitOrderOnce(env, method) {
       return { ok: true, queued: true, order };
     }
     try {
-      sent = await withTimeout(createOrderRequest(payload, { fetchImpl: env.fetchImpl }), env.timeoutMs || 12000);
+      // الخدمة أحيانًا بتاخد وقت (تسجيل الطلب + إشعار). مهلة أطول ومحاولة تانية بنفس
+      // مفتاح التكرار: المحاولة التانية آمنة لأن الخدمة بترجّع نفس الطلب بدل ما تسجله تاني.
+      const timeoutMs = Number(env.timeoutMs) || ORDER_SEND_TIMEOUT_MS;
+      sent = await withTimeout(createOrderRequest(payload, { fetchImpl: env.fetchImpl }), timeoutMs);
+      if (sent && sent.ok !== true && sent.code === 'network') {
+        sent = await withTimeout(createOrderRequest(payload, { fetchImpl: env.fetchImpl }), timeoutMs);
+      }
     } catch (error) {
+      // الشبكة وقعت في نص الإرسال. قبل ما نقول «مش متبعت»: بنسأل الخدمة إذا كانت
+      // استلمت الطلب فعلًا (نفس الكود) — عشان ما نعملش كارت مكرر ولا نكدب على العميل.
+      const known = await lookupSentOrder(env, payload.id);
+      if (known) return confirmedFromService(env, order, known);
       // الشبكة وقعت في نص الإرسال: بنحفظه في الطابور بدل ما نضيّع الطلب.
       order.queued = true;
       const queued = queueOrder(storage, { order, payload });
@@ -248,6 +294,9 @@ async function submitOrderOnce(env, method) {
       }
       // الشبكة قطعت والخدمة ما استلمتش: بنحفظ الطلب في الطابور بدل ما نضيّعه.
       if (sent && sent.code === 'network') {
+        // يمكن الخدمة استلمت الطلب وردّها ضاع في الشبكة: بنسأل قبل ما نقول «مش متبعت».
+        const known = await lookupSentOrder(env, payload.id);
+        if (known) return confirmedFromService(env, order, known);
         order.queued = true;
         const queued = queueOrder(storage, { order, payload });
         if (queued.ok) {

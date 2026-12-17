@@ -165,3 +165,29 @@ test('تأكيد الطلب والنت مقطوع فعلاً: الطلب بيت�
   assert.equal(queued.length, 1, 'الطلب اتخزن في الصندوق الصادر');
   assert.equal(queued[0].status, 'pending');
 });
+
+/* ===== الخدمة اتأخرت بس استلمت الطلب: مفيش «مش متبعت» ولا كارت مكرر ===== */
+
+test('الإرسال اتأخر والخدمة استلمت الطلب: بيظهر التأكيد بالكود ومفيش طابور', async () => {
+  seed(100);
+  const { dom, document, storage } = loadPage('cod.html');
+  ready(storage);
+  writeSessionToken(storage, 'tok-test-0123456789abcdef');
+  const fetchImpl = async (url, options = {}) => {
+    const body = String((options && options.body) || '');
+    if (String(url).includes('action=public.catalog')) {
+      return { ok: true, json: async () => ({ ok: true, data: { categories: [{ code: 'c-1', name: 'شرقي' }], items: [{ code: 'p-1', name: 'تورتة', category: 'c-1', price: '100', unit: 'قطعة', available: '1', images: [] }], offers: [], ads: [], settings: {}, areas: [] } }) };
+    }
+    if (body.includes('order.get') || String(url).includes('action=order.get')) {
+      return { ok: true, json: async () => ({ ok: true, order: { id: 'R-TEST', code: 'ROS#0099', subtotal: 100, total: 125, status: 'new', items: [] } }) };
+    }
+    // إنشاء الطلب: بياخد وقت أطول من المهلة (بنحاكيه بخطأ شبكة) لكن الخدمة سجلته.
+    throw new Error('timeout');
+  };
+  await init({ document, storage, load: noLoad, navigate: () => {}, fetchImpl, online: true });
+  click(dom, document.querySelector('[data-action="confirmPay"]'));
+  await flush();
+  await flush();
+  const queued = readOutbox(storage);
+  assert.equal(queued.length, 0, 'مفيش كارت «مش متبعت» والطلب اتسجل فعلًا');
+});

@@ -107,7 +107,7 @@ export function totals(storage) {
 export function summaryText(sums) {
   const money = (value) => price(value);
   return {
-    subtotal: sums.itemsKnown ? money(sums.before) : 'بيتحدد عند التأكيد',
+    subtotal: sums.itemsKnown ? money(sums.discount > 0 ? sums.before : sums.subtotal) : 'بيتحدد عند التأكيد',
     discount: sums.discount > 0 ? `- ${money(sums.discount)}` : '',
     // فيه مناطق والعميل ما اختارش: «—» والإجمالي = المجموع بس.
     // مفيش مناطق خالص: التوصيل يتحدد بالتليفون.
@@ -208,6 +208,10 @@ export function renderCart(env = {}) {
   }
   // أصناف من غير سعر: «المجموع» ما ينفعش يطلع ٠ ج.م كأنه سعر حقيقي.
   doc.querySelector('#sum-subtotal').textContent = texts.subtotal;
+  // لما فيه خصم: السطر اللي فوق لازم يقول «قبل الخصم» عشان الرقم ما يبانش غلط
+  // جنب الإجمالي اللي بعده الخصم.
+  const subtotalLabel = doc.querySelector('#sum-subtotal')?.parentElement?.querySelector('span:first-child');
+  if (subtotalLabel) subtotalLabel.textContent = sums.discount > 0 ? 'المجموع قبل الخصم' : 'المجموع';
   doc.querySelector('#sum-delivery').textContent = texts.delivery;
   doc.querySelector('#sum-total').textContent = texts.total;
   noteUnpriced(doc, sums.unpriced, '#cart-body .summary');
