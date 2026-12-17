@@ -139,7 +139,7 @@ function makeText(l) {
     left: (l.x == null ? 0.5 : l.x) * W,
     top: (l.y == null ? 0.5 : l.y) * H,
     width: Math.max(40, (l.w == null ? 0.8 : l.w) * W),
-    splitByGrapheme: true,
+    splitByGrapheme: false,
     fontSize: Math.max(8, px(l.size || 32)),
     fontFamily: familyOf(l.font || 'cairo'),
     fontWeight: l.bold === false ? '400' : '700',
@@ -163,19 +163,41 @@ function makeText(l) {
   return o;
 }
 /* أي نص لازم يفضل جوه حدود الكانفس: توسيط رأسي، وتصغير تلقائي لو لسه أطول من الكانفس */
+var _mctx = document.createElement('canvas').getContext('2d');
+function _fontOf(o) {
+  return (o.fontStyle === 'italic' ? 'italic ' : '') + (o.fontWeight || '700') + ' ' + Math.round(o.fontSize) + 'px "' + o.fontFamily + '"';
+}
+function _widestWordPx(o) {
+  var words = String(o.text || '').split(/\s+/).filter(Boolean);
+  if (!words.length) return 0;
+  _mctx.font = _fontOf(o);
+  var max = 0;
+  for (var i = 0; i < words.length; i++) max = Math.max(max, _mctx.measureText(words[i]).width);
+  return max;
+}
+/* كل نص لازم يفضل جوه الكانفس: لف على المسافات بس، تصغير تلقائي حسب الارتفاع وأطول كلمة، وبعدها توسيط */
 function fitInside(o) {
   if (!o || o.kind !== 'text') return;
-  o.setCoords();
-  var r = o.getBoundingRect();
+  o.set({ splitByGrapheme: false });
+  var maxW = W * 0.94, maxH = H * 0.92;
+  if (o.width > maxW) o.set('width', maxW);
   var guard = 0;
-  while ((r.height > H * 0.96 || r.width > W * 0.98) && guard < 60 && (o.fontSize || 0) > px(8)) {
-    o.set('fontSize', Math.max(px(8), (o.fontSize || px(32)) * 0.94));
-    o.setCoords(); r = o.getBoundingRect(); guard += 1;
+  function over() {
+    o.setCoords();
+    var r = o.getBoundingRect();
+    return r.height > maxH || _widestWordPx(o) > maxW || r.width > W * 0.98;
   }
-  if (r.top < 2) o.set('top', o.top + (2 - r.top));
-  if (r.top + r.height > H - 2) o.set('top', o.top - ((r.top + r.height) - (H - 2)));
-  if (r.left < 2) o.set('left', o.left + (2 - r.left));
-  if (r.left + r.width > W - 2) o.set('left', o.left - ((r.left + r.width) - (W - 2)));
+  while (over() && guard < 120 && o.fontSize > px(7)) {
+    o.set('fontSize', o.fontSize * 0.93);
+    if (o.width > maxW) o.set('width', maxW);
+    guard += 1;
+  }
+  o.setCoords();
+  var r2 = o.getBoundingRect();
+  if (r2.top < 2) o.set('top', o.top + (2 - r2.top));
+  if (r2.top + r2.height > H - 2) o.set('top', o.top - ((r2.top + r2.height) - (H - 2)));
+  if (r2.left < 2) o.set('left', o.left + (2 - r2.left));
+  if (r2.left + r2.width > W - 2) o.set('left', o.left - ((r2.left + r2.width) - (W - 2)));
   o.setCoords();
 }
 function addText() {
@@ -485,24 +507,67 @@ function panelShadow() {
 }
 function panelMore() {
   panel.innerHTML = '';
-  panel.appendChild(h('h4', {}, 'المزيد'));
-  var addT = h('button', { class: 'chip' }, '+ نص جديد');
-  addT.onclick = function () { addText(); };
+  panel.appendChild(h('h4', {}, 'إضافة'));
+  var addT = h('button', { class: 'chip' }, '+ نص');
+  addT.onclick = function () { addText(); panelMore(); };
   var editT = h('button', { class: 'chip' }, '✎ اكتب / عدّل');
   editT.onclick = function () { var t = needText(); if (!t) return; startEdit(t); };
-  var delT = h('button', { class: 'chip' }, '🗑 شيل');
-  delT.onclick = function () { var t = needText(); if (!t) return; cv.remove(t); cv.discardActiveObject(); live('اتشال'); };
-  var dupT = h('button', { class: 'chip' }, '⧉ تكرار');
-  dupT.onclick = function () { var t = needText(); if (!t) return; t.clone().then(function (c) { c.set({ left: t.left + 20, top: t.top + 20, layerId: uid() }); cv.add(c); cv.setActiveObject(c); live('اتكرر'); }); };
-  var upT = h('button', { class: 'chip' }, '▲ لفوق');
-  upT.onclick = function () { var t = needText(); if (!t) return; cv.bringObjectForward(t); live('فوق'); };
-  var dnT = h('button', { class: 'chip' }, '▼ لتحت');
-  dnT.onclick = function () { var t = needText(); if (!t) return; cv.sendObjectBackwards(t); live('تحت'); };
-  var lockT = h('button', { class: 'chip' }, '🔒 قفل');
-  lockT.onclick = function () { var t = needText(); if (!t) return; var lk = !t.lockedMove; t.lockedMove = lk; t.set({ selectable: !lk, evented: !lk, hasControls: !lk }); if (lk) cv.discardActiveObject(); live(lk ? 'اتقفل' : 'اتفتح'); };
   panel.appendChild(row(addT, editT));
-  panel.appendChild(row(dupT, delT));
-  panel.appendChild(row(upT, dnT, lockT));
+
+  panel.appendChild(h('h4', {}, 'أشكال'));
+  var shRow = h('div', { class: 'row' });
+  [['rect', 'مستطيل'], ['round', 'مدور'], ['circle', 'دايرة'], ['line', 'خط'], ['triangle', 'مثلث']].forEach(function (k) {
+    var b = h('button', { class: 'chip' }, k[1]);
+    b.onclick = function () {
+      var o = makeShape(k[0], { id: uid(), x: 0.5, y: 0.5, w: 0.3, h: 0.2, color: '#ffd36a', rot: 0 });
+      cv.add(o); cv.setActiveObject(o); live('اتضاف شكل'); panelMore();
+    };
+    shRow.appendChild(b);
+  });
+  panel.appendChild(shRow);
+
+  panel.appendChild(h('h4', {}, 'ملصقات'));
+  var stRow = h('div', { class: 'row' });
+  ['\u2B50', '\u2764\uFE0F', '\u2728', '\uD83C\uDF80', '\uD83C\uDF38', '\uD83C\uDF70', '\u2615', '\uD83C\uDF89', '\uD83D\uDC51', '\uD83D\uDD25', '\uD83C\uDF39', '\uD83C\uDF81'].forEach(function (em) {
+    var b = h('button', { class: 'chip' }, em);
+    b.style.fontSize = '19px';
+    b.onclick = function () {
+      var o = makeText({ id: uid(), text: em, x: 0.5, y: 0.5, w: 0.18, size: 54, color: '#ffffff', rot: 0 });
+      cv.add(o); cv.setActiveObject(o); fitInside(o); live('اتضاف ملصق'); panelMore();
+    };
+    stRow.appendChild(b);
+  });
+  panel.appendChild(stRow);
+
+  panel.appendChild(h('h4', {}, 'الطبقات (من فوق لتحت)'));
+  var list = h('div', { style: 'display:flex;flex-direction:column;gap:6px;margin-top:4px' });
+  cv.getObjects().slice().reverse().forEach(function (o) {
+    if (o.isFlare) return;
+    var r = h('div', { style: 'display:flex;gap:6px;align-items:center' });
+    var lbl = o.kind === 'text' ? ('نص: ' + String(o.text || '').slice(0, 12)) : (o.kind === 'image' ? 'صورة' : 'شكل');
+    var selBtn = h('button', { class: 'chip', style: 'flex:1;text-align:right' }, lbl);
+    selBtn.onclick = function () { cv.setActiveObject(o); live('اختارت: ' + lbl); };
+    var up = h('button', { class: 'chip' }, '▲'); up.style.minWidth = '44px';
+    up.onclick = function () { cv.bringObjectForward(o); live('فوق'); panelMore(); };
+    var dn = h('button', { class: 'chip' }, '▼'); dn.style.minWidth = '44px';
+    dn.onclick = function () { cv.sendObjectBackwards(o); live('تحت'); panelMore(); };
+    var del = h('button', { class: 'chip' }, '🗑'); del.style.minWidth = '44px'; del.style.color = '#d92d20';
+    del.onclick = function () { cv.remove(o); cv.discardActiveObject(); live('اتشال'); panelMore(); };
+    r.appendChild(selBtn); r.appendChild(up); r.appendChild(dn); r.appendChild(del);
+    list.appendChild(r);
+  });
+  if (!cv.getObjects().filter(function (o) { return !o.isFlare; }).length) list.appendChild(h('div', { class: 'hintline' }, 'مفيش طبقات'));
+  panel.appendChild(list);
+
+  var o2 = sel();
+  if (o2 && o2.kind === 'text') {
+    panel.appendChild(h('h4', {}, 'النص المحدد'));
+    var dup = h('button', { class: 'chip' }, '⧉ تكرار');
+    dup.onclick = function () { var t = needText(); if (!t) return; t.clone().then(function (c) { c.set({ left: t.left + 20, top: t.top + 20, layerId: uid() }); cv.add(c); cv.setActiveObject(c); live('اتكرر'); panelMore(); }); };
+    var lock = h('button', { class: 'chip' }, '🔒 قفل');
+    lock.onclick = function () { var t = needText(); if (!t) return; var lk = !t.lockedMove; t.lockedMove = lk; t.set({ selectable: !lk, evented: !lk, hasControls: !lk }); if (lk) cv.discardActiveObject(); live(lk ? 'اتقفل' : 'اتفتح'); };
+    panel.appendChild(row(dup, lock));
+  }
 }
 
 /* ================= أحداث ================= */
