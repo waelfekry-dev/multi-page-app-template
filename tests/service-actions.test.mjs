@@ -16,6 +16,9 @@ function walk(dir, out = []) {
 
 const service = readFileSync(path.join(ROOT, 'apps-script/users.gs'), 'utf8');
 const published = new Set([...service.matchAll(/action === '([A-Za-z.]+)'/g)].map((m) => m[1]));
+// public.catalog مش من خدمة المستخدمين: ده مشروع «منتجات المتجر» (DATA.catalog في config.js).
+// مسموح في القايمة هنا، وله اختباراته في tests/catalog.test.mjs.
+const otherServices = new Set(['public.catalog']);
 
 test('كل action بيناديه الموقع موجود في الخدمة', () => {
   const used = new Set();
@@ -26,7 +29,7 @@ test('كل action بيناديه الموقع موجود في الخدمة', () 
     [...source.matchAll(/[?&]action=([A-Za-z.]+)/g)].forEach((m) => used.add(m[1]));
   });
   assert.ok(used.size >= 5, 'لقينا نداءات الخدمة');
-  const missing = [...used].filter((action) => !published.has(action));
+  const missing = [...used].filter((action) => !published.has(action) && !otherServices.has(action));
   assert.deepEqual(missing, [], `actions بيناديها الموقع ومش موجودة في الخدمة: ${missing.join(', ')}`);
 });
 

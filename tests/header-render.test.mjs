@@ -576,20 +576,21 @@ test('صورة الخلفية بتتبع إعداد المالك، والكار�
   // النسبة بتيجي من الصورة نفسها، والكارت بيستخدمها في الستايل
   const css = readFileSync(new URL('../assets/css/app.css', import.meta.url), 'utf8');
   assert.match(css, /background-size: var\(--hdr-bg-fit, contain\)/);
-  assert.match(css, /\.hdr\.has-bg[^{]*\{[^}]*aspect-ratio: var\(--hdr-bg-ar, auto\)/);
+  // الارتفاع ثابت مهما كان مقاس الصورة — الصورة هي اللي تصغر (contain) مش الهيدر يكبر.
+  assert.match(css, /\.hdr\.has-bg[^{]*\{[^}]*aspect-ratio: var\(--hdr-banner-ar, 2\.6 \/ 1\)/);
+  assert.match(css, /max-height: 220px/);
   assert.match(css, /\.hdr \.hdr-bg-video \{[^}]*object-fit: var\(--hdr-bg-fit, contain\)/);
 });
 
-test('نسبة البانر بتتحفظ على الجهاز وبتترسم فورًا في التحميل اللي بعده', async () => {
-  const { document, storage } = loadPage('index.html');
-  const url = 'https://drive.google.com/thumbnail?id=bg&sz=w1200';
-  // الصورة في بيئة الاختبار ما بتتحملش، فبنسجل النسبة كأنها اتحملت قبل كده.
-  storage.setItem('demo-app:hdr-bg-ratio', JSON.stringify({ url, ratio: 1.9169 }));
-  const box = renderHeaderCard(document, { ...HEADER, header_bg_image: url });
-  assert.equal(box.style.getPropertyValue('--hdr-bg-ar'), '1.9169');
-  // نسبة صورة تانية ما بتستخدمش
-  const other = renderHeaderCard(document, { ...HEADER, header_bg_image: 'https://drive.google.com/thumbnail?id=other&sz=w1200' });
-  assert.equal(other.style.getPropertyValue('--hdr-bg-ar'), '');
+test('ارتفاع الهيدر ثابت: صورة بورتريه ما بتغيّرش ارتفاع الكارت', async () => {
+  const { document } = loadPage('index.html');
+  const wide = renderHeaderCard(document, { ...HEADER, header_bg_image: 'https://drive.google.com/thumbnail?id=wide&sz=w1200' });
+  const tall = renderHeaderCard(document, { ...HEADER, header_bg_image: 'https://drive.google.com/thumbnail?id=tall&sz=w1200' });
+  // مفيش نسبة صورة بتحقن في الستايل: الطول والعرض بييجوا من CSS ثابت.
+  assert.equal(wide.style.getPropertyValue('--hdr-bg-ar'), '');
+  assert.equal(tall.style.getPropertyValue('--hdr-bg-ar'), '');
+  assert.equal(wide.className.includes('has-bg'), true);
+  assert.equal(tall.className.includes('has-bg'), true);
 });
 
 /* ===== إزاحة وتكبير كل سطر في الرسم ===== */
