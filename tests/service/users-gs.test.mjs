@@ -1796,3 +1796,16 @@ test('order.setStatus: من غير توكن مالك مرفوض', () => {
   assert.equal(result.ok, false);
   assert.equal(ordersRows(service)[0]['الحالة'], 'جديد');
 });
+
+test('order.setStatus: عربي بتشكيل وهمزات مختلفة بيتقبل ويتكتب بالصيغة الموحدة', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  service.run('createOrder', { id: 'R-STAT00004', token: tokenFor(service), items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  const variants = ['تم  التسليم', 'قيد التجهيز', 'فى الطريق', 'ملغى'];
+  const expected = ['تم التسليم', 'قيد التجهيز', 'في الطريق', 'ملغي'];
+  variants.forEach((value, index) => {
+    const result = service.run('orderSetStatus', { token, id: 'R-STAT00004', status: value });
+    assert.equal(result.ok, true, `${value}: ${result.error}`);
+    assert.equal(ordersRows(service)[0]['الحالة'], expected[index]);
+  });
+});
