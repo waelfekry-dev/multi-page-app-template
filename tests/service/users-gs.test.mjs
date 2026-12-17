@@ -568,7 +568,7 @@ test('التسجيل بيخزن كلمة السر بـPBKDF2 والدخول شغ
   const header = sheet.data[0];
   const hashAt = header.indexOf('password_hash');
   const stored = String(sheet.data[1][hashAt]);
-  assert.match(stored, /^pbkdf2\$5000\$[0-9a-f]{64}$/, 'الشكل الجديد');
+  assert.match(stored, /^pbkdf2\$1200\$[0-9a-f]{64}$/, 'الشكل الجديد');
   const ok = service.run('login', { phone: '01000000033', password: 'strong-pass-1' });
   assert.equal(ok.ok, true, ok.error);
   const bad = service.run('login', { phone: '01000000033', password: 'strong-pass-2' });
@@ -582,7 +582,7 @@ test('كلمة سر قديمة (SHA-256) بتشتغل وبتترقّى لـPBKDF
   const hashAt = header.indexOf('password_hash');
   assert.equal(service.run('login', { phone: CUSTOMER, password: 'pass1234' }).ok, true);
   const stored = String(before.data[1][hashAt]);
-  assert.match(stored, /^pbkdf2\$5000\$/, 'اترقّت بعد أول دخول');
+  assert.match(stored, /^pbkdf2\$1200\$/, 'اترقّت بعد أول دخول');
   // نفس كلمة السر لسه شغالة بعد الترقية.
   assert.equal(service.run('login', { phone: CUSTOMER, password: 'pass1234' }).ok, true);
 });
