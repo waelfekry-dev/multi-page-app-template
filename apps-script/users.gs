@@ -178,11 +178,64 @@ function handle(e, params) {
 var ORDERS_SHEET = 'الطلبات';
 var ORDER_HEADERS = ['الكود', 'التاريخ', 'اسم العميل', 'هاتف العميل', 'المدينة', 'العنوان', 'الدفع', 'الحالة',
   'كود الصنف', 'اسم الصنف', 'سعر الصنف', 'الكمية', 'هاتف المندوب', 'اسم المندوب', 'خط سير المندوب',
-  'رقم التحويل', 'رابط الإيصال', 'هاتف الحساب'];
+  'رقم التحويل', 'رابط الإيصال', 'هاتف الحساب', 'المنطقة'];
+// تاب مناطق التوصيل: area | price | active | order
+var AREAS_SHEET = 'مناطق التوصيل';
 var MAX_ORDER_LINES = 40;
 var MAX_ORDER_QTY = 20;
 var ORDER_PER_HOUR = 6;
 var ORDER_PER_DAY = 25;
+
+// مناطق التوصيل المفعّلة من تاب «مناطق التوصيل»، مرتبة حسب عمود order.
+// مفيش تاب أو مفيش صفوف مفعّلة = مفيش مناطق (والخدمة بترجع للسلوك القديم).
+function deliveryAreasList() {
+  var book = null;
+  try { book = SpreadsheetApp.getActiveSpreadsheet(); } catch (err) { book = null; }
+  if (!book) book = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var tab = book.getSheetByName(AREAS_SHEET);
+  if (!tab) return [];
+  var last = tab.getLastRow();
+  if (last < 2) return [];
+  var width = Math.max(tab.getLastColumn(), 4);
+  var rows = tab.getRange(2, 1, last - 1, width).getValues();
+  var header = tab.getRange(1, 1, 1, width).getValues()[0].map(function (cell) { return String(cell || '').trim(); });
+  var colArea = columnIndex(header, ['area', 'المنطقة', 'منطقة']);
+  var colPrice = columnIndex(header, ['price', 'السعر', 'سعر التوصيل']);
+  var colActive = columnIndex(header, ['active', 'مفعّل', 'مفعل', 'الحالة']);
+  var colOrder = columnIndex(header, ['order', 'الترتيب']);
+  if (colArea < 0 || colPrice < 0) return [];
+  var out = [];
+  for (var i = 0; i < rows.length; i += 1) {
+    var name = String(rows[i][colArea] == null ? '' : rows[i][colArea]).trim();
+    if (!name) continue;
+    if (colActive >= 0) {
+      var flag = String(rows[i][colActive] == null ? '' : rows[i][colActive]).trim().toLowerCase();
+      if (flag && ['0', 'false', 'off', 'no', 'موقوف', 'متوقف', 'غير مفعّل', 'غير مفعل', 'inactive'].indexOf(flag) >= 0) continue;
+    }
+    var price = parseMoney(rows[i][colPrice]);
+    if (price === null || price < 0) continue;
+    var order = colOrder >= 0 ? Number(rows[i][colOrder]) : NaN;
+    out.push({ area: name, price: price, order: isFinite(order) ? order : i + 1 });
+  }
+  out.sort(function (a, b) { return a.order - b.order; });
+  return out;
+}
+
+// سعر التوصيل من المنطقة: بيرجع {ok, price, area} أو {ok:false, error}
+function deliveryForArea(rawArea) {
+  var areas = deliveryAreasList();
+  var wanted = String(rawArea == null ? '' : rawArea).trim();
+  if (!areas.length) {
+    // التاب فاضي: السلوك القديم (سعر التوصيل من الإعدادات) والمنطقة فاضية.
+    return { ok: true, price: deliveryFeeValue(), area: '', areas: areas };
+  }
+  if (!wanted) return { ok: false, code: 'area', error: 'اختار منطقة توصيل صحيحة', areas: areas };
+  var norm = function (value) { return String(value || '').trim().toLowerCase().replace(/\s+/g, ' '); };
+  for (var i = 0; i < areas.length; i += 1) {
+    if (norm(areas[i].area) === norm(wanted)) return { ok: true, price: areas[i].price, area: areas[i].area, areas: areas };
+  }
+  return { ok: false, code: 'area', error: 'اختار منطقة توصيل صحيحة', areas: areas };
+}
 
 function ordersSheet() {
   var book = bookOf();
@@ -406,6 +459,9 @@ function createOrder(params) {
     var width = cols.width;
     var last = tab.getLastRow();
     var existing = last > 1 ? tab.getRange(2, 1, last - 1, width).getValues() : [];
+    // ٤ب) التوصيل من المنطقة: الخدمة هي اللي تحسبه، والعميل بيبعت اسم المنطقة بس.
+    var areaPick = deliveryForArea(params.area);
+    if (!areaPick.ok) return { ok: false, code: areaPick.code || 'area', error: areaPick.error || 'اختار منطقة توصيل صحيحة' };
     // نفس كود الطلب من نفس الحساب = نفس الطلب (مش تشابه محتوى).
     var sameId = false;
     for (var i = 0; i < existing.length; i += 1) {
@@ -417,13 +473,13 @@ function createOrder(params) {
       if (mine) { sameId = true; break; }
     }
     if (sameId) {
-      return { ok: true, id: id, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced), items: storedOrderItems(id, account) };
+      return { ok: true, id: id, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced, areaPick.price), items: storedOrderItems(id, account) };
     }
     // فحص المفتاح تاني جوه القفل: ممكن طلبين بنفس المفتاح يوصلوا في نفس اللحظة.
     if (idemValid) {
       var knownInside = idemLookup(account, idemKey);
       if (knownInside) {
-        return { ok: true, id: knownInside, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced), items: storedOrderItems(knownInside, account) };
+        return { ok: true, id: knownInside, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced, areaPick.price), items: storedOrderItems(knownInside, account) };
       }
     }
 
@@ -461,13 +517,14 @@ function createOrder(params) {
       if (cols.map.transfer >= 0) cells[cols.map.transfer] = cellText(params.transfer_number || '');
       if (cols.map.receipt >= 0) cells[cols.map.receipt] = cellText(receipt.url || '');
       if (cols.map.account >= 0) cells[cols.map.account] = cellText(account);
+      if (cols.map.area >= 0) cells[cols.map.area] = cellText(areaPick.area || '');
       return cells;
     });
     var range = tab.getRange(tab.getLastRow() + 1, 1, values.length, width);
     range.setNumberFormat('@');
     range.setValues(values);
     if (idemValid) idemRemember(account, idemKey, id);
-    out = { ok: true, id: id, rows: values.length, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced), items: pricedItemsOf(lines) };
+    out = { ok: true, id: id, rows: values.length, subtotal: subtotal, delivery: areaPick.price, total: orderTotalOf(subtotal, unpriced, areaPick.price), area: areaPick.area || '', items: pricedItemsOf(lines) };
     return out;
   } catch (err) {
     return serviceError(err, 'تعذر تسجيل الطلب. حاول تاني.');
@@ -587,9 +644,9 @@ function parseWhen(value) {
 }
 
 // إجمالي الطلب محسوب على السيرفر: null معناها فيه صنف سعره بيتحدد مع المحل.
-function orderTotalOf(subtotal, unpriced) {
+function orderTotalOf(subtotal, unpriced, feeOverride) {
   if (unpriced > 0) return null;
-  var fee = deliveryFeeValue();
+  var fee = (typeof feeOverride === 'number' && isFinite(feeOverride)) ? feeOverride : deliveryFeeValue();
   if (fee === null) return null;
   return Math.round((subtotal + fee) * 100) / 100;
 }
@@ -635,6 +692,7 @@ function orderColumns(tab) {
       transfer: columnIndex(header, ['رقم التحويل', 'transfer_number']),
       receipt: columnIndex(header, ['رابط الإيصال', 'receipt_url']),
       account: columnIndex(header, ['هاتف الحساب', 'account_phone']),
+      area: columnIndex(header, ['المنطقة', 'area']),
     },
   };
 }
