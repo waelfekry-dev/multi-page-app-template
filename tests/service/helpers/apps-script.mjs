@@ -147,6 +147,12 @@ export function loadService(options = {}) {
       const digest = signer.sign(String(key));
       return [...digest].map((byte) => (byte > 127 ? byte - 256 : byte));
     },
+    base64Encode(value) {
+      const buffer = typeof value === 'string'
+        ? Buffer.from(value, 'utf8')
+        : Buffer.from((value || []).map((byte) => (byte < 0 ? byte + 256 : byte)));
+      return buffer.toString('base64');
+    },
     base64EncodeWebSafe(value) {
       const buffer = typeof value === 'string'
         ? Buffer.from(value, 'utf8')
@@ -198,15 +204,34 @@ export function loadService(options = {}) {
     createFolder(name) {
       return {
         createFile(blob) {
+          const fileId = `file-${createdFiles.length + 1}`;
           const file = {
             name: blob.name,
             mime: blob.mime,
-            getUrl() { return `https://drive.google.com/file/d/${createdFiles.length + 1}/view`; },
-            getId() { return `file-${createdFiles.length + 1}`; },
+            getUrl() { return `https://drive.google.com/file/d/${fileId}/view`; },
+            getId() { return fileId; },
             setSharing(access, permission) { shares.push({ access, permission, name: blob.name }); },
           };
-          createdFiles.push({ name: blob.name, mime: blob.mime, size: blob.bytes.length });
+          createdFiles.push({ id: fileId, name: blob.name, mime: blob.mime, size: blob.bytes.length, bytes: blob.bytes, folder: name });
           return file;
+        },
+      };
+    },
+    // الملفات المرفوعة في الاختبارات بتترجع بمعرّفها ومجلدها عشان بوابة media.get تتفحص.
+    getFileById(id) {
+      const found = createdFiles.find((row) => row.id === id);
+      if (!found) throw new Error('not found');
+      return {
+        getId() { return found.id; },
+        getBlob() {
+          return { getContentType: () => found.mime, getBytes: () => found.bytes };
+        },
+        getParents() {
+          let used = false;
+          return {
+            hasNext: () => !used && Boolean(found.folder),
+            next: () => { used = true; return { getName: () => found.folder }; },
+          };
         },
       };
     },

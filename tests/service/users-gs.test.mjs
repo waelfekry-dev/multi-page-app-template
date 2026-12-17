@@ -314,8 +314,13 @@ test('setPassword مش بتغيّر كلمة سر رقم مش صاحب الجل�
   service.properties.set('OWNER_PIN_HASH', 'a'.repeat(64));
   const pinOnly = service.run('setPassword', { phone: CUSTOMER, pinHash: 'a'.repeat(64), current: '', next: 'hacked123' });
   assert.equal(pinOnly.ok, false);
-  // صاحب الحساب بكلمة السر الحالية يقدر
-  const own = service.run('setPassword', { phone: CUSTOMER, current: 'pass1234', next: 'newpass123' });
+  // من غير توكن ساري مرفوض حتى لو كلمة السر الحالية صح
+  const noToken = service.run('setPassword', { phone: CUSTOMER, current: 'pass1234', next: 'newpass123' });
+  assert.equal(noToken.ok, false);
+  assert.equal(noToken.code, 'session');
+  // صاحب الحساب بتوكن ساري + كلمة السر الحالية يقدر
+  const ownToken = tokenFor(service, CUSTOMER, 'pass1234');
+  const own = service.run('setPassword', { token: ownToken, phone: CUSTOMER, current: 'pass1234', next: 'newpass123' });
   assert.equal(own.ok, true, own.error);
   assert.equal(login(service, CUSTOMER, 'newpass123').ok, true);
 });
@@ -2067,4 +2072,64 @@ test('orders.screen: بيرجّع نفس orders.list مع حد أقصى للصف
   const limited = service.run('ordersScreen', { token, limit: '1' });
   assert.equal(limited.orders.length, 1);
   assert.equal(limited.truncated, true);
+});
+
+/* ===== ٢٥) الجلسات: خروج، تجديد، ومدة توكن المالك ===== */
+
+test('auth.logout: التوكن بيتبطل على السيرفر فورًا', () => {
+  const service = serviceWith();
+  const token = tokenFor(service);
+  assert.equal(service.run('sessionWhoami', { token }).ok, true);
+  const out = service.run('authLogout', { token });
+  assert.equal(out.ok, true);
+  assert.equal(out.revoked, true);
+  const after = service.run('sessionWhoami', { token });
+  assert.equal(after.ok, false);
+});
+
+test('auth.refresh: بيطلع توكن جديد ويبطل القديم', () => {
+  const service = serviceWith();
+  const token = tokenFor(service);
+  const fresh = service.run('authRefresh', { token });
+  assert.equal(fresh.ok, true, fresh.error);
+  assert.notEqual(fresh.token, token);
+  assert.equal(service.run('sessionWhoami', { token }).ok, false);
+  assert.equal(service.run('sessionWhoami', { token: fresh.token }).ok, true);
+});
+
+test('توكن المالك ١٢ ساعة مش ٣٠ يوم', () => {
+  const service = serviceWith();
+  const owner = service.run('login', { phone: OWNER, password: 'owner1234' });
+  assert.equal(owner.ok, true, owner.error);
+  const sheet = service.book.getSheetByName('الجلسات');
+  const row = sheet.data[sheet.data.length - 1];
+  const expires = Number(row[3]);
+  const created = Date.parse(String(row[2]));
+  const hours = (expires - created) / 3600000;
+  assert.ok(hours > 11.9 && hours < 12.1, `owner token ttl = ${hours}h`);
+  // توكن العميل لسه ٣٠ يوم
+  const customer = tokenFor(service);
+  const rows = sheet.data.slice(1).filter((line) => line && line[0]);
+  const last = rows[rows.length - 1];
+  const custHours = (Number(last[3]) - Date.parse(String(last[2]))) / 3600000;
+  assert.ok(custHours > 700, `customer token ttl = ${custHours}h`);
+});
+
+test('media.get: صور الهيدر علنية، وصور التحويل محتاجة مالك', () => {
+  const service = serviceWith();
+  // صورة تحويل مرفوعة من عميل: جوه مجلد «وصلات الدفع»
+  const token = tokenFor(service);
+  const upload = service.run('mediaUpload', { purpose: 'receipt', token, data: pngDataUrl() });
+  assert.equal(upload.ok, true, upload.error);
+  const id = upload.id;
+  const open = service.run('mediaGet', { id });
+  assert.equal(open.ok, false);
+  const owner = service.run('login', { phone: OWNER, password: 'owner1234' });
+  const withOwner = service.run('mediaGet', { id, token: owner.token });
+  assert.equal(withOwner.ok, true, withOwner.error);
+  // صورة هيدر: علنية من غير توكن
+  const ownerUp = service.run('mediaUpload', { token: owner.token, data: pngDataUrl() });
+  assert.equal(ownerUp.ok, true, ownerUp.error);
+  const publicRead = service.run('mediaGet', { id: ownerUp.id });
+  assert.equal(publicRead.ok, true, publicRead.error);
 });

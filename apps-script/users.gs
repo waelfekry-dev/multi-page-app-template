@@ -193,6 +193,10 @@ function handle(e, params) {
     else if (action === 'listFeedback') result = listFeedback(params);
     else if (action === 'feedback.delete') result = deleteFeedback(params);
     else if (action === 'session.whoami') result = sessionWhoami(params);
+    // خروج صريح: التوكن بيتبطل على السيرفر فورًا مش بس على الجهاز.
+    else if (action === 'auth.logout' || action === 'logout' || action === 'session.logout') result = authLogout(params);
+    // تجديد سلس: توكن ساري يدّي توكن جديد (والقديم بيتبطل).
+    else if (action === 'auth.refresh' || action === 'session.refresh' || action === 'token.refresh') result = authRefresh(params);
     else if (action === 'version.info') result = versionInfo();
     // تحديث بيانات الحساب من صفحة «تعديل البيانات الشخصية».
     else if (action === 'updateProfile' || action === 'profile.update') result = updateProfile(params);
@@ -1097,7 +1101,9 @@ function login(params) {
       user.lockUntil = 0;
       writeRow(user);
     }
-    return { ok: true, token: issueToken(user.phone), expiresAt: tokenExpiresAt(), user: { phone: user.phone, name: user.name, role: user.role } };
+    // توكن المالك ١٢ ساعة، وتوكن العميل ٣٠ يوم.
+    var ttl = isOwnerPhone(user.phone) ? OWNER_TOKEN_TTL_MS : TOKEN_TTL_MS;
+    return { ok: true, token: issueToken(user.phone, ttl), expiresAt: Date.now() + ttl, user: { phone: user.phone, name: user.name, role: user.role } };
   } finally { lock.releaseLock(); }
 }
 
@@ -1110,6 +1116,8 @@ function setPassword(params) {
   // الجلسة بتحدد مين اللي بيغيّر: صاحب الحساب، أو المالك وهو بيعمل إعادة تعيين لحساب عميل.
   // رمز المالك لوحده مبقاش يقدر يغيّر كلمة سر أي رقم.
   var caller = phoneFromToken(params.token);
+  // توكن ساري إلزامي: كلمة السر الحالية لوحدها مش إثبات كفاية.
+  if (!caller) return { ok: false, code: 'session', field: 'session', error: 'لازم تسجّل الدخول الأول عشان تغيّر كلمة السر.' };
   if (caller && caller !== phone && !isOwnerPhone(caller)) {
     return { ok: false, code: 'forbidden', field: 'session', error: 'مش مسموح تغيّر كلمة سر رقم مش بتاعك.' };
   }
@@ -1989,6 +1997,9 @@ function ownerCode() { return PropertiesService.getScriptProperties().getPropert
 // مدة صلاحية التوكن على الخادم = نفس مدة الجلسة على العميل (SESSION_DAYS في assets/js/store.js).
 // قبل كده كان ١٤ يوم والعميل ٣٠، فالتطبيق كان شايل توكن ميت ١٦ يوم.
 var TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+// توكن المالك أقصر بكتير من توكن العميل: ١٢ ساعة زي ما التطبيق بيستخدم،
+// والتجديد بيحصل بـauth.refresh بتوكن ساري.
+var OWNER_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
 var SESSIONS_SHEET = 'الجلسات';
 var SESSION_HEADERS = ['token', 'phone', 'created_at', 'expires_at'];
 
@@ -2017,18 +2028,19 @@ function tokenExpiresAt() {
   return Date.now() + TOKEN_TTL_MS;
 }
 
-function issueToken(phone) {
+function issueToken(phone, ttlMs) {
+  var ttl = Number(ttlMs) > 0 ? Number(ttlMs) : TOKEN_TTL_MS;
   var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   var stored = tokenHash(token);
   var tab = sessionsSheet();
   pruneSessions(tab);
-  appendRowAsText(tab, [stored, String(phone), new Date().toISOString(), String(Date.now() + TOKEN_TTL_MS)]);
+  appendRowAsText(tab, [stored, String(phone), new Date().toISOString(), String(Date.now() + ttl)]);
   try { CacheService.getScriptCache().put('tok:' + stored, String(phone), 21600); } catch (err) { /* الكاش اختياري */ }
   return token;
 }
 
 function issueOwnerToken() {
-  return issueToken(ownerPhoneNumber());
+  return issueToken(ownerPhoneNumber(), OWNER_TOKEN_TTL_MS);
 }
 
 function phoneFromToken(token) {
@@ -2133,6 +2145,27 @@ function pruneSessions(tab) {
     // من تحت لفوق عشان أرقام الصفوف ما تتغيّرش.
     for (var j = expired.length - 1; j >= 0; j -= 1) tab.deleteRow(expired[j]);
   } catch (err) { /* التنشيف اختياري */ }
+}
+
+// خروج: بيبطل التوكن على السيرفر. لو التوكن مش موجود أصلاً، الرد برضه ok.
+function authLogout(params) {
+  var token = String(params.token == null ? '' : params.token).trim();
+  if (!token) return { ok: true, revoked: false };
+  var revoked = revokeToken(token);
+  return { ok: true, revoked: revoked };
+}
+
+// تجديد سلس: توكن ساري يدّي توكن جديد بنفس نوع صاحبه (مالك = ١٢ ساعة، عميل = ٣٠ يوم)،
+// والقديم بيتبطل في نفس اللحظة عشان ما يفضلش توكنين شغالين.
+function authRefresh(params) {
+  var token = String(params.token == null ? '' : params.token).trim();
+  var phone = phoneFromToken(token);
+  if (!phone) return { ok: false, code: 'session', sessionExpired: true, error: 'انتهت جلستك. سجّل الدخول تاني.' };
+  var owner = isOwnerPhone(phone);
+  var ttl = owner ? OWNER_TOKEN_TTL_MS : TOKEN_TTL_MS;
+  var fresh = issueToken(phone, ttl);
+  revokeToken(token);
+  return { ok: true, token: fresh, expiresAt: Date.now() + ttl, owner: owner };
 }
 
 // مين صاحب التوكن ده: بيرجع بيانات المستخدم الحقيقية من تبويب «المستخدمين» (الدور والحالة).
@@ -2600,11 +2633,28 @@ function receiptUpload(params) {
   };
 }
 
+// مجلدات صور الهيدر بتتقرا علنًا لأنها بتتعرض في واجهة المتجر لكل العملاء.
+var PUBLIC_MEDIA_FOLDERS = ['هيدر المتجر', 'صور هيدر المتجر'];
+
 function mediaGet(params) {
   var id = String(params.id == null ? '' : params.id).trim();
   if (!id) return { ok: false, error: 'الصورة مش موجودة.' };
   try {
     var file = DriveApp.getFileById(id);
+    // الصورة مسموحة للعميل بس لو جوه مجلد صور الهيدر. أي ملف تاني
+    // (زي صور التحويل) بيحتاج بوابة المالك.
+    var isPublic = false;
+    try {
+      var parents = file.getParents();
+      while (parents.hasNext()) {
+        var parent = parents.next();
+        if (PUBLIC_MEDIA_FOLDERS.indexOf(String(parent.getName() || '').trim()) >= 0) { isPublic = true; break; }
+      }
+    } catch (err) { isPublic = false; }
+    if (!isPublic) {
+      var gate = ownerGate(params);
+      if (!gate.ok) return { ok: false, error: 'مش مسموح تقرا الصورة دي.' };
+    }
     var blob = file.getBlob();
     return { ok: true, mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) };
   } catch (error) {
