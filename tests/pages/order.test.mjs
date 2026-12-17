@@ -184,3 +184,13 @@ test('صفحة الطلب: الهيكل بيفضل ظاهر لحد ما الطل
   await running;
   assert.equal(skeleton.hidden, true, 'الهيكل بيتشال بعد ما الطلب يظهر');
 });
+
+test('بعد «تم التسليم»: خط الزمن كله «تم» مش «في الانتظار»', async () => {
+  const { dom, document, storage } = loadPage('order.html');
+  seedDeliverOrder(storage, 'out');
+  writeSessionToken(storage, 'tok-test-0123456789abcdef');
+  await init({ document, storage, load: noLoad, search: '?id=R-DLV00001', token: 't', loadOrder: async () => ({ ok: true, order: { id: 'R-DLV00001', code: 'ROS#0007', status: 'out', items: [{ id: '1', name: 'تورتة', price: 10, qty: 1 }], subtotal: 10, delivery: 15, total: 25, address: { name: 'عميل', phone: '01000000001', city: 'الطويله', address: 'شارع' } } }) });
+  await confirmDelivered({ document, storage, deliverRequest: async () => ({ ok: true, status: 'delivered' }) });
+  const waiting = [...document.querySelectorAll('#order .timeline .step .muted.small')].filter((el) => /في الانتظار/.test(el.textContent));
+  assert.equal(waiting.length, 0);
+});

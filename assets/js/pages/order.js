@@ -140,6 +140,14 @@ export async function confirmDelivered(env = {}) {
     say('سجلت إن الطلب وصل. شكرًا لك.');
     const pill = doc.querySelector('#order .pill');
     if (pill) { pill.className = 'pill ok'; pill.textContent = 'تم التسليم'; }
+    // خط الزمن لازم يمشي مع الحالة المسجلة: كل الخطوات «تم» مش «في الانتظار».
+    const steps = doc.querySelectorAll('.timeline .step');
+    steps.forEach((step) => {
+      step.classList.remove('now');
+      step.classList.add('done');
+      const note = step.querySelector('.muted.small');
+      if (note) note.textContent = 'تم';
+    });
     return { ok: true, status: 'delivered' };
   }
   if (result && result.code === 'not_on_the_way') {
