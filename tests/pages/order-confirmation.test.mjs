@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { loadPage, noLoad } from '../helpers/dom.mjs';
 import { addOrder } from '../../assets/js/store.js';
 import { init } from '../../assets/js/pages/order-confirmation.js';
+import { chooseArea } from '../../assets/js/data/areas.js';
 
 const ORDER = {
   id: 'DEMO-1001',
@@ -25,7 +26,7 @@ test('تأكيد الطلب: يعرض رقم الطلب والإجمالي', asy
   assert.equal(id, 'DEMO-1001');
   assert.equal(document.querySelector('#confirmation').dataset.state, 'done');
   assert.match(document.querySelector('#confirmation').textContent, /DEMO-1001/);
-  assert.match(document.querySelector('#confirmation').textContent, /665/);
+  assert.match(document.querySelector('#confirmation').textContent, /٦٦٥/);
 });
 
 test('تأكيد الطلب: رقم غير موجود يعرض حالة واضحة', async () => {

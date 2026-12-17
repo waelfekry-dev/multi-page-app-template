@@ -6,6 +6,7 @@ import { init } from '../../assets/js/pages/home.js';
 import { FIXTURE_ITEMS as ITEMS } from '../helpers/fixtures.mjs';
 import { FIXTURE_CATEGORIES as CATEGORIES } from '../helpers/fixtures.mjs';
 import { applySheetData } from '../../assets/js/data/live.js';
+import { chooseArea } from '../../assets/js/data/areas.js';
 
 const reset = () => applySheetData({ ads: [], settings: {} });
 
@@ -77,14 +78,14 @@ test('الرئيسية: بانرات العروض بالصورة والاسم و
   assert.equal(document.querySelector('#home-slider').hidden, false);
   assert.ok(slides[0].querySelector('.slide-photo'), 'صورة العرض جوه البانر');
   assert.match(slides[0].textContent, /خصم الكنافة/);
-  assert.match(slides[0].querySelector('.slide-badge').textContent, /خصم 15%/);
+  assert.match(slides[0].querySelector('.slide-badge').textContent, /خصم ١٥٪/);
   assert.equal(slides[0].getAttribute('href'), 'category.html?id=shoes', 'عرض القسم يروح لصفحة القسم');
   assert.equal(slides[1].getAttribute('href'), 'item.html?id=p-01', 'عرض الصنف يروح لصفحة الصنف');
-  assert.match(slides[1].querySelector('.slide-badge').textContent, /100 ج\.م/);
+  assert.match(slides[1].querySelector('.slide-badge').textContent, /١٠٠ ج\.م/);
   assert.equal(slides[2].getAttribute('href'), 'items.html', 'عرض كل المتجر بلا منتج مطابق يروح للتشكيلة');
   assert.match(slides[0].textContent, /اطلب دلوقتي/);
   assert.equal(document.querySelectorAll('#home-dots i').length, 3);
-  assert.deepEqual([...document.querySelectorAll('#home-dots i')].map((dot) => dot.dataset.index), ['0', '1', '2'], 'الدوتس قابلة للضغط');
+  assert.deepEqual([...document.querySelectorAll('#home-dots i')].map((dot) => dot.dataset.index), ['0', '١', '2'], 'الدوتس قابلة للضغط');
 });
 
 test('الرئيسية: العرض المنتهي مش بيظهر كبانر', async () => {
@@ -107,7 +108,7 @@ test('الرئيسية: عداد السلة يعكس ما في التخزين', 
   await init({ document, storage, load: noLoad });
   const badge = document.querySelector('[data-cart-badge]');
   // العداد بيعرض عدد الأصناف، مش مجموع الكميات.
-  assert.equal(badge.textContent, '1');
+  assert.equal(badge.textContent, '١');
   assert.equal(badge.hidden, false);
 });
 

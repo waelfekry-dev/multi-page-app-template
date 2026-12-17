@@ -6,6 +6,7 @@ import { init } from '../../assets/js/pages/checkout.js';
 import { confirmOrder } from '../../assets/js/pages/place-order.js';
 import { whatsappOrderMessage, submitOrder, PAY_METHODS } from '../../assets/js/pages/pay-shared.js';
 import { applySheetData } from '../../assets/js/data/live.js';
+import { chooseArea } from '../../assets/js/data/areas.js';
 
 const CATS = [{ id: 'c-1', name: 'شرقي', icon: 'cake', a: '#fff', b: '#eee' }];
 
@@ -20,6 +21,7 @@ function seedData() {
 function signedIn(storage, phone = '01027478579') {
   signIn(storage, { phone, role: 'customer', name: 'وائل' });
   writeDelivery(storage, { name: 'وائل', phone, city: 'ميت الديبة', address: 'بجوار المستشفى' });
+  chooseArea(storage, 'ميت الديبة');
   addToCart(storage, 'p-1', 1);
 }
 
@@ -79,7 +81,7 @@ test('رسالة الواتساب: مقدمة ثم الاسم ثم التليف�
   assert.match(lines[3], /^العنوان: ميت الديبة — بجوار المستشفى/);
   assert.equal(lines[4], '');
   assert.match(lines[5], /الفاتورة/);
-  assert.match(message, /تورتة × 1 — 100 ج\.م/);
+  assert.match(message, /تورتة × ١ — ١٠٠ ج\.م/);
   assert.match(message, /الإجمالي: 125 ج\.م/);
   assert.match(message, /طريقة الدفع: فودافون كاش/);
 });

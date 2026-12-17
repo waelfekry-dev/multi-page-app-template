@@ -5,6 +5,7 @@ import { addToCart, readOrders, signIn, writeDelivery, writeSessionToken } from 
 import { readOutbox } from '../../assets/js/data/outbox.js';
 import { applySheetData } from '../../assets/js/data/live.js';
 import { init } from '../../assets/js/pages/cod.js';
+import { chooseArea } from '../../assets/js/data/areas.js';
 
 const CATS = [{ id: 'c-1', name: 'شرقي', icon: 'cake', a: '#fff', b: '#eee' }];
 
@@ -19,6 +20,7 @@ function seed(price = 100) {
 function ready(storage) {
   signIn(storage, { phone: '01027478579', role: 'customer', name: 'وائل' });
   writeDelivery(storage, { name: 'وائل', phone: '01027478579', city: 'ميت الديبة', address: 'بجوار المستشفى' });
+  chooseArea(storage, 'ميت الديبة');
   addToCart(storage, 'p-1', 1);
 }
 
@@ -56,9 +58,9 @@ test('تأكيد الطلب: سعر الصنف اتغير → مفيش طلب، 
   const box = document.querySelector('#pay-change');
   assert.ok(box, 'صندوق التغيير ظهر');
   assert.match(box.textContent, /الطلب ما اتسجلش/);
-  assert.match(box.textContent, /120/);
-  assert.match(box.textContent, /100/);
-  assert.match(document.querySelector('#pay').textContent, /120/, 'الفاتورة بقت بالسعر الجديد');
+  assert.match(box.textContent, /١٢٠/);
+  assert.match(box.textContent, /١٠٠/);
+  assert.match(document.querySelector('#pay').textContent, /١٢٠/, 'الفاتورة بقت بالسعر الجديد');
   assert.match(document.querySelector('[data-action="confirmPay"]').textContent, /السعر الجديد/);
 
   // تاني دوسة بعد ما شاف السعر الجديد: الطلب بيتسجل.

@@ -120,6 +120,9 @@ html { scroll-padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 28px + env
   box-shadow: 0 10px 24px rgba(18, 32, 74, .22);
 }
 .topbar-title { flex: 1 1 auto; min-width: 0; font-size: clamp(12px, 4.3vw, 17px); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: clip; text-align: center; }
+/* عنوان الصفحة بيرجّع للرئيسية: نفس شكل النص بالظبط، من غير خط تحت ولا لون لينك */
+.topbar-home { color: inherit; text-decoration: none; display: block; overflow: hidden; text-overflow: ellipsis; -webkit-tap-highlight-color: transparent; }
+.topbar-home:active { opacity: .75; }
 .topbar-actions { display: flex; gap: 8px; flex: 0 0 auto; }
 /* عنوان طويل على شاشة ضيقة: سطرين بدل قص */
 .topbar-title.is-tight { white-space: normal; line-height: 1.15; overflow: hidden; }
@@ -819,20 +822,21 @@ details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
 html, body { overscroll-behavior-y: contain; }
 .ptr {
   position: fixed;
-  top: 0;
+  /* 6px من فوق + كبسولة كاملة: التلميح ما يتقطعش عند حرف الشاشة على الكمبيوتر */
+  top: max(6px, env(safe-area-inset-top, 0px));
   left: 50%;
   z-index: 60;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px 10px;
-  border-radius: 0 0 16px 16px;
+  padding: 8px 14px;
+  border-radius: 999px;
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-card);
   font-size: 12.5px;
   font-weight: 700;
-  transform: translate(-50%, -130%);
+  transform: translate(-50%, -180%);
   transition: transform .2s ease;
 }
 .ptr.is-on { transform: translate(-50%, 0); }

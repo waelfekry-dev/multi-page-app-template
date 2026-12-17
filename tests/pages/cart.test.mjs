@@ -5,6 +5,7 @@ import { applySheetData } from '../../assets/js/data/live.js';
 import { addToCart, readCart } from '../../assets/js/store.js';
 import { init, totals } from '../../assets/js/pages/cart.js';
 import { FIXTURE_ITEMS as ITEMS } from '../helpers/fixtures.mjs';
+import { chooseArea } from '../../assets/js/data/areas.js';
 
 test('السلة: حالة فارغة عند عدم وجود عناصر', async () => {
   const { document, storage } = loadPage('cart.html');
@@ -55,7 +56,7 @@ test('السلة: صنف من غير سعر ما بيتكتبش 0.00 والتو�
     assert.match(document.querySelector('#cart-lines [data-field="price"]').textContent, /عند الطلب/);
     // «المجموع» ما يطلعش ٠ ج.م كأنه سعر حقيقي والصنف سعره لسه ما اتحددش.
     assert.equal(document.querySelector('#sum-subtotal').textContent, 'بيتحدد عند التأكيد');
-    assert.equal(document.querySelector('#sum-delivery').textContent, '25 ج.م');
+    assert.equal(document.querySelector('#sum-delivery').textContent, '٢٥ ج.م');
     // صنف من غير سعر: الإجمالي ما يتكتبش رقم وهمي، بيقول «عند التأكيد».
     assert.equal(document.querySelector('#sum-total').textContent, 'عند التأكيد');
     assert.match(document.querySelector('#unpriced-note').textContent, /بيتحدد عند تأكيد الطلب/);

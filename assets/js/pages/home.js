@@ -1,6 +1,7 @@
 import { CATEGORIES, ITEMS, findItem } from '../data/catalog.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, railIconHtml, renderItemGrid, safeHttpUrl, showSkeleton, hideSkeleton, toArabicDigits, wireCardActions } from '../ui.js';
 import { liveAds, liveOffers, liveSettings, prepareData } from '../data/live.js';
+import { warmAccountCache } from '../data/prefetch.js';
 import { isActiveRow, offerScope } from '../data/sheet.js';
 
 // النص الافتراضي للشريط الأصفر لما مفيش نص في الإعدادات.
@@ -285,6 +286,8 @@ export async function init(env = {}) {
 
   hideSkeleton(skeleton);
   content.hidden = false;
+  // تسخين الإشعارات والطلبات في الخلفية عشان صفحتهم تفتح فورًا بعد كده.
+  warmAccountCache(storage, { fetchImpl: env.fetchImpl });
 
   const slider = doc.querySelector('#home-slider');
   const track = doc.querySelector('#home-track');

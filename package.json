@@ -1,6 +1,6 @@
 {
   "name": "multi-page-app-template",
-  "version": "2.0.45",
+  "version": "2.0.59",
   "private": true,
   "type": "module",
   "description": "قالب تطبيق متجر بصفحات مستقلة: كل شاشة صفحة بمسارها، مع اختبارات سلوكية وبناء تلقائي",
@@ -8,7 +8,10 @@
     "build": "node scripts/build.mjs",
     "test": "node --test",
     "serve": "node scripts/serve.mjs",
-    "check": "npm run build && npm test"
+    "check": "npm run build && npm test",
+    "version:sync": "node scripts/sync-version.mjs",
+    "version:check": "node scripts/sync-version.mjs --check",
+    "apk": "node scripts/build-apk.mjs"
   },
   "devDependencies": {
     "@google/clasp": "^3.4.1",

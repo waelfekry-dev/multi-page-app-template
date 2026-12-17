@@ -5,6 +5,7 @@ import { readCart, readFavorites } from '../../assets/js/store.js';
 import { findItem } from '../../assets/js/data/catalog.js';
 import { init } from '../../assets/js/pages/item.js';
 import { applySheetData } from '../../assets/js/data/live.js';
+import { chooseArea } from '../../assets/js/data/areas.js';
 
 test('تفاصيل العنصر: تفتح العنصر من الرابط مباشرة', async () => {
   const { document, storage } = loadPage('item.html');
@@ -21,7 +22,7 @@ test('تفاصيل العنصر: عداد الكمية يضبط ما يُضاف 
 
   click(dom, document.querySelector('[data-action="incQty"]'));
   click(dom, document.querySelector('[data-action="incQty"]'));
-  assert.equal(document.querySelector('#qty-value').textContent, '3');
+  assert.equal(document.querySelector('#qty-value').textContent, '٣');
 
   click(dom, document.querySelector('[data-action="addToCartFromDetail"]'));
   assert.deepEqual(readCart(storage), [{ id: 'p-05', qty: 3 }]);

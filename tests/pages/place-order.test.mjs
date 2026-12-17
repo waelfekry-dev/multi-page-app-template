@@ -4,6 +4,7 @@ import { loadPage, click, noLoad } from '../helpers/dom.mjs';
 import { addToCart, signIn, writeDelivery } from '../../assets/js/store.js';
 import { init, confirmOrder } from '../../assets/js/pages/place-order.js';
 import { applySheetData } from '../../assets/js/data/live.js';
+import { chooseArea } from '../../assets/js/data/areas.js';
 
 const seed = () => applySheetData({
   categories: [{ id: 'c-1', name: 'شرقي', icon: 'cake', a: '#fff', b: '#eee' }],
@@ -14,6 +15,7 @@ const seed = () => applySheetData({
 const signedIn = (storage) => {
   signIn(storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
   writeDelivery(storage, { name: 'عميل', phone: '01000000001', city: 'ميت الديبة', address: 'بجوار المسجد' });
+  chooseArea(storage, 'ميت الديبة');
   addToCart(storage, 'p-1', 2);
 };
 
@@ -26,7 +28,7 @@ test('تأكيد الطلب: ملخص الطلب والعنوان وطريقة �
   assert.match(document.querySelector('#po-items').textContent, /تورتة/);
   assert.match(document.querySelector('#po-address').textContent, /ميت الديبة/);
   assert.match(document.querySelector('#po-method').textContent, /الدفع عند الاستلام/);
-  assert.match(document.querySelector('#po-total').textContent, /225/);
+  assert.match(document.querySelector('#po-total').textContent, /٢٢٥/);
 });
 
 test('تأكيد الطلب: مش مسجل دخول بيطلب تسجيل الدخول', async () => {

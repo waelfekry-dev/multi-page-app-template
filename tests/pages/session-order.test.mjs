@@ -8,6 +8,7 @@ import { submitOrder } from '../../assets/js/pages/pay-shared.js';
 import { init as initOrder } from '../../assets/js/pages/order.js';
 import { init as initOrders } from '../../assets/js/pages/orders.js';
 import { applySheetData } from '../../assets/js/data/live.js';
+import { chooseArea } from '../../assets/js/data/areas.js';
 
 function seedData() {
   applySheetData({
@@ -20,6 +21,7 @@ function seedData() {
 function signedIn(storage) {
   signIn(storage, { phone: '01027478579', role: 'customer', name: 'وائل' });
   writeDelivery(storage, { name: 'وائل', phone: '01027478579', city: 'ميت الديبة', address: 'بجوار المستشفى' });
+  chooseArea(storage, 'ميت الديبة');
   addToCart(storage, 'p-1', 1);
 }
 
@@ -128,7 +130,7 @@ test('صفحة تفاصيل الطلب بتقرا من السيرفر مش من 
   assert.equal(id, 'R-SRV00001');
   const text = document.querySelector('#order').textContent;
   assert.match(text, /R-SRV00001/);
-  assert.match(text, /225 ج\.م/, 'الإجمالي من السيرفر');
+  assert.match(text, /٢٢٥ ج\.م/, 'الإجمالي من السيرفر');
   assert.match(text, /200 ج\.م/, 'سطر الصنف محسوب من السيرفر');
   assert.equal(readOrders(storage).length, 0, 'مفيش نسخة محلية مطلوبة');
 });
@@ -156,7 +158,7 @@ test('طلباتي: الإجمالي من السيرفر، والجلسة الم
   });
   const text = document.querySelector('#orders-list').textContent;
   assert.match(text, /R-SRV00001/);
-  assert.match(text, /225 ج\.م/);
+  assert.match(text, /٢٢٥ ج\.م/);
 
   const expired = loadPage('orders.html');
   signIn(expired.storage, { phone: '01027478579', role: 'customer', name: 'وائل' });

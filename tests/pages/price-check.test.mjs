@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { compareCartWithCatalog, priceChangeLines, recheckPrices } from '../../assets/js/pages/price-check.js';
 import { applySheetData } from '../../assets/js/data/live.js';
 import { addToCart } from '../../assets/js/store.js';
+import { chooseArea } from '../../assets/js/data/areas.js';
 
 const CATS = [{ id: 'c-1', name: 'شرقي', icon: 'cake', a: '#fff', b: '#eee' }];
 
@@ -47,8 +48,8 @@ test('مراجعة السعر: بيطلّع الصنف اللي سعره اتغ�
   const lines = priceChangeLines(check);
   assert.equal(lines.length, 1);
   assert.match(lines[0], /تورتة/);
-  assert.match(lines[0], /120/);
-  assert.match(lines[0], /100/);
+  assert.match(lines[0], /١٢٠/);
+  assert.match(lines[0], /١٠٠/);
 });
 
 test('مراجعة السعر: صنف خلص أو اتشال من المتجر بيتوقف الطلب', () => {

@@ -1,6 +1,8 @@
 import { loadCustomerOrders, readOrders, readSession, signOut, writeSessionToken } from '../store.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton, itemsCountLabel } from '../ui.js';
 import { applySheetData, liveSettings, prepareData } from '../data/live.js';
+import { readStale, writeStale } from '../data/stale.js';
+import { currentAccount } from '../data/account-scope.js';
 import { renderOutboxList } from './outbox-view.js';
 
 import { orderStatus } from '../data/order-status.js';
@@ -91,11 +93,19 @@ export async function init(env = {}) {
   await prepareData(env);
   boot(doc, storage, 'orders');
   const skeleton = doc.querySelector('#orders-skeleton');
-  showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
+  // آخر نسخة محفوظة من طلبات الحساب بتترسم فورًا، والتحديث بييجي في الخلفية.
+  const account = currentAccount(storage);
+  const cached = readStale('orders', account, storage);
+  if (Array.isArray(cached) && cached.length) {
+    hideSkeleton(skeleton);
+    renderOrders({ document: doc, storage, orders: cached });
+  } else {
+    showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
+  }
   await load();
-  // الهيكل بيفضل ظاهر لحد ما بيانات السيرفر توصل: الخدمة بتاخد ثواني، وما ينفعش الصفحة تبقى فاضية.
   const online = await loadCustomerOrders(storage, { fetchImpl: env.fetchImpl });
   hideSkeleton(skeleton);
+  if (online.ok) writeStale('orders', account, storage, online.orders || []);
   // الجلسة انتهت على السيرفر: بنمسح الجلسة المحلية القديمة وبنسيب بوابة الدخول تتكلم،
   // بدل ما نقول للعميل «لا توجد طلبات» وهو فاكر نفسه مسجل.
   if (online.sessionExpired) {

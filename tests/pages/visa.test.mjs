@@ -4,6 +4,7 @@ import { loadPage, noLoad, click, serviceReply } from '../helpers/dom.mjs';
 import { addToCart, readOrders, signIn, writeDelivery, writeSessionToken } from '../../assets/js/store.js';
 import { applySheetData } from '../../assets/js/data/live.js';
 import { init } from '../../assets/js/pages/visa.js';
+import { chooseArea } from '../../assets/js/data/areas.js';
 
 const CATS = [{ id: 'c-1', name: 'شرقي', icon: 'cake', a: '#fff', b: '#eee' }];
 
@@ -18,6 +19,7 @@ function seed() {
 function ready(storage) {
   signIn(storage, { phone: '01027478579', role: 'customer', name: 'وائل' });
   writeDelivery(storage, { name: 'وائل', phone: '01027478579', city: 'ميت الديبة', address: 'بجوار المستشفى' });
+  chooseArea(storage, 'ميت الديبة');
   addToCart(storage, 'p-1', 1);
 }
 

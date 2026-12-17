@@ -4,6 +4,7 @@ import { loadPage, noLoad, click } from '../helpers/dom.mjs';
 import { addToCart, readSession, signIn, writeDelivery } from '../../assets/js/store.js';
 import { applySheetData } from '../../assets/js/data/live.js';
 import { init, readChosenPayment, choosePayment, isAddressConfirmed, confirmAddress } from '../../assets/js/pages/checkout.js';
+import { chooseArea } from '../../assets/js/data/areas.js';
 
 const CATS = [{ id: 'c-1', name: 'شرقي', icon: 'cake', a: '#fff', b: '#eee' }];
 
@@ -20,10 +21,11 @@ test('الشيك أوت: الصفحة بتعرض عناصر الطلب والإ�
   const { document, storage } = loadPage('checkout.html');
   signIn(storage, { phone: '01027478579', role: 'customer', name: 'وائل' });
   writeDelivery(storage, { name: 'وائل', phone: '01027478579', city: 'ميت الديبة', address: 'بجوار المستشفى' });
+  chooseArea(storage, 'ميت الديبة');
   addToCart(storage, 'p-1', 2);
   await init({ document, storage, load: noLoad, navigate: () => {} });
   assert.match(document.querySelector('#checkout-items').textContent, /تورتة/);
-  assert.equal(document.querySelector('#sum-subtotal').textContent, '200 ج.م');
+  assert.equal(document.querySelector('#sum-subtotal').textContent, '٢٠٠ ج.م');
   assert.equal(document.querySelector('#sum-total').textContent, '225 ج.م');
 });
 
@@ -32,6 +34,7 @@ test('الشيك أوت: اختيار طريقة الدفع بيتحفظ وبي�
   const { document, storage } = loadPage('checkout.html');
   signIn(storage, { phone: '01027478579', role: 'customer', name: 'وائل' });
   writeDelivery(storage, { name: 'وائل', phone: '01027478579', city: 'ميت الديبة', address: 'بجوار المستشفى' });
+  chooseArea(storage, 'ميت الديبة');
   addToCart(storage, 'p-1', 1);
   await init({ document, storage, load: noLoad, navigate: () => {}, search: '?method=instapay' });
   assert.equal(readChosenPayment(storage), 'instapay');
@@ -45,6 +48,7 @@ test('الشيك أوت: تأكيد العنوان بيرفض لو العنوا�
   assert.equal(confirmAddress(storage).ok, false);
   assert.equal(isAddressConfirmed(storage), false);
   writeDelivery(storage, { city: 'ميت الديبة', address: 'بجوار المستشفى' });
+  chooseArea(storage, 'ميت الديبة');
   assert.equal(confirmAddress(storage).ok, true);
   assert.equal(isAddressConfirmed(storage), true);
 });
@@ -54,6 +58,7 @@ test('الشيك أوت: زراير الطلب بقت صفحات مستقلة ب
   const { document, storage } = loadPage('checkout.html');
   signIn(storage, { phone: '01027478579', role: 'customer', name: 'وائل' });
   writeDelivery(storage, { name: 'وائل', phone: '01027478579', city: 'ميت الديبة', address: 'بجوار المستشفى' });
+  chooseArea(storage, 'ميت الديبة');
   addToCart(storage, 'p-1', 1);
   await init({ document, storage, load: noLoad, navigate: () => {}, search: '?method=cod' });
   const hrefs = [...document.querySelectorAll('main a[href]')].map((a) => a.getAttribute('href'));

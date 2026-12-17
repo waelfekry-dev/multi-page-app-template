@@ -2,6 +2,8 @@ import { NOTIFICATIONS } from '../data/notifications.js';
 import { loadCustomerNotifications, markNotificationsRead, readReadNotifications } from '../store.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
+import { readStale, writeStale } from '../data/stale.js';
+import { currentAccount } from '../data/account-scope.js';
 import { whatsappHref } from './order.js';
 
 export function renderNotifications(env = {}) {
@@ -63,11 +65,20 @@ export async function init(env = {}) {
   await prepareData(env);
   boot(doc, storage, 'notifications');
   const skeleton = doc.querySelector('#notif-skeleton');
-  showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
+  // آخر نسخة محفوظة بتترسم فورًا، والخدمة بتحدّثها بعد كده في الخلفية.
+  const account = currentAccount(storage);
+  const cached = readStale('notifications', account, storage);
+  if (Array.isArray(cached) && cached.length) {
+    hideSkeleton(skeleton);
+    doc.__notifications = cached;
+    renderNotifications({ document: doc, storage, notifications: cached });
+  } else {
+    showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
+  }
   await load();
-  // الهيكل بيفضل ظاهر لحد ما بيانات السيرفر توصل (الخدمة بتاخد ثواني).
   const online = await loadCustomerNotifications(storage, { fetchImpl: env.fetchImpl });
   hideSkeleton(skeleton);
+  if (online.ok) writeStale('notifications', account, storage, online.notifications || []);
   const state = { document: doc, storage, notifications: online.ok ? online.notifications : undefined };
   // «تعليم الكل كمقروء» بيشتغل على إشعارات السيرفر نفسها مش على القائمة التجريبية.
   doc.__notifications = Array.isArray(state.notifications) && state.notifications.length ? state.notifications : NOTIFICATIONS;

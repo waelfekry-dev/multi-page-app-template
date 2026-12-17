@@ -45,8 +45,8 @@ test('مناطق موجودة: العميل بيختار والسعر يدخل �
 
   chooseArea(storage, 'ميت الديبة');
   await initCart({ document, storage, load: noLoad });
-  assert.equal(document.querySelector('#sum-delivery').textContent, '15 ج.م');
-  assert.equal(document.querySelector('#sum-total').textContent, '35 ج.م');
+  assert.equal(document.querySelector('#sum-delivery').textContent, '١٥ ج.م');
+  assert.equal(document.querySelector('#sum-total').textContent, '٣٥ ج.م');
   assert.equal(totals(storage).total, 35);
 });
 
@@ -58,7 +58,7 @@ test('الشيك أوت بياخد نفس سعر المنطقة', async () => {
   chooseArea(storage, 'ميت الديبة');
   await initCheckout({ document, storage, load: noLoad });
   assert.equal(document.querySelector('#area-block').hidden, false);
-  assert.equal(document.querySelector('#sum-delivery').textContent, '15 ج.م');
+  assert.equal(document.querySelector('#sum-delivery').textContent, '١٥ ج.م');
   assert.equal(document.querySelector('#sum-total').textContent, '25 ج.م');
 });
 
@@ -108,7 +108,7 @@ test('مناطق موجودة والعميل ما اختارش: التوصيل �
   assert.equal(sums.deliveryKnown, false, 'مفيش سعر توصيل قبل الاختيار');
   assert.equal(sums.areaNeeded, true, 'محتاج اختيار منطقة');
   assert.equal(document.querySelector('#sum-delivery').textContent.trim(), '—');
-  assert.equal(document.querySelector('#sum-total').textContent.trim(), '20 ج.م');
+  assert.equal(document.querySelector('#sum-total').textContent.trim(), '٢٠ ج.م');
   const cta = document.querySelector('#checkout-cta');
   assert.equal(cta.textContent.trim(), 'اختار منطقتك الأول');
   assert.equal(cta.getAttribute('aria-disabled'), 'true');
@@ -127,8 +127,8 @@ test('بعد اختيار المنطقة: التوصيل بسعرها والإج
   const sums = totals(storage);
   assert.equal(sums.deliveryKnown, true);
   assert.equal(sums.areaNeeded, false);
-  assert.equal(document.querySelector('#sum-delivery').textContent.trim(), '30 ج.م');
-  assert.equal(document.querySelector('#sum-total').textContent.trim(), '50 ج.م');
+  assert.equal(document.querySelector('#sum-delivery').textContent.trim(), '٣٠ ج.م');
+  assert.equal(document.querySelector('#sum-total').textContent.trim(), '٥٠ ج.م');
   const cta = document.querySelector('#checkout-cta');
   assert.equal(cta.textContent.trim(), 'إتمام الطلب');
   assert.equal(cta.getAttribute('href'), 'checkout.html');

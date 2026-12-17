@@ -3,6 +3,7 @@ import { readFile, writeFile, readdir, access } from 'node:fs/promises';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { APP } from '../assets/js/config.js';
+import { syncVersions } from './sync-version.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
 const DOCS_FILE = path.join(ROOT, 'docs', 'BUTTONS.md');
@@ -262,13 +263,8 @@ export async function writeVersionFile() {
     notes: Array.isArray(APP.releaseNotes) ? APP.releaseNotes : [],
   };
   await writeFile(VERSION_FILE, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
-  // رقم الـAPK بيتبع نفس رقم الويب تلقائيًا: مفيش رقم إصدار مكتوب بإيد.
-  // الـAPK غلاف WebView بيفتح الموقع الحي، فمحتواه دايمًا محدّث — الرقم بس اللي لازم يتحرك.
-  try {
-    const apkFile = path.join(ROOT, 'android/version.json');
-    const apk = JSON.parse(await readFile(apkFile, 'utf8'));
-    const next = { ...apk, versionName: APP.version, versionCode: APP.versionCode };
-    await writeFile(apkFile, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
-  } catch { /* مفيش ملف APK */ }
+  // أرقام الإصدار كلها بتتولّد من config.js في مكان واحد (package.json، الـmanifest،
+  // version.json وlegacy-version.json مع بصمة SHA-256 للملف اللي بينزل فعلًا).
+  await syncVersions();
   return payload;
 }

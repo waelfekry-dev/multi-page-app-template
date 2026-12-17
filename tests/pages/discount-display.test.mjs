@@ -6,6 +6,7 @@ import { init as initCart, totals, summaryText } from '../../assets/js/pages/car
 import { init as initCheckout } from '../../assets/js/pages/checkout.js';
 import { unitPriceWithOffer, offerIsActive } from '../../assets/js/data/offers.js';
 import { applySheetData } from '../../assets/js/data/live.js';
+import { chooseArea } from '../../assets/js/data/areas.js';
 
 // عرض زي اللي في تبويب «العروض» بالظبط: نوعه «نسبة» ومكتوب في الشيت type/start/end،
 // وبعد التحويل للكتالوج بيبقى kind/starts/ends. الحالتين لازم يحسبوا نفس الخصم.
@@ -50,8 +51,8 @@ test('السلة بتعرض الخصم واسم العرض والمجموع قب
   const row = document.querySelector('#sum-discount');
   assert.equal(row.hidden, false, 'سطر الخصم ظاهر');
   assert.match(row.textContent, /خصم الكنافه/, 'اسم العرض جنب الخصم');
-  assert.equal(document.querySelector('#sum-subtotal').textContent, '20 ج.م');
-  assert.match(row.textContent, /2 ج\.م/);
+  assert.equal(document.querySelector('#sum-subtotal').textContent, '٢٠ ج.م');
+  assert.match(row.textContent, /٢ ج\.م/);
 });
 
 test('الشيك أوت بيعرض نفس أرقام السلة مش «عند التأكيد»', async () => {
@@ -61,10 +62,10 @@ test('الشيك أوت بيعرض نفس أرقام السلة مش «عند ا
   addToCart(storage, 'k1', 1);
   await initCheckout({ document, storage, load: noLoad });
 
-  assert.equal(document.querySelector('#sum-subtotal').textContent, '10 ج.م');
+  assert.equal(document.querySelector('#sum-subtotal').textContent, '١٠ ج.م');
   const row = document.querySelector('#sum-discount');
   assert.equal(row.hidden, false);
-  assert.match(row.textContent, /1 ج\.م/);
+  assert.match(row.textContent, /١ ج\.م/);
   // الإجمالي رقم نهائي (٩ بعد الخصم + التوصيل)، مش «عند التأكيد».
   assert.notEqual(document.querySelector('#sum-total').textContent, 'عند التأكيد');
   assert.match(document.querySelector('#sum-total').textContent, /34 ج\.م/);
@@ -72,8 +73,8 @@ test('الشيك أوت بيعرض نفس أرقام السلة مش «عند ا
 
 test('summaryText: الإجمالي رقم لما التوصيل معروف', () => {
   const texts = summaryText({ subtotal: 18, before: 20, discount: 2, delivery: 25, deliveryKnown: true, unpriced: 0, itemsKnown: true, known: true, total: 43 });
-  assert.equal(texts.subtotal, '20 ج.م');
-  assert.equal(texts.discount, '- 2 ج.م');
+  assert.equal(texts.subtotal, '٢٠ ج.م');
+  assert.equal(texts.discount, '- ٢ ج.م');
   assert.equal(texts.delivery, '25 ج.م');
   assert.equal(texts.total, '43 ج.م');
   // التوصيل مش متظبط: بنعرض مجموع الأصناف + كلمة التوصيل، مش «عند التأكيد».
@@ -108,7 +109,7 @@ test('لما فيه خصم: السطر اللي فوق بيقول «المجمو
   await initCart({ document, storage, load: noLoad });
   const label = document.querySelector('#sum-subtotal').parentElement.querySelector('span:first-child');
   assert.equal(label.textContent, 'المجموع قبل الخصم');
-  assert.equal(document.querySelector('#sum-subtotal').textContent, '10 ج.م');
+  assert.equal(document.querySelector('#sum-subtotal').textContent, '١٠ ج.م');
   // الإجمالي = ٩ بعد الخصم + التوصيل، وهو نفس الأساس اللي سطر الخصم مبني عليه.
-  assert.match(document.querySelector('#sum-total').textContent, /^(9|34) ج\.م$/);
+  assert.match(document.querySelector('#sum-total').textContent, /^(٩|٣٤) ج\.م$/);
 });

@@ -28,7 +28,7 @@ test('تفاصيل الطلب: تعرض العناصر والإجمالي وال
   assert.equal(id, 'DEMO-1002');
   const text = document.querySelector('#order').textContent;
   assert.match(text, /DEMO-1002/);
-  assert.match(text, /385/);
+  assert.match(text, /٣٨٥/);
   assert.equal(document.querySelectorAll('#order .timeline .step').length, 6);
   assert.equal(document.querySelector('#order .timeline .step.now') !== null, true);
 });
@@ -111,6 +111,7 @@ test('كل حالات الطلب بتظهر صح في «طلباتي» والت�
 
 import { confirmDelivered } from '../../assets/js/pages/order.js';
 import { readOrders, writeOrders, writeSessionToken } from '../../assets/js/store.js';
+import { chooseArea } from '../../assets/js/data/areas.js';
 
 function seedDeliverOrder(storage, status) {
   signIn(storage, { phone: '01000000001', name: 'عميل', role: 'customer' });
