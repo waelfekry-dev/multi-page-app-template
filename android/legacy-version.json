@@ -1,7 +1,7 @@
 {
-  "versionCode": 27,
+  "versionCode": 28,
   "versionName": "2.0.59",
   "apkUrl": "https://waelfekry-dev.github.io/multi-page-app-template/android/legacy-app.apk",
-  "notes": "تطبيق روز سويتس بقى المتجر الجديد + إشعارات حالة الطلب (اتصلح طلب الإشعارات بعد تحويل الخدمة) وصفحة «مفيش نت».",
-  "sha256": "1635f6f5c72ea1008bd845611e60ba432a8a5981421127d7b7870ecd8acd0549"
+  "notes": "إصلاح قفل التطبيق: أسماء المكونات في المانيفست بقت كاملة، وتهيئة الإشعارات محمية.",
+  "sha256": "81cd24bcd6d15a452eb4f4071314e80fabdf57af1e805002a432026e18da7883"
 }
