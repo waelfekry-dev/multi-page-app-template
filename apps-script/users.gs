@@ -148,6 +148,8 @@ function handle(e, params) {
     // هيدر المتجر: قراءة مفتوحة للعميل، وحفظ للمالك بس.
     else if (action === 'header.get' || action === 'header' || action === 'getHeader') result = headerGet(params);
     else if (action === 'header.save' || action === 'saveHeader') result = headerSave(params);
+    else if (action === 'media.upload' || action === 'uploadMedia') result = mediaUpload(params);
+    else if (action === 'media.get' || action === 'getMedia') result = mediaGet(params);
     // رفع صورة خلفية الهيدر (للمالك بس).
     else if (action === 'header.image.save' || action === 'header.image') result = headerImageSave(params);
     else if (action === 'header.video.save' || action === 'header.video') result = headerVideoSave(params);
@@ -233,12 +235,17 @@ function deliveryForArea(rawArea) {
     // التاب فاضي: السلوك القديم (سعر التوصيل من الإعدادات) والمنطقة فاضية.
     return { ok: true, price: deliveryFeeValue(), area: '', areas: areas };
   }
-  if (!wanted) return { ok: false, code: 'area', error: 'اختار منطقة توصيل صحيحة', areas: areas };
+  if (!wanted) return { ok: false, code: 'area', error: 'اكتب منطقتك أو عنوانك الأول (حرفين على الأقل)', areas: areas };
   var norm = function (value) { return String(value || '').trim().toLowerCase().replace(/\s+/g, ' '); };
   for (var i = 0; i < areas.length; i += 1) {
-    if (norm(areas[i].area) === norm(wanted)) return { ok: true, price: areas[i].price, area: areas[i].area, areas: areas };
+    if (norm(areas[i].area) === norm(wanted)) return { ok: true, price: areas[i].price, area: areas[i].area, areas: areas, custom: false };
   }
-  return { ok: false, code: 'area', error: 'اختار منطقة توصيل صحيحة', areas: areas };
+  // عنوان مكتوب بإيد العميل: بيتقبل زي ما هو، وسعر التوصيل الافتراضي من الإعدادات
+  // (والمالك يقدر يعدّله من لوحته).
+  if (wanted.length >= 2 && wanted.length <= 120) {
+    return { ok: true, price: deliveryFeeValue(), area: wanted.slice(0, 120), areas: areas, custom: true };
+  }
+  return { ok: false, code: 'area', error: 'اكتب منطقتك أو عنوانك الأول (حرفين على الأقل)', areas: areas };
 }
 
 // كود طلب مفهوم للعميل: ROS#0001 ويزيد لوحده. الرقم محفوظ في تاب «الإعدادات»
@@ -1912,6 +1919,46 @@ function headerValues_(params) {
 }
 
 /** قراءة إعدادات الهيدر: نصوص وألوان المتجر بس — مفيش أي بيانات عملاء، عشان كده مفتوحة. */
+// ===== صور تصميم الهيدر =====
+// الصورة بتترفع على درايف من حساب الخدمة، وبتترجع للمتجر base64 من نفس الدومين
+// (script.google.com) عشان مفيش مشكلة CSP ولا اعتماد على لينك درايف.
+var MEDIA_FOLDER = 'هيدر المتجر';
+var MEDIA_MAX_BYTES = 1500 * 1024;
+
+function mediaFolder_() {
+  var it = DriveApp.getFoldersByName(MEDIA_FOLDER);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(MEDIA_FOLDER);
+}
+
+function mediaUpload(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var raw = String(params.data == null ? '' : params.data);
+  var match = raw.match(/^data:([a-z0-9.+/-]+);base64,(.+)$/i);
+  if (!match) return { ok: false, error: 'الصورة مش مقروءة. جرّب صورة تانية.' };
+  var mime = match[1].toLowerCase();
+  if (['image/png', 'image/jpeg', 'image/webp', 'image/gif'].indexOf(mime) < 0) {
+    return { ok: false, error: 'نوع الصورة مش مدعوم. استخدم PNG أو JPG أو WEBP.' };
+  }
+  var bytes = Utilities.base64Decode(match[2]);
+  if (bytes.length > MEDIA_MAX_BYTES) return { ok: false, error: 'الصورة كبيرة. أقصى حجم ١.٥ ميجا.' };
+  var blob = Utilities.newBlob(bytes, mime, 'header-' + Date.now() + '.' + mime.split('/')[1]);
+  var file = mediaFolder_().createFile(blob);
+  return { ok: true, id: file.getId(), mime: mime, size: bytes.length };
+}
+
+function mediaGet(params) {
+  var id = String(params.id == null ? '' : params.id).trim();
+  if (!id) return { ok: false, error: 'الصورة مش موجودة.' };
+  try {
+    var file = DriveApp.getFileById(id);
+    var blob = file.getBlob();
+    return { ok: true, mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) };
+  } catch (error) {
+    return { ok: false, error: 'الصورة مش موجودة.' };
+  }
+}
+
 function headerGet() {
   return { ok: true, header: headerRead_() };
 }

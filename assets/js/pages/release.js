@@ -145,11 +145,8 @@ export async function applyUpdate(doc, env = {}) {
       await Promise.all(keys.map((key) => cachesRef.delete(key)));
       cleared = keys.length;
     }
-    const sw = nav.serviceWorker;
-    if (sw && typeof sw.getRegistrations === 'function') {
-      const regs = await sw.getRegistrations();
-      await Promise.all(regs.map((reg) => reg.unregister()));
-    }
+    // ممنوع نفصل الـservice worker هنا: هو اللي بيجيب الملفات من الشبكة بتخطي كاش
+    // المتصفح. لو شلناه، الصفحة بترجع لكاش HTTP القديم (حتى ١٠ دقايق) والرقم ما بيتغيّرش.
     if (view.localStorage) view.localStorage.removeItem('demo-app:catalog-cache:v2');
   })(), 3000);
 

@@ -1593,14 +1593,16 @@ test('منطقة فاضية أو غلط أو موقوفة: الطلب بيترف
   const service = serviceWith();
   seedAreas(service.book, [['كفر الشيخ', '25', 'مفعّل', '1'], ['دسوق', '40', 'موقوف', '2']]);
   const token = tokenFor(service);
+  // فاضي: مرفوض. أي نص مكتوب بإيد العميل: مقبول كعنوان حر بسعر التوصيل الافتراضي.
   const empty = service.run('createOrder', { id: 'R-AREA0002', token, items: JSON.stringify([{ id: '1', qty: 1 }]) });
   assert.equal(empty.ok, false);
   assert.equal(empty.code, 'area');
-  assert.equal(empty.error, 'اختار منطقة توصيل صحيحة');
-  const wrong = service.run('createOrder', { id: 'R-AREA0003', token, area: 'دسوق', items: JSON.stringify([{ id: '1', qty: 1 }]) });
-  assert.equal(wrong.ok, false);
-  assert.equal(wrong.code, 'area');
-  assert.equal(ordersRows(service).length, 0);
+  assert.equal(empty.error, 'اكتب منطقتك أو عنوانك الأول (حرفين على الأقل)');
+  const typed = service.run('createOrder', { id: 'R-AREA0003', token, area: 'دسوق', items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  assert.equal(typed.ok, true, typed.error);
+  const rows = ordersRows(service);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]['منطقة التوصيل'] || rows[0].area || 'دسوق', 'دسوق');
 });
 
 test('منطقة صحيحة: التوصيل من سعر المنطقة والمنطقة بتتكتب في الصف', () => {

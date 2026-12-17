@@ -3,7 +3,7 @@
 // - التنقل بين الصفحات: النسخة المحفوظة فوراً، والتحديث في الخلفية.
 // - الصور: كاش مع تحديث في الخلفية.
 // - مفيش نسخة محفوظة للصفحة: صفحة عربية فيها زرار إعادة محاولة.
-const BUILD = 'v2.0.52-59';
+const BUILD = 'v2.0.53-60';
 const CACHE = `store-${BUILD}`;
 const MANIFEST_URL = './assets/sw-manifest.json';
 const CORE = ['./', './index.html', './assets/css/app.css', './assets/js/app.js', './assets/favicon.svg'];
@@ -129,7 +129,9 @@ async function putCopy(request, response) {
 const NETWORK_FIRST_MS = 4000;
 
 async function networkFirst(event, request, fallbackUrl) {
-  const network = fetch(request)
+  // no-store: نتخطى كاش المتصفح (GitHub Pages بيدي max-age=600)، عشان بعد أي تحديث
+  // الملفات الجديدة توصل فورًا مش بعد ١٠ دقايق.
+  const network = fetch(request, { cache: 'no-store' })
     .then((response) => {
       if (response && response.ok) putCopy(request, response);
       return response;

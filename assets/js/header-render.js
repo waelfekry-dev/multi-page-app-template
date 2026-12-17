@@ -681,6 +681,30 @@ function canvasTextShadow(layer) {
   return shadows.join(', ');
 }
 
+// صور الهيدر المرفوعة على خدمتنا: بتيجي base64 من نفس الدومين، فبتتحوّل data URL.
+// (مفيش اعتماد على درايف ولا مشكلة CSP.)
+export function mediaIdOf(url) {
+  const raw = String(url == null ? '' : url).trim();
+  const match = raw.match(/[?&]action=media\.get[^#]*?[?&]id=([A-Za-z0-9_-]{6,})/i)
+    || raw.match(/^media:([A-Za-z0-9_-]{6,})$/i);
+  return match ? match[1] : '';
+}
+
+async function hydrateCanvasMedia(doc, box) {
+  const imgs = box.querySelectorAll('.hdr-canvas-img');
+  for (const img of imgs) {
+    const id = mediaIdOf(img.getAttribute('src'));
+    if (!id) continue;
+    try {
+      const { callUsers } = await import('./data/users-api.js');
+      const reply = await callUsers('media.get', { id });
+      if (reply && reply.ok && reply.data) {
+        img.src = `data:${reply.mime || 'image/jpeg'};base64,${reply.data}`;
+      }
+    } catch (error) { /* الصورة تفضل زي ما هي */ }
+  }
+}
+
 // صور الهيدر: لينك درايف بيتحوّل للرابط المباشر على lh3 (المسموح في CSP)،
 // عشان الصورة ما تعتمدش على تحويل من drive.google.com جوه الصفحة.
 export function canvasImageUrl(url) {
@@ -788,6 +812,7 @@ export function renderCanvasCard(doc, canvas) {
     if (node) box.appendChild(node);
   });
   fitCanvasText(doc, box);
+  hydrateCanvasMedia(doc, box);
   return box;
 }
 
