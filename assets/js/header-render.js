@@ -690,18 +690,36 @@ export function mediaIdOf(url) {
   return match ? match[1] : '';
 }
 
+// كاش في الذاكرة لكل صورة اترفعت على خدمتنا: الرسم بيتكرر كتير، والنداء غالي.
+const MEDIA_CACHE = new Map();
+
 async function hydrateCanvasMedia(doc, box) {
-  const imgs = box.querySelectorAll('.hdr-canvas-img');
+  const imgs = box.querySelectorAll('.hdr-canvas-img[data-media]');
+  if (!imgs.length) return;
+  let callUsers = null;
+  try { ({ callUsers } = await import('./data/users-api.js')); } catch (error) { return; }
   for (const img of imgs) {
-    const id = mediaIdOf(img.getAttribute('src'));
+    const id = img.dataset.media;
     if (!id) continue;
+    if (MEDIA_CACHE.has(id)) { img.src = MEDIA_CACHE.get(id); img.classList.remove('is-media-pending'); continue; }
     try {
-      const { callUsers } = await import('./data/users-api.js');
       const reply = await callUsers('media.get', { id });
       if (reply && reply.ok && reply.data) {
-        img.src = `data:${reply.mime || 'image/jpeg'};base64,${reply.data}`;
+        const src = `data:${reply.mime || 'image/jpeg'};base64,${reply.data}`;
+        MEDIA_CACHE.set(id, src);
+        img.src = src;
+        img.classList.remove('is-media-pending');
+      } else {
+        // فشل النداء: مربع رمادي هادي بدل أيقونة الصورة المكسورة.
+        img.classList.add('is-media-failed');
+        img.classList.remove('is-media-pending');
+        if (globalThis.console && globalThis.console.warn) globalThis.console.warn('media.get failed', id, reply && reply.error);
       }
-    } catch (error) { /* الصورة تفضل زي ما هي */ }
+    } catch (error) {
+      img.classList.add('is-media-failed');
+      img.classList.remove('is-media-pending');
+      if (globalThis.console && globalThis.console.warn) globalThis.console.warn('media.get error', id, error && error.message);
+    }
   }
 }
 
@@ -738,11 +756,19 @@ function canvasLayerStyle(layer) {
 export function canvasLayer(doc, layer) {
   const style = canvasLayerStyle(layer);
   if (layer.kind === 'image') {
-    const url = canvasImageUrl(layer.url);
-    if (!url) return null;
+    // صورة مرفوعة على خدمتنا (media:<id>): ممنوع تتحط في src مباشرة — بتتجاب
+    // base64 من الخدمة وتتحوّل data URL بعد الرسم.
+    const mediaId = mediaIdOf(layer.url);
+    const url = mediaId ? '' : canvasImageUrl(layer.url);
+    if (!url && !mediaId) return null;
     const img = doc.createElement('img');
     img.className = 'hdr-canvas-layer hdr-canvas-img';
-    img.src = url;
+    if (mediaId) {
+      img.dataset.media = mediaId;
+      img.classList.add('is-media-pending');
+    } else {
+      img.src = url;
+    }
     img.alt = '';
     img.setAttribute('referrerpolicy', 'no-referrer');
     img.setAttribute('decoding', 'async');

@@ -730,11 +730,12 @@ details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
 .offer-desc { font-size: 11.5px; color: #6b5330; }
 .badge-off { display: inline-block; margin-inline-start: 6px; background: #e11d48; color: #fff; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px; vertical-align: middle; }
 
-/* بانر الإعلان: الصورة فوق والنص تحتها — مفيش تراكب */
-.slide.has-img { display: flex; flex-direction: column; aspect-ratio: auto; background: #f3ece1; }
+/* بانر الإعلان: الصورة فوق والنص تحتها — مفيش تراكب، والكارت بنفس نسبة الكروت
+   التانية (215:158) عشان ما يكبرش ويقص اللي جنبه. الصورة بحد أقصى ٥٨٪ من الارتفاع. */
+.slide.has-img { display: flex; flex-direction: column; aspect-ratio: 215 / 158; background: #f3ece1; }
 .slide.has-img::before { display: none; }
-.slide.has-img .slide-photo { position: static; inset: auto; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; background: #f3ece1; }
-.slide.has-img .slide-body { position: static; inset: auto; align-content: start; padding: 10px 14px 14px; }
+.slide.has-img .slide-photo { position: static; inset: auto; width: 100%; height: 58%; flex: 0 0 58%; aspect-ratio: auto; object-fit: cover; object-position: center; background: #f3ece1; }
+.slide.has-img .slide-body { position: static; inset: auto; flex: 1 1 auto; overflow: hidden; align-content: start; padding: 8px 12px 10px; }
 .slide.has-img .slide-body h3 { color: var(--ink, #2a1a10); }
 .slide.has-img .slide-body p { color: #6b5330; }
 .slide-bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
@@ -1114,6 +1115,8 @@ html.viewer-open body {
 .hdr-canvas-layer { position: absolute; display: block; }
 .hdr-canvas-text { white-space: normal; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
 .hdr-canvas-img { object-fit: contain; max-height: 100%; }
+.hdr-canvas-img.is-media-pending, .hdr-canvas-img.is-media-failed {
+  background: rgba(255, 255, 255, .28); border-radius: 12px; min-height: 24px; }
 .hdr-canvas-shape { display: block; }
 .hdr-canvas-shape svg { display: block; width: 100%; height: 100%; }
 .hdr-canvas-flare { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
