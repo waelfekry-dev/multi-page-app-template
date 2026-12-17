@@ -216,6 +216,24 @@ bindPinch();
 /* ================== صيغة الحفظ: نفس صيغة التطبيق (CanvasData v:1) ================== */
 /* الطبقات اللي الصفحة دي مش بتعدّلها (نصوص/أشكال) بتترجع زي ما هي بالحرف،
    وطبقات الصور بتتحدّث مكانها أو تتضاف في الآخر — عشان الحفظ ما يمسحش شغل تاني. */
+function applyBg() {
+  if (bg.kind === 'gradient') {
+    var c = bg.dir === 'h'
+      ? { x1: 0, y1: 0, x2: W, y2: 0 }
+      : bg.dir === 'd' ? { x1: 0, y1: 0, x2: W, y2: H } : { x1: 0, y1: 0, x2: 0, y2: H };
+    cv.backgroundColor = new fabric.Gradient({ type: 'linear', coords: c, colorStops: [{ offset: 0, color: bg.from || '#f7c6da' }, { offset: 1, color: bg.to || '#e07aa6' }] });
+  } else if (bg.kind === 'image' && bg.url) {
+    cv.backgroundColor = '#ffffff';
+    if (fabric.FabricImage && fabric.FabricImage.fromURL) {
+      fabric.FabricImage.fromURL(bg.url, { crossOrigin: 'anonymous' }).then(function (im) {
+        im.set({ originX: 'left', originY: 'top', scaleX: W / im.width, scaleY: H / im.height, selectable: false, evented: false });
+        cv.backgroundImage = im; cv.requestRenderAll();
+      }).catch(function () {});
+    }
+  } else {
+    cv.backgroundColor = bg.color || '#ffffff';
+  }
+}
 function toAppFormat() {
   var base = originalLayers.map(function (l) { return JSON.parse(JSON.stringify(l)); });
   var maxZ = 0; base.forEach(function (l) { if ((l.z || 0) > maxZ) maxZ = l.z || 0; });
@@ -247,7 +265,7 @@ function fromAppFormat(d) {
   if (!d || typeof d !== 'object') return false;
   if (d.bg && typeof d.bg === 'object') bg = { kind: d.bg.kind || 'solid', color: d.bg.color || '#ffffff', from: d.bg.from || '#f7c6da', to: d.bg.to || '#e07aa6', dir: d.bg.dir || 'v', url: d.bg.url || '' };
   if (d.flare && typeof d.flare === 'object') flare = { on: !!d.flare.on, color: d.flare.color || '#ffffff', x: +d.flare.x || 0.72, y: +d.flare.y || 0.28, size: +d.flare.size || 0.5 };
-  cv.clear(); cv.backgroundColor = bg.kind === 'solid' ? (bg.color || '#ffffff') : '#ffffff';
+  cv.clear(); cv.backgroundImage = null; applyBg();
   var ls = Array.isArray(d.layers) ? d.layers.slice() : [];
   originalLayers = JSON.parse(JSON.stringify(ls));
   ls.sort(function (a, b) { return (a.z || 0) - (b.z || 0); });
