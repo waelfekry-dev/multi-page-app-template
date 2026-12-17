@@ -787,7 +787,10 @@ export function headerFontLink(config = {}) {
 // بتيجي من الشيت كـJSON string في المفتاح header_texts، ولو مش موجودة أو فاضية
 // بنرجع للسطور القديمة header_line1..5 (توافق للخلف).
 export function headerTextsOf(raw = {}) {
+  // بنقرا الشكل الخام (header_texts) والشكل اللي اتوحّد قبل كده (texts) — عشان
+  // إعادة التوحيد (normalizeHeader على إعدادات متوحّدة) ما تضيّعش النصوص.
   let list = raw && raw.header_texts != null ? raw.header_texts : null;
+  if (list == null && raw && Array.isArray(raw.texts)) list = raw.texts;
   if (typeof list === 'string') {
     try { list = JSON.parse(list || '[]'); } catch (error) { list = null; }
   }

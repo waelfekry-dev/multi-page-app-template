@@ -53,3 +53,13 @@ test('لينك الخطوط بيجمع خطوط النصوص من غير تكر�
   assert.match(href, /Amiri/);
   assert.equal(href.split('family=').length - 1, 2);
 });
+
+test('إعادة التوحيد ما تضيّعش النصوص (normalizeHeader على إعدادات متوحّدة)', () => {
+  const once = normalizeHeader(RAW);
+  const twice = normalizeHeader(once);
+  assert.equal(once.texts.length, 2);
+  assert.equal(twice.texts.length, 2, 'النصوص بتفضل بعد التوحيد التاني');
+  const { document } = loadPage('index.html');
+  const box = renderHeaderCard(document, once);
+  assert.equal(box.querySelectorAll('.hdr-text').length, 2);
+});
