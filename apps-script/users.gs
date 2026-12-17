@@ -163,6 +163,29 @@ function handle(e, params) {
     else if (action === 'order.setStatus' || action === 'order.status' || action === 'setOrderStatus') result = orderSetStatus(params);
     // حذف طلب من تطبيق المالك: نسخة احتياطية أول، وبعدها مسح صفوف الطلب كلها.
     else if (action === 'order.delete' || action === 'orders.delete' || action === 'deleteOrder') result = orderDelete(params);
+    // ===== أكشنات تطبيق المالك (كانت ناقصة) =====
+    else if (action === 'orders.screen') result = ordersScreen(params);
+    else if (action === 'items.save') result = itemsSave(params);
+    else if (action === 'items.delete') result = itemsDelete(params);
+    else if (action === 'categories.save') result = categoriesSave(params);
+    else if (action === 'categories.delete') result = categoriesDelete(params);
+    else if (action === 'offers.save') result = offersSave(params);
+    else if (action === 'offers.delete') result = offersDelete(params);
+    else if (action === 'ads.save') result = adsSave(params);
+    else if (action === 'ads.delete') result = adsDelete(params);
+    else if (action === 'areas.list') result = areasList(params);
+    else if (action === 'areas.save') result = areasSave(params);
+    else if (action === 'areas.delete') result = areasDelete(params);
+    else if (action === 'couriers.list') result = couriersList(params);
+    else if (action === 'couriers.save') result = couriersSave(params);
+    else if (action === 'couriers.delete') result = couriersDelete(params);
+    else if (action === 'order.setDriver' || action === 'order.driver') result = orderSetDriver(params);
+    else if (action === 'order.setDelivery' || action === 'order.delivery') result = orderSetDelivery(params);
+    // أسماء قديمة لتطبيق المالك لنفس أكشنات المستخدمين.
+    else if (action === 'custlist') result = listUsers(params);
+    else if (action === 'custget') result = ownerGetUser(params);
+    else if (action === 'custprof') result = ownerSaveUser(params);
+    else if (action === 'custdel') result = ownerDeleteUser(params);
     else if (action === 'myNotifications') result = myNotifications(params);
     else if (action === 'createOrder') result = createOrder(params);
     else if (action === 'createFeedback') result = createFeedback(params);
@@ -1287,6 +1310,487 @@ function listOrders(params) {
   // من غير البارامتر ده الرد زي ما هو بالحرف، فالمتجر ما بيتأثرش.
   if (String(params.group || '').trim().toLowerCase() === 'code') orders = groupOrdersByCode_(orders);
   return { ok: true, orders: orders };
+}
+
+// ===================== أدوات مشتركة لأكشنات تطبيق المالك =====================
+
+// يرجّع قيمة أول مفتاح موجود في السجل (التطبيق بيبعت أسماء مختلفة لنفس الحقل).
+function pickAlias_(record, aliases) {
+  if (!record) return undefined;
+  for (var i = 0; i < aliases.length; i += 1) {
+    var key = aliases[i];
+    if (record[key] !== undefined && record[key] !== null) return record[key];
+  }
+  return undefined;
+}
+
+function tabHeader_(tab) {
+  var width = Math.max(tab.getLastColumn(), 1);
+  return tab.getRange(1, 1, 1, width).getValues()[0].map(function (cell) {
+    return String(cell == null ? '' : cell).trim();
+  });
+}
+
+// رقم أول صف فيه القيمة دي في العمود، أو 0 لو مش موجود.
+function findRowByValue_(tab, colIndexZero, value) {
+  if (!tab || colIndexZero < 0) return 0;
+  var last = tab.getLastRow();
+  if (last < 2) return 0;
+  var wanted = String(value == null ? '' : value).trim();
+  if (!wanted) return 0;
+  var values = tab.getRange(2, colIndexZero + 1, last - 1, 1).getValues();
+  for (var i = 0; i < values.length; i += 1) {
+    if (String(values[i][0] == null ? '' : values[i][0]).trim() === wanted) return i + 2;
+  }
+  return 0;
+}
+
+// أول رقم صحيح فاضي في عمود الكود (الأكواد في الشيت متسلسلة ١،٢،٣…).
+function nextFreeCode_(tab, colIndexZero) {
+  var used = {};
+  var last = tab.getLastRow();
+  if (last >= 2 && colIndexZero >= 0) {
+    var values = tab.getRange(2, colIndexZero + 1, last - 1, 1).getValues();
+    for (var i = 0; i < values.length; i += 1) {
+      var n = parseInt(String(values[i][0] == null ? '' : values[i][0]).trim(), 10);
+      if (!isNaN(n) && n > 0) used[n] = true;
+    }
+  }
+  var next = 1;
+  while (used[next]) next += 1;
+  return next;
+}
+
+// بعد أي كتابة في الكتالوج بنمسح الكاش عشان القراءة الجديدة تبان فورًا.
+function invalidateCatalog_() {
+  try { CacheService.getScriptCache().remove('catalog:payload'); } catch (err) { /* الكاش اختياري */ }
+}
+
+// نسخة احتياطية لصف قبل أي مسح: نفس العناوين + عمود «وقت الحذف».
+function backupRow_(tab, header, rowAt, tabName) {
+  var name = 'نسخة احتياطية - ' + tabName;
+  var book = bookOf();
+  var backup = book.getSheetByName(name);
+  if (!backup) backup = book.insertSheet(name);
+  if (backup.getLastRow() === 0) backup.appendRow(header.concat(['وقت الحذف']));
+  var row = tab.getRange(rowAt, 1, 1, header.length).getValues()[0].concat([new Date().toISOString()]);
+  backup.getRange(backup.getLastRow() + 1, 1, 1, row.length).setValues([row]);
+  SpreadsheetApp.flush();
+  return name;
+}
+
+function parseFieldValue_(field, value) {
+  var type = field.type || 'text';
+  if (type === 'number' || type === 'int') {
+    if (String(value).trim() === '') return { value: '' };
+    var cleaned = String(value).replace(/[^0-9.\-]/g, '');
+    if (cleaned === '' || cleaned === '-' || cleaned === '.') return { error: '«' + field.label + '» لازم يكون رقم.' };
+    var n = Number(cleaned);
+    if (!isFinite(n)) return { error: '«' + field.label + '» لازم يكون رقم.' };
+    if (type === 'int') {
+      var i = Math.round(n);
+      if (i < 0) return { error: '«' + field.label + '» لازم يكون رقم موجب.' };
+      return { value: i };
+    }
+    if (n < 0) return { error: '«' + field.label + '» لازم يكون رقم موجب.' };
+    return { value: n };
+  }
+  if (type === 'bool') {
+    var raw = String(value).trim().toLowerCase();
+    var on = raw === '1' || raw === 'true' || raw === 'on' || raw === 'yes' || raw === 'active'
+      || raw === 'متوفر' || raw === 'مفعل' || raw === 'مفعّل' || raw === 'نشط';
+    return { value: on ? '1' : '0' };
+  }
+  return { value: String(value) };
+}
+
+// حفظ عنصر (صنف/تصنيف/عرض/إعلان/منطقة/مندوب) في تبويبه.
+// الكود موجود = تعديل نفس الصف. كود جديد = أول رقم فاضي. مفاتيح نصية (زي «المنطقة»)
+// مطلوبة وبتبقى هي المفتاح.
+function entitySave_(params, cfg) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var tab = bookOf().getSheetByName(cfg.tab);
+  if (!tab) return { ok: false, error: 'تبويب «' + cfg.tab + '» مش موجود.' };
+  var header = tabHeader_(tab);
+  var keyAt = columnIndex(header, cfg.keyHeaders);
+  if (keyAt < 0) return { ok: false, error: 'عمود المفتاح مش موجود في «' + cfg.tab + '».' };
+  // بعض الأكشنات (زي مناطق التوصيل) بتبعت الحقول مسطّحة في نفس الطلب مش جوه كائن.
+  var record = cfg.flat ? params : params[cfg.source];
+  if (typeof record === 'string') {
+    try { record = JSON.parse(record); } catch (err) { return { ok: false, error: 'بيانات غير مقروءة.' }; }
+  }
+  if (!record || typeof record !== 'object') return { ok: false, error: 'بيانات ' + cfg.label + ' ناقصة.' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var cells = {};
+    var firstError = '';
+    cfg.fields.forEach(function (field) {
+      var at = columnIndex(header, field.headers);
+      if (at < 0) return;
+      var value = pickAlias_(record, field.aliases || []);
+      if (value === undefined) return;
+      var parsed = parseFieldValue_(field, value);
+      if (parsed.error) { if (!firstError) firstError = parsed.error; return; }
+      cells[at] = parsed.value;
+    });
+    if (firstError) return { ok: false, error: firstError };
+    // حقل مطلوب اتبعت فاضي = مدخل غلط، حتى لو الصف موجود.
+    for (var r = 0; r < (cfg.required || []).length; r += 1) {
+      var requiredName = cfg.required[r];
+      var requiredAt = columnIndex(header, [requiredName]);
+      if (requiredAt >= 0 && cells[requiredAt] !== undefined && !String(cells[requiredAt]).trim()) {
+        return { ok: false, error: '«' + requiredName + '» مطلوب.' };
+      }
+    }
+    var wantedKey = String(cells[keyAt] == null ? '' : cells[keyAt]).trim();
+    var rowAt = wantedKey ? findRowByValue_(tab, keyAt, wantedKey) : 0;
+    var created = false;
+    if (!rowAt) {
+      if (cfg.keyType === 'text') {
+        if (!wantedKey) return { ok: false, error: '«' + cfg.keyLabel + '» مطلوب.' };
+      } else {
+        if (!wantedKey) cells[keyAt] = nextFreeCode_(tab, keyAt);
+        rowAt = tab.getLastRow() + 1;
+        created = true;
+      }
+    }
+    if (!rowAt) rowAt = tab.getLastRow() + 1;
+    // صف جديد لازم يكون فيه الحقول المطلوبة كلها.
+    if (created) {
+      for (var q = 0; q < (cfg.required || []).length; q += 1) {
+        var mustName = cfg.required[q];
+        var mustAt = columnIndex(header, [mustName]);
+        if (mustAt >= 0 && !String(cells[mustAt] == null ? '' : cells[mustAt]).trim()) {
+          return { ok: false, error: '«' + mustName + '» مطلوب.' };
+        }
+      }
+    }
+    var touched = 0;
+    Object.keys(cells).forEach(function (key) {
+      tab.getRange(rowAt, Number(key) + 1).setValue(cells[key]);
+      touched += 1;
+    });
+    if (!touched) return { ok: false, error: 'مفيش أي حقل معروف في ' + cfg.label + '.' };
+    SpreadsheetApp.flush();
+    invalidateCatalog_();
+    var saved = {};
+    header.forEach(function (name, index) { if (name && cells[index] !== undefined) saved[name] = cells[index]; });
+    return { ok: true, saved: saved, code: cells[keyAt], created: created, row: rowAt };
+  } catch (err) {
+    return serviceError(err, 'مش قادرين نحفظ ' + cfg.label + ' دلوقتي. حاول تاني.');
+  } finally { lock.releaseLock(); }
+}
+
+// مسح عنصر: نسخة احتياطية للصف الأول، وبعدها مسح الصف.
+function entityDelete_(params, cfg) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var tab = bookOf().getSheetByName(cfg.tab);
+  if (!tab) return { ok: false, error: 'تبويب «' + cfg.tab + '» مش موجود.' };
+  var header = tabHeader_(tab);
+  var keyAt = columnIndex(header, cfg.keyHeaders);
+  if (keyAt < 0) return { ok: false, error: 'عمود المفتاح مش موجود في «' + cfg.tab + '».' };
+  var key = String(params[cfg.keyParam] == null ? '' : params[cfg.keyParam]).trim();
+  if (!key) return { ok: false, error: '«' + cfg.keyLabel + '» مطلوب.' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var rowAt = findRowByValue_(tab, keyAt, key);
+    if (!rowAt) return { ok: false, code: 'notfound', error: cfg.label + ' مش موجود.' };
+    var backup = backupRow_(tab, header, rowAt, cfg.tab);
+    tab.deleteRow(rowAt);
+    SpreadsheetApp.flush();
+    invalidateCatalog_();
+    return { ok: true, code: key, backup: backup };
+  } catch (err) {
+    return serviceError(err, 'مش قادرين نمسح ' + cfg.label + ' دلوقتي. حاول تاني.');
+  } finally { lock.releaseLock(); }
+}
+
+function rowsAsObjects_(tab) {
+  var header = tabHeader_(tab);
+  var last = tab.getLastRow();
+  var rows = [];
+  if (last < 2) return rows;
+  var values = tab.getRange(2, 1, last - 1, header.length).getValues();
+  values.forEach(function (row) {
+    var obj = {};
+    var empty = true;
+    header.forEach(function (name, index) {
+      if (!name) return;
+      obj[name] = row[index];
+      if (String(row[index] == null ? '' : row[index]).trim() !== '') empty = false;
+    });
+    if (!empty) rows.push(obj);
+  });
+  return rows;
+}
+
+// ===== الأصناف =====
+var ITEM_FIELDS = [
+  { headers: ['الكود', 'code'], aliases: ['code', 'الكود', 'id'], type: 'int', label: 'الكود' },
+  { headers: ['الاسم', 'name'], aliases: ['name', 'الاسم'], type: 'text', label: 'الاسم' },
+  { headers: ['التصنيف', 'category'], aliases: ['category', 'categoryCode', 'التصنيف'], type: 'text', label: 'التصنيف' },
+  { headers: ['السعر', 'price'], aliases: ['price', 'السعر'], type: 'number', label: 'السعر' },
+  { headers: ['السعر القديم', 'old_price'], aliases: ['oldPrice', 'old_price', 'السعر القديم'], type: 'number', label: 'السعر القديم' },
+  { headers: ['التقييم', 'rating'], aliases: ['rating', 'التقييم'], type: 'number', label: 'التقييم' },
+  { headers: ['الوصف', 'description'], aliases: ['description', 'desc', 'الوصف'], type: 'text', label: 'الوصف' },
+  { headers: ['الوحدة', 'unit'], aliases: ['unit', 'الوحدة'], type: 'text', label: 'الوحدة' },
+  { headers: ['رابط الصورة', 'image'], aliases: ['image', 'imageUrl', 'photo', 'رابط الصورة'], type: 'text', label: 'رابط الصورة' },
+  { headers: ['متوفر', 'available'], aliases: ['available', 'متوفر'], type: 'bool', label: 'متوفر' },
+  { headers: ['صور إضافية', 'images'], aliases: ['images', 'صور إضافية'], type: 'text', label: 'صور إضافية' }
+];
+
+function itemsSave(params) {
+  return entitySave_(params, {
+    tab: 'العناصر', label: 'الصنف', source: 'item', keyType: 'int',
+    keyHeaders: ['الكود', 'code'], keyLabel: 'كود الصنف',
+    fields: ITEM_FIELDS, required: ['الاسم']
+  });
+}
+
+function itemsDelete(params) {
+  return entityDelete_(params, {
+    tab: 'العناصر', label: 'الصنف', keyParam: 'code', keyLabel: 'كود الصنف',
+    keyHeaders: ['الكود', 'code']
+  });
+}
+
+// ===== التصنيفات =====
+function categoriesSave(params) {
+  return entitySave_(params, {
+    tab: 'التصنيفات', label: 'التصنيف', source: 'category', keyType: 'int',
+    keyHeaders: ['الكود', 'code'], keyLabel: 'كود التصنيف',
+    fields: [
+      { headers: ['الكود', 'code'], aliases: ['code', 'الكود'], type: 'int', label: 'الكود' },
+      { headers: ['الاسم', 'name'], aliases: ['name', 'الاسم'], type: 'text', label: 'الاسم' },
+      { headers: ['الأيقونة', 'icon'], aliases: ['icon', 'الأيقونة'], type: 'text', label: 'الأيقونة' },
+      { headers: ['اللون الأول', 'color1'], aliases: ['color1', 'color', 'اللون الأول'], type: 'text', label: 'اللون الأول' },
+      { headers: ['اللون الثاني', 'color2'], aliases: ['color2', 'colorTwo', 'اللون الثاني'], type: 'text', label: 'اللون الثاني' },
+      { headers: ['الترتيب', 'order'], aliases: ['order', 'sort', 'الترتيب'], type: 'int', label: 'الترتيب' }
+    ],
+    required: ['الاسم']
+  });
+}
+
+function categoriesDelete(params) {
+  return entityDelete_(params, {
+    tab: 'التصنيفات', label: 'التصنيف', keyParam: 'code', keyLabel: 'كود التصنيف',
+    keyHeaders: ['الكود', 'code']
+  });
+}
+
+// ===== العروض =====
+function offersSave(params) {
+  return entitySave_(params, {
+    tab: 'العروض', label: 'العرض', source: 'offer', keyType: 'int',
+    keyHeaders: ['الكود', 'code'], keyLabel: 'كود العرض',
+    fields: [
+      { headers: ['الكود', 'code'], aliases: ['code', 'الكود'], type: 'int', label: 'الكود' },
+      { headers: ['الاسم', 'name'], aliases: ['name', 'الاسم'], type: 'text', label: 'الاسم' },
+      { headers: ['النوع', 'kind'], aliases: ['kind', 'type', 'النوع'], type: 'text', label: 'النوع' },
+      { headers: ['القيمة', 'value'], aliases: ['value', 'القيمة'], type: 'number', label: 'القيمة' },
+      { headers: ['ينطبق على', 'scope'], aliases: ['scope', 'ينطبق على'], type: 'text', label: 'ينطبق على' },
+      { headers: ['الهدف', 'target'], aliases: ['target', 'الهدف'], type: 'text', label: 'الهدف' },
+      { headers: ['يبدأ', 'start'], aliases: ['start', 'startsAt', 'يبدأ'], type: 'text', label: 'يبدأ' },
+      { headers: ['ينتهي', 'end'], aliases: ['end', 'endsAt', 'ينتهي'], type: 'text', label: 'ينتهي' },
+      { headers: ['الحالة', 'status'], aliases: ['status', 'الحالة'], type: 'text', label: 'الحالة' },
+      { headers: ['الوصف', 'description'], aliases: ['description', 'desc', 'الوصف'], type: 'text', label: 'الوصف' },
+      { headers: ['رابط الصورة', 'image'], aliases: ['image', 'photo', 'رابط الصورة'], type: 'text', label: 'رابط الصورة' }
+    ],
+    required: ['الاسم']
+  });
+}
+
+function offersDelete(params) {
+  return entityDelete_(params, {
+    tab: 'العروض', label: 'العرض', keyParam: 'code', keyLabel: 'كود العرض',
+    keyHeaders: ['الكود', 'code']
+  });
+}
+
+// ===== الإعلانات =====
+function adsSave(params) {
+  return entitySave_(params, {
+    tab: 'الإعلانات', label: 'الإعلان', source: 'ad', keyType: 'int',
+    keyHeaders: ['الكود', 'code'], keyLabel: 'كود الإعلان',
+    fields: [
+      { headers: ['الكود', 'code'], aliases: ['code', 'الكود'], type: 'int', label: 'الكود' },
+      { headers: ['النص', 'text'], aliases: ['text', 'title', 'النص'], type: 'text', label: 'النص' },
+      { headers: ['رابط الصورة', 'image'], aliases: ['image', 'photo', 'رابط الصورة'], type: 'text', label: 'رابط الصورة' },
+      { headers: ['الرابط', 'link'], aliases: ['link', 'url', 'الرابط'], type: 'text', label: 'الرابط' },
+      { headers: ['الترتيب', 'order'], aliases: ['order', 'sort', 'الترتيب'], type: 'int', label: 'الترتيب' },
+      { headers: ['يبدأ', 'start'], aliases: ['start', 'startsAt', 'يبدأ'], type: 'text', label: 'يبدأ' },
+      { headers: ['ينتهي', 'end'], aliases: ['end', 'endsAt', 'ينتهي'], type: 'text', label: 'ينتهي' },
+      { headers: ['الحالة', 'status'], aliases: ['status', 'الحالة'], type: 'text', label: 'الحالة' }
+    ],
+    required: ['النص']
+  });
+}
+
+function adsDelete(params) {
+  return entityDelete_(params, {
+    tab: 'الإعلانات', label: 'الإعلان', keyParam: 'code', keyLabel: 'كود الإعلان',
+    keyHeaders: ['الكود', 'code']
+  });
+}
+
+// ===== مناطق التوصيل (المفتاح: اسم المنطقة) =====
+function areasList(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var tab = bookOf().getSheetByName('مناطق التوصيل');
+  if (!tab) return { ok: true, areas: [] };
+  return { ok: true, areas: rowsAsObjects_(tab) };
+}
+
+function areasSave(params) {
+  return entitySave_(params, {
+    tab: 'مناطق التوصيل', label: 'المنطقة', source: 'area', keyType: 'text', flat: true,
+    keyHeaders: ['area', 'المنطقة'], keyLabel: 'اسم المنطقة',
+    fields: [
+      { headers: ['area', 'المنطقة'], aliases: ['area', 'name', 'المنطقة'], type: 'text', label: 'المنطقة' },
+      { headers: ['price', 'السعر'], aliases: ['price', 'fee', 'السعر'], type: 'number', label: 'سعر التوصيل' },
+      { headers: ['active', 'الحالة'], aliases: ['active', 'status', 'الحالة'], type: 'text', label: 'الحالة' },
+      { headers: ['order', 'الترتيب'], aliases: ['order', 'sort', 'الترتيب'], type: 'int', label: 'الترتيب' }
+    ],
+    required: ['area']
+  });
+}
+
+function areasDelete(params) {
+  return entityDelete_(params, {
+    tab: 'مناطق التوصيل', label: 'المنطقة', keyParam: 'area', keyLabel: 'اسم المنطقة',
+    keyHeaders: ['area', 'المنطقة']
+  });
+}
+
+// ===== المناديب =====
+function couriersList(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var tab = bookOf().getSheetByName('المناديب');
+  if (!tab) return { ok: true, couriers: [] };
+  return { ok: true, couriers: rowsAsObjects_(tab) };
+}
+
+function couriersSave(params) {
+  return entitySave_(params, {
+    tab: 'المناديب', label: 'المندوب', source: 'courier', keyType: 'int',
+    keyHeaders: ['الكود', 'code'], keyLabel: 'كود المندوب',
+    fields: [
+      { headers: ['الكود', 'code'], aliases: ['code', 'الكود'], type: 'int', label: 'الكود' },
+      { headers: ['الاسم', 'name'], aliases: ['name', 'الاسم'], type: 'text', label: 'الاسم' },
+      { headers: ['الموبايل', 'phone'], aliases: ['phone', 'mobile', 'الموبايل'], type: 'text', label: 'الموبايل' },
+      { headers: ['العنوان', 'address'], aliases: ['address', 'العنوان'], type: 'text', label: 'العنوان' },
+      { headers: ['الحالة', 'status'], aliases: ['status', 'active', 'الحالة'], type: 'text', label: 'الحالة' },
+      { headers: ['تاريخ الإضافة', 'created_at'], aliases: ['created_at', 'createdAt', 'تاريخ الإضافة'], type: 'text', label: 'تاريخ الإضافة' }
+    ],
+    required: ['الاسم']
+  });
+}
+
+function couriersDelete(params) {
+  return entityDelete_(params, {
+    tab: 'المناديب', label: 'المندوب', keyParam: 'code', keyLabel: 'كود المندوب',
+    keyHeaders: ['الكود', 'code']
+  });
+}
+
+// ===== الطلبات: تعيين مندوب وسعر التوصيل =====
+function orderRowsFor_(tab, id) {
+  var cols = orderColumns(tab);
+  var last = tab.getLastRow();
+  if (last < 2) return { cols: cols, rows: [], values: [] };
+  var values = tab.getRange(2, 1, last - 1, cols.width).getValues();
+  var rows = [];
+  for (var i = 0; i < values.length; i += 1) {
+    if (String(values[i][cols.map.id] == null ? '' : values[i][cols.map.id]).trim() === id) rows.push({ at: i + 2, row: values[i] });
+  }
+  return { cols: cols, rows: rows, values: values };
+}
+
+function orderSetDriver(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var id = String(params.code || params.orderCode || params.id || '').trim();
+  if (!id) return { ok: false, error: 'كود الطلب مطلوب.' };
+  var phone = normalizePhone(params.driverPhone || params.courierPhone || params.phone || '');
+  var name = String(params.driverName || params.courierName || params.name || '').trim();
+  if (!phone && !name) return { ok: false, error: 'اختار مندوب الأول.' };
+  if (phone && !validPhone(phone)) return { ok: false, field: 'phone', error: 'رقم المندوب مش مظبوط.' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var tab = ordersSheet();
+    if (!tab || tab.getLastRow() < 2) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
+    var found = orderRowsFor_(tab, id);
+    if (!found.rows.length) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
+    var map = found.cols.map;
+    found.rows.forEach(function (entry) {
+      // عمود «هاتف المندوب» = map.driver، وعمود «اسم المندوب» = map.courier.
+      if (map.driver >= 0) tab.getRange(entry.at, map.driver + 1).setValue(phone);
+      if (map.courier >= 0) tab.getRange(entry.at, map.courier + 1).setValue(name);
+    });
+    SpreadsheetApp.flush();
+    return { ok: true, code: id, driverPhone: phone, driverName: name, rows: found.rows.length };
+  } catch (err) {
+    return serviceError(err, 'مش قادرين نعيّن المندوب دلوقتي. حاول تاني.');
+  } finally { lock.releaseLock(); }
+}
+
+// سعر التوصيل: بيتغيّر معاه الإجمالي (مجموع الأصناف + التوصيل الجديد).
+// لو مجموع الأصناف مش معروف، بنرفض بدل ما نخمّن رقم فلوس.
+function orderSetDelivery(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var id = String(params.code || params.orderCode || params.id || '').trim();
+  if (!id) return { ok: false, error: 'كود الطلب مطلوب.' };
+  var fee = Number(String(params.fee == null ? '' : params.fee).replace(/[^0-9.]/g, ''));
+  if (!isFinite(fee) || fee < 0 || String(params.fee == null ? '' : params.fee).trim() === '') {
+    return { ok: false, error: 'سعر التوصيل لازم يكون رقم صفر أو أكتر.' };
+  }
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var tab = ordersSheet();
+    if (!tab || tab.getLastRow() < 2) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
+    var found = orderRowsFor_(tab, id);
+    if (!found.rows.length) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
+    var map = found.cols.map;
+    var subtotal = 0;
+    var unknown = false;
+    found.rows.forEach(function (entry) {
+      var price = map.itemPrice >= 0 ? parseMoney(entry.row[map.itemPrice]) : null;
+      var qty = map.itemQty >= 0 ? parseMoney(entry.row[map.itemQty]) : null;
+      if (price === null || qty === null) { unknown = true; return; }
+      subtotal += price * qty;
+    });
+    if (unknown) return { ok: false, error: 'مجموع الأصناف مش معروف للطلب ده' };
+    var total = Math.round((subtotal + fee) * 100) / 100;
+    found.rows.forEach(function (entry) {
+      if (map.delivery >= 0) tab.getRange(entry.at, map.delivery + 1).setValue(fee);
+      if (map.total >= 0) tab.getRange(entry.at, map.total + 1).setValue(total);
+    });
+    SpreadsheetApp.flush();
+    return { ok: true, code: id, delivery: fee, subtotal: Math.round(subtotal * 100) / 100, total: total, rows: found.rows.length };
+  } catch (err) {
+    return serviceError(err, 'مش قادرين نغيّر سعر التوصيل دلوقتي. حاول تاني.');
+  } finally { lock.releaseLock(); }
+}
+
+// orders.screen: نفس orders.list مع حد أقصى للصفوف (تطبيق المالك بيبعته).
+function ordersScreen(params) {
+  var result = listOrders(params);
+  if (!result || result.ok !== true) return result;
+  var limit = parseInt(String(params.limit == null ? '' : params.limit).trim(), 10);
+  if (!isNaN(limit) && limit > 0 && result.orders.length > limit) {
+    result.orders = result.orders.slice(0, limit);
+    result.truncated = true;
+  }
+  return result;
 }
 
 // تجميع صفوف الشيت في طلب واحد لكل كود: كل صف صنف، والطلب بياخد items[].

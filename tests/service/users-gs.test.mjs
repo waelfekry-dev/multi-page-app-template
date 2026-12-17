@@ -1867,3 +1867,204 @@ test('orders.list group=code: طلب واحد لكل كود مع الأصناف 
   assert.equal(first.lines, 2);
   assert.equal(first['الحالة'], 'جديد');
 });
+
+/* ===== ٢٤) أكشنات تطبيق المالك الناقصة ===== */
+
+function ownerBook(overrides = {}) {
+  const book = new FakeBook();
+  book.seed('المستخدمين', []);
+  seedUsers(book, [user(OWNER, 'owner1234', { role: 'owner' }), user(CUSTOMER, 'pass1234')]);
+  seedOrders(book, overrides.orders || []);
+  seedSettings(book, overrides.settings || { delivery_fee: '20' });
+  book.seed('العناصر', [
+    ['الكود', 'الاسم', 'التصنيف', 'السعر', 'السعر القديم', 'التقييم', 'الوصف', 'الوحدة', 'رابط الصورة', 'متوفر', 'صور إضافية'],
+    [1, 'إكلير', 1, 10, '', '', '', 'قطعة', '', 1],
+    [2, 'كنافة', 1, 20, '', '', '', 'كيلو', '', 1],
+  ]);
+  book.seed('التصنيفات', [
+    ['الكود', 'الاسم', 'الأيقونة', 'اللون الأول', 'اللون الثاني', 'الترتيب'],
+    [1, 'حلويات شرقية', 'box', '#fff', '#000', 1],
+  ]);
+  book.seed('العروض', [
+    ['الكود', 'الاسم', 'النوع', 'القيمة', 'ينطبق على', 'الهدف', 'يبدأ', 'ينتهي', 'الحالة', 'الوصف', 'رابط الصورة'],
+    [1, 'خصم الكنافه', 'نسبة', 10, 'صنف', 2, '2026-12-14', '2026-12-18', 'مفعّل', '', ''],
+  ]);
+  book.seed('الإعلانات', [
+    ['الكود', 'النص', 'رابط الصورة', 'الرابط', 'الترتيب', 'يبدأ', 'ينتهي', 'الحالة'],
+    [1, 'أهلا بكم', '', '', 1, '', '', 'مفعّل'],
+  ]);
+  book.seed('مناطق التوصيل', [
+    ['area', 'price', 'active', 'order'],
+    ['ميت الديبه', 15, 'on', 1],
+  ]);
+  book.seed('المناديب', [
+    ['الاسم', 'الموبايل', 'الكود', 'العنوان', 'الحالة', 'تاريخ الإضافة'],
+    ['وائل', '01027478579', 1, 'ميت الديبه', 'active', '2026-12-17'],
+  ]);
+  return book;
+}
+
+function ownerService() {
+  return loadService({ book: ownerBook() });
+}
+
+test('items.save: صنف جديد بياخد أول كود فاضي ويتكتب في تبويب العناصر', () => {
+  const service = ownerService();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const result = service.run('itemsSave', { token, item: { name: 'بسبوسة', category: '1', price: '35', unit: 'كيلو', available: true } });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(String(result.code), '3');
+  const rows = service.book.getSheetByName('العناصر').data;
+  const added = rows.find((row) => row[1] === 'بسبوسة');
+  assert.ok(added, 'الصنف ما اتضافش');
+  assert.equal(String(added[3]), '35');
+  assert.equal(String(added[9]), '1');
+});
+
+test('items.save: كود موجود = تعديل نفس الصف من غير تكرار', () => {
+  const service = ownerService();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const before = service.book.getSheetByName('العناصر').data.length;
+  const result = service.run('itemsSave', { token, item: { code: '1', name: 'إكلير بالشوكولاتة', price: '12' } });
+  assert.equal(result.ok, true, result.error);
+  const rows = service.book.getSheetByName('العناصر').data;
+  assert.equal(rows.length, before);
+  assert.equal(rows[1][1], 'إكلير بالشوكولاتة');
+  assert.equal(String(rows[1][3]), '12');
+});
+
+test('items.save: اسم فاضي أو سعر مش رقم بيترفض', () => {
+  const service = ownerService();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const noName = service.run('itemsSave', { token, item: { name: '  ', price: '10' } });
+  assert.equal(noName.ok, false);
+  const badPrice = service.run('itemsSave', { token, item: { name: 'حاجة', price: 'على كيفك' } });
+  assert.equal(badPrice.ok, false);
+  assert.equal(service.book.getSheetByName('العناصر').data.length, 3);
+});
+
+test('items.save: من غير توكن مالك مرفوض', () => {
+  const service = ownerService();
+  const result = service.run('itemsSave', { item: { name: 'حاجة', price: '10' } });
+  assert.equal(result.ok, false);
+});
+
+test('items.delete: نسخة احتياطية للصف بعدين مسحه', () => {
+  const service = ownerService();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const result = service.run('itemsDelete', { token, code: '2' });
+  assert.equal(result.ok, true, result.error);
+  const rows = service.book.getSheetByName('العناصر').data;
+  assert.equal(rows.length, 2);
+  assert.equal(rows.some((row) => row[1] === 'كنافة'), false);
+  const backup = service.book.getSheetByName('نسخة احتياطية - العناصر');
+  assert.ok(backup, 'مفيش نسخة احتياطية');
+  const backed = backup.data.slice(1).filter((row) => row && row[0] !== '');
+  assert.equal(backed.length, 1);
+  assert.equal(backed[0][1], 'كنافة');
+});
+
+test('areas: list وsave وdelete', () => {
+  const service = ownerService();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const list = service.run('areasList', { token });
+  assert.equal(list.ok, true, list.error);
+  assert.equal(list.areas.length, 1);
+  const saved = service.run('areasSave', { token, area: 'الطويله', price: '30', active: 'on', order: '2' });
+  assert.equal(saved.ok, true, saved.error);
+  assert.equal(service.book.getSheetByName('مناطق التوصيل').data.length, 3);
+  const removed = service.run('areasDelete', { token, area: 'الطويله' });
+  assert.equal(removed.ok, true, removed.error);
+  assert.equal(service.book.getSheetByName('مناطق التوصيل').data.length, 2);
+});
+
+test('couriers: save وlist وdelete', () => {
+  const service = ownerService();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const saved = service.run('couriersSave', { token, courier: { name: 'أحمد', phone: '01000000009', address: 'الطويله' } });
+  assert.equal(saved.ok, true, saved.error);
+  const list = service.run('couriersList', { token });
+  assert.equal(list.ok, true);
+  assert.equal(list.couriers.length, 2);
+  const removed = service.run('couriersDelete', { token, code: String(saved.code) });
+  assert.equal(removed.ok, true, removed.error);
+  assert.equal(service.run('couriersList', { token }).couriers.length, 1);
+});
+
+test('categories/offers/ads: الحفظ والتعديل والمسح', () => {
+  const service = ownerService();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  assert.equal(service.run('categoriesSave', { token, category: { name: 'غربية', icon: 'cake', order: '2' } }).ok, true);
+  assert.equal(service.book.getSheetByName('التصنيفات').data.length, 3);
+  assert.equal(service.run('offersSave', { token, offer: { code: '1', value: '15' } }).ok, true);
+  assert.equal(String(service.book.getSheetByName('العروض').data[1][3]), '15');
+  assert.equal(service.run('adsSave', { token, ad: { text: 'عرض جديد' } }).ok, true);
+  assert.equal(service.book.getSheetByName('الإعلانات').data.length, 3);
+  assert.equal(service.run('adsDelete', { token, code: '1' }).ok, true);
+  assert.equal(service.book.getSheetByName('الإعلانات').data.length, 2);
+});
+
+test('order.setDriver: بيكتب هاتف المندوب واسمه على كل صفوف الطلب', () => {
+  const service = ownerService();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const customer = tokenFor(service);
+  const created = service.run('createOrder', { id: 'R-DRV00001', token: customer, area: 'ميت الديبه', items: JSON.stringify([{ id: '1', qty: 1 }, { id: '2', qty: 1 }]) });
+  assert.equal(created.ok, true, created.error);
+  const result = service.run('orderSetDriver', { token, code: 'R-DRV00001', driverPhone: '01000000009', driverName: 'أحمد' });
+  assert.equal(result.ok, true, result.error);
+  const rows = ordersRows(service).filter((row) => row['الكود'] === 'R-DRV00001');
+  assert.equal(rows.length, 2);
+  rows.forEach((row) => {
+    assert.equal(String(row['هاتف المندوب']), '01000000009');
+    assert.equal(row['اسم المندوب'], 'أحمد');
+  });
+});
+
+test('order.setDelivery: بيعدّل التوصيل ويعيد حساب الإجمالي', () => {
+  const service = ownerService();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const customer = tokenFor(service);
+  // إكلير 15 × ٣ = 45، والتوصيل الجديد 30 → الإجمالي 75
+  const created = service.run('createOrder', { id: 'R-FEE00001', token: customer, area: 'ميت الديبه', items: JSON.stringify([{ id: '1', qty: 1 }, { id: '1', qty: 2 }]) });
+  assert.equal(created.ok, true, created.error);
+  const result = service.run('orderSetDelivery', { token, code: 'R-FEE00001', fee: '30' });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.subtotal, 45);
+  assert.equal(result.total, 75);
+  const rows = ordersRows(service).filter((row) => row['الكود'] === 'R-FEE00001');
+  rows.forEach((row) => {
+    assert.equal(Number(row['التوصيل']), 30);
+    assert.equal(Number(row['الإجمالي']), 75);
+  });
+});
+
+test('order.setDelivery: لو مجموع الأصناف مش معروف بيرفض من غير ما يكتب حاجة', () => {
+  const service = ownerService();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const customer = tokenFor(service);
+  const created = service.run('createOrder', { id: 'R-FEE00002', token: customer, area: 'ميت الديبه', items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  assert.equal(created.ok, true, created.error);
+  // نلغي سعر الصنف في الشيت عشان المجموع يبقى مجهول
+  const sheet = service.book.getSheetByName('الطلبات');
+  const header = sheet.data[0];
+  const priceAt = header.indexOf('سعر الصنف');
+  sheet.data[1][priceAt] = '';
+  const result = service.run('orderSetDelivery', { token, code: 'R-FEE00002', fee: '30' });
+  assert.equal(result.ok, false);
+  assert.match(String(result.error), /مجموع الأصناف مش معروف/);
+  assert.equal(Number(ordersRows(service)[0]['التوصيل']), 15);
+});
+
+test('orders.screen: بيرجّع نفس orders.list مع حد أقصى للصفوف', () => {
+  const service = ownerService();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const customer = tokenFor(service);
+  const created = service.run('createOrder', { id: 'R-SCR00001', token: customer, area: 'ميت الديبه', items: JSON.stringify([{ id: '1', qty: 1 }, { id: '2', qty: 1 }]) });
+  assert.equal(created.ok, true, created.error);
+  const all = service.run('ordersScreen', { token });
+  assert.equal(all.ok, true, all.error);
+  assert.equal(all.orders.length, 2);
+  const limited = service.run('ordersScreen', { token, limit: '1' });
+  assert.equal(limited.orders.length, 1);
+  assert.equal(limited.truncated, true);
+});
