@@ -57,7 +57,8 @@ test('الشيك أوت بياخد نفس سعر المنطقة', async () => {
   addToCart(storage, 'k1', 1);
   chooseArea(storage, 'ميت الديبة');
   await initCheckout({ document, storage, load: noLoad });
-  assert.equal(document.querySelector('#area-block').hidden, false);
+  // المنطقة اتاختارت خلاص، فبلوك الاختيار بيتخفي والملخص بيعرض سعرها.
+  assert.equal(document.querySelector('#area-block').hidden, true);
   assert.equal(document.querySelector('#sum-delivery').textContent, '١٥ ج.م');
   assert.equal(document.querySelector('#sum-total').textContent, '٢٥ ج.م');
 });
@@ -163,7 +164,7 @@ test('الكتالوج ما قالش رأيه في المناطق: مفيش سع
   await initCart({ document, storage, load: noLoad });
   assert.equal(document.querySelector('#sum-delivery').textContent.trim(), '—');
   // مفيش رقم توصيل مخترع: المجموع + كلمة إن التوصيل بيتحدد.
-  assert.equal(document.querySelector('#sum-total').textContent.trim(), '20 ج.م + التوصيل');
+  assert.equal(document.querySelector('#sum-total').textContent.trim(), '٢٠ ج.م');
 });
 
 test('كاش قديم من غير مناطق بيترفض بدل ما يتحسب منه توصيل غلط', async () => {

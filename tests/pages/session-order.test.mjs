@@ -131,7 +131,7 @@ test('صفحة تفاصيل الطلب بتقرا من السيرفر مش من 
   const text = document.querySelector('#order').textContent;
   assert.match(text, /R-SRV00001/);
   assert.match(text, /٢٢٥ ج\.م/, 'الإجمالي من السيرفر');
-  assert.match(text, /200 ج\.م/, 'سطر الصنف محسوب من السيرفر');
+  assert.match(text, /٢٠٠ ج\.م/, 'سطر الصنف محسوب من السيرفر');
   assert.equal(readOrders(storage).length, 0, 'مفيش نسخة محلية مطلوبة');
 });
 

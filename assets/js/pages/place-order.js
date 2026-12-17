@@ -1,6 +1,6 @@
 // صفحة «تأكيد الطلب»: مراجعة الطلب وطريقة الدفع، وبعدها الطلب بيروح لصفحة طريقة الدفع.
 import { readSession, readDelivery, readPriceAck, setPriceAck } from '../store.js';
-import { boot, emptyState, escapeHtml, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
+import { boot, emptyState, escapeHtml, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, toast, toArabicDigits } from '../ui.js';
 import { prepareData } from '../data/live.js';
 import { cartLines, totals, summaryText } from './cart.js';
 import { deliveryAreas } from '../data/live.js';
@@ -49,7 +49,7 @@ export function renderPlaceOrder(env = {}) {
 
   const itemsBox = doc.querySelector('#po-items');
   if (itemsBox) {
-    itemsBox.innerHTML = lines.map((line) => `<div class="line"><span>${escapeHtml(line.item.name)} × ${line.item.unit === 'كيلو' ? qtyLabel(line.qty, 'كيلو') : line.qty}</span><span>${line.priced ? price(line.total) : 'السعر عند الطلب'}</span></div>`).join('');
+    itemsBox.innerHTML = lines.map((line) => `<div class="line"><span>${escapeHtml(line.item.name)} × ${line.item.unit === 'كيلو' ? qtyLabel(line.qty, 'كيلو') : toArabicDigits(String(line.qty))}</span><span>${line.priced ? price(line.total) : 'السعر عند الطلب'}</span></div>`).join('');
   }
   const money = totals(storage);
   const texts = summaryText(money);

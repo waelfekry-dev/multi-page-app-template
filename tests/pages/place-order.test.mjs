@@ -66,6 +66,8 @@ test('تأكيد الطلب: العنوان غير المؤكد بيرجّع ل�
   seed();
   const { document, storage } = loadPage('place-order.html');
   signedIn(storage);
+  // مفيش خطوة «تأكيد عنوان» منفصلة: العنوان بيبقى مؤكد لما يبقى كامل، فناقصه المدينة = غير مؤكد.
+  writeDelivery(storage, { city: '' });
   storage.setItem('demo-app:payment', 'cod');
   const urls = [];
   const result = confirmOrder({ document, storage, navigate: (u) => urls.push(u) });
