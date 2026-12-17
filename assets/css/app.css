@@ -1119,6 +1119,17 @@ html.viewer-open body {
 .hdr.has-bg { background-size: var(--hdr-bg-fit, contain); background-position: center; }
 /* الكارت بياخد نسبة الصورة نفسها، فالصورة تظهر كاملة من غير قص (حتى مع cover) */
 .hdr.has-bg, .hdr.has-bg-media { aspect-ratio: var(--hdr-bg-ar, auto); min-height: 96px; }
+/* لحد ما صورة البانر توصل: لون فاتح مع لمعة بتتحرك، مش مستطيل رمادي فاضي.
+   على النت الضعيف ده اللي بيفرق بين «بيتحمل» و«عطل». */
+.hdr.has-bg.is-bg-loading {
+  background-image: linear-gradient(100deg, #e9edf6 28%, #f7f9fd 50%, #e9edf6 72%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: hdrShimmer 1.4s linear infinite;
+}
+.hdr.has-bg.is-bg-failed { background-image: none; background-color: #eef1f7; }
+@keyframes hdrShimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .hdr.has-bg.is-bg-loading { animation: none; } }
 /* فوق صورة: ظل مزدوج (غامق + هالة فاتحة) عشان أي لون نص يتقرأ على أي صورة */
 .hdr.hdr-solid-l1 .hdr-body, .hdr.hdr-solid-l1 .hdr-body * {
   /* ظل واحد نضيف من غير هالة: النص يفضل حاد. التقوية من حدود رفيعة مش من blur. */

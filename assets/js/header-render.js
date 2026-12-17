@@ -342,6 +342,12 @@ function backgroundVideo(doc, config) {
 function fitCardToBanner(doc, config, box) {
   const url = config.bgMedia && config.bgMediaType !== 'video' ? config.bgMedia : config.bgImage;
   if (!url) return;
+  // لحد ما الصورة توصل: حالة تحميل واضحة بدل مستطيل رمادي فاضي.
+  box.classList.add('is-bg-loading');
+  const settle = (ok) => {
+    box.classList.remove('is-bg-loading');
+    box.classList.toggle('is-bg-failed', !ok);
+  };
   let storage = null;
   try { storage = (doc.defaultView && doc.defaultView.localStorage) || null; } catch (error) { storage = null; }
   const apply = (ratio) => {
@@ -352,15 +358,17 @@ function fitCardToBanner(doc, config, box) {
   try { cached = storage ? JSON.parse(storage.getItem(BG_RATIO_KEY) || 'null') : null; } catch (error) { cached = null; }
   if (cached && cached.url === url && Number(cached.ratio) > 0) apply(Number(cached.ratio));
   const view = doc.defaultView;
-  if (!view || typeof view.Image !== 'function') return;
+  if (!view || typeof view.Image !== 'function') { settle(true); return; }
   const probe = new view.Image();
   probe.setAttribute('referrerpolicy', 'no-referrer');
   probe.onload = () => {
+    settle(true);
     const ratio = probe.naturalWidth / probe.naturalHeight;
     if (!(ratio > 0)) return;
     apply(ratio);
     try { if (storage) storage.setItem(BG_RATIO_KEY, JSON.stringify({ url, ratio })); } catch (error) { /* الكاش اختياري */ }
   };
+  probe.onerror = () => settle(false);
   probe.src = url;
 }
 
