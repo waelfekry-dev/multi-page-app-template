@@ -14,23 +14,39 @@ const gesture = (document) => {
   };
 };
 
-test('التحديث: بيمسح النسخة المحفوظة ويعيد التحميل ويوري ✓ اتحدّث دلوقتي', async () => {
+test('التحديث: بيجيب آخر كتالوج، يوري ✓ اتحدّث دلوقتي، ويعيد الرسم من غير ما يرجع لفوق', async () => {
   const { document } = loadPage('index.html');
-  let cleared = 0;
+  let refreshed = 0;
   let reloaded = 0;
-  const result = refreshNow(document, {
-    clearCache: () => { cleared += 1; },
+  const result = await refreshNow(document, {
+    refresh: async () => { refreshed += 1; return { ok: true, at: Date.now() }; },
     reload: () => { reloaded += 1; },
     delay: 0,
   });
   assert.equal(result.ok, true);
-  assert.equal(cleared, 1, 'ذاكرة التخزين المؤقت اتمسحت');
+  assert.equal(refreshed, 1, 'الكتالوج اتجاب من جديد');
   const bar = document.querySelector('.ptr');
   assert.ok(bar, 'المؤشر موجود');
   assert.match(bar.textContent, /اتحدّث دلوقتي/);
   assert.equal(bar.dataset.state, 'done');
   await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.equal(reloaded, 1, 'الصفحة اتعادت');
+  assert.equal(reloaded, 1, 'الصفحة اتعادت من الكاش الجديد');
+});
+
+test('التحديث من غير نت: بيقول «مفيش نت — بترجع لآخر نسخة محفوظة» ومش بيعيد التحميل', async () => {
+  const { document } = loadPage('index.html');
+  let reloaded = 0;
+  const result = await refreshNow(document, {
+    refresh: async () => ({ ok: false, offline: true, reason: 'offline', at: 1 }),
+    reload: () => { reloaded += 1; },
+    delay: 0,
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.offline, true);
+  const bar = document.querySelector('.ptr');
+  assert.match(bar.textContent, /مفيش نت — بترجع لآخر نسخة محفوظة/);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(reloaded, 0, 'المحتوى المحفوظ فضل زي ما هو');
 });
 
 test('التحديث: المؤشر بيتعمل مرة واحدة ومش بيتكرر', () => {
@@ -44,7 +60,7 @@ test('التحديث: المؤشر بيتعمل مرة واحدة ومش بيت�
 test('التحديث: السحب لتحت من أول الصفحة بيشغّل التحديث بعد الحد', async () => {
   const { document } = loadPage('index.html');
   let reloaded = 0;
-  assert.equal(wirePullToRefresh(document, { scrollY: () => 0, clearCache: () => {}, reload: () => { reloaded += 1; }, delay: 0 }), true);
+  assert.equal(wirePullToRefresh(document, { scrollY: () => 0, refresh: async () => ({ ok: true }), reload: () => { reloaded += 1; }, delay: 0 }), true);
 
   const fire = gesture(document);
 
@@ -64,7 +80,7 @@ test('التحديث: السحب لتحت من أول الصفحة بيشغّل 
 test('التحديث: السحب القليل مبيحدّثش', async () => {
   const { document } = loadPage('index.html');
   let reloaded = 0;
-  wirePullToRefresh(document, { scrollY: () => 0, clearCache: () => {}, reload: () => { reloaded += 1; }, delay: 0 });
+  wirePullToRefresh(document, { scrollY: () => 0, refresh: async () => ({ ok: true }), reload: () => { reloaded += 1; }, delay: 0 });
   const fire = gesture(document);
   fire('touchstart', 10);
   fire('touchmove', 40);
@@ -76,7 +92,7 @@ test('التحديث: السحب القليل مبيحدّثش', async () => {
 test('التحديث: السحب جوّه البانر أو القايمة مش بيشغّل تحديث الصفحة', async () => {
   const { document } = loadPage('index.html');
   let reloaded = 0;
-  wirePullToRefresh(document, { scrollY: () => 0, clearCache: () => {}, reload: () => { reloaded += 1; }, delay: 0 });
+  wirePullToRefresh(document, { scrollY: () => 0, refresh: async () => ({ ok: true }), reload: () => { reloaded += 1; }, delay: 0 });
   const slider = document.querySelector('#home-slider');
   const fire = gesture(document);
   fire('touchstart', 10, slider);

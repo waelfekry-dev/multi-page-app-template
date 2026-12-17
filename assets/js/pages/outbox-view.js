@@ -53,11 +53,11 @@ export function renderOutboxBanner(doc, storage, env = {}) {
     : `<bdi>${esc(first.orderId || '')}</bdi> · ${money(totalOf(first.order))}${extra}`;
   box.innerHTML = [
     '<div class="grow">',
-    `<strong>${changed ? 'السعر اتغير قبل الإرسال' : 'طلبك جاهز للإرسال'}</strong>`,
+    `<strong>${changed ? 'السعر اتغير قبل الإرسال' : 'طلبك اتسجل وهيتنفذ أول ما النت يرجع'}</strong>`,
     `<span class="muted small" style="display:block">${summary}</span>`,
     '</div>',
     '<div class="outbox-actions">',
-    `<button class="btn btn-primary btn-sm" type="button" id="outbox-send" data-outbox-key="${esc(first.key)}" data-confirm="${changed ? '1' : '0'}">${changed ? 'موافق، ابعت' : 'إرسال الطلب'}</button>`,
+    `<button class="btn btn-primary btn-sm" type="button" id="outbox-send" data-outbox-key="${esc(first.key)}" data-confirm="${changed ? '1' : '0'}">${changed ? 'موافق، ابعت' : 'إرسال دلوقتي'}</button>`,
     `<button class="btn btn-ghost btn-sm" type="button" id="outbox-delete" data-outbox-delete="${esc(first.key)}">حذف</button>`,
     '</div>',
     '<span id="outbox-banner-note" class="small warn-text" style="flex-basis:100%"></span>',

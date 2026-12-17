@@ -459,7 +459,12 @@ export async function freshCatalogItems(env = {}) {
   const payload = await fetchCatalogPayload({ ...config, attempts: 1 }, env);
   if (!payload) return null;
   const data = mapCatalog(payload);
-  return Array.isArray(data.items) && data.items.length ? data.items : null;
+  if (!Array.isArray(data.items) || !data.items.length) return null;
+  // نفس العروض اللي الواجهة بتحسبها: من غيرها مقارنة السعر بتبقى غلط وقت أي خصم
+  // (سعر الصنف المخفّض على الشاشة مقابل سعره الأساسي في الكتالوج) والطلب بيتقفل بلا داعي.
+  const offers = Array.isArray(data.offers) ? data.offers : [];
+  const categories = Array.isArray(data.categories) ? data.categories : [];
+  return applyOffers(data.items, offers, categories);
 }
 
 // بعد ما نتأكد إن الأسعار اتغيرت: بنحدّث اللي على الشاشة ونلغي الكاش عشان مفيش صفحة تعرض سعر قديم.
@@ -468,6 +473,47 @@ export function applyFreshItems(items) {
   replaceContents(ITEMS, items);
   clearCache();
   return true;
+}
+
+// وقت آخر حفظ للكتالوج على الجهاز (0 = مفيش نسخة محفوظة).
+export function catalogCachedAt() {
+  const store = sessionStore();
+  if (!store) return 0;
+  try {
+    const cached = JSON.parse(store.getItem(CACHE_KEY) || 'null');
+    return cached && cached.at ? Number(cached.at) || 0 : 0;
+  } catch (error) {
+    return 0;
+  }
+}
+
+// تحديث يدوي (زرار «تحديث» أو السحب لتحت): بيجيب آخر كتالوج ويحدّث النسخة المحفوظة.
+// من غير نت: مفيش محاولة شبكة، وبيرجع offline عشان الشاشة تقول «بترجع لآخر نسخة محفوظة».
+export async function refreshCatalog(env = {}) {
+  const config = readDataConfig(env.dataConfig || {});
+  const at = catalogCachedAt();
+  if (!config.catalog) return { ok: false, reason: 'unconfigured', at };
+  const offline = env.online === false
+    || (env.online === undefined && globalThis.navigator && globalThis.navigator.onLine === false);
+  if (offline) return { ok: false, reason: 'offline', offline: true, at };
+  try {
+    const payload = await fetchCatalogPayload(config, env);
+    if (!payload) return { ok: false, reason: 'unconfigured', at };
+    const data = mapCatalog(payload);
+    applySheetData(data);
+    writeCache(data);
+    state.status = 'live';
+    state.message = '';
+    state.loadedAt = Date.now();
+    return { ok: true, at: Date.now() };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: 'error',
+      at,
+      message: error instanceof SheetError ? error.message : 'مش قادر أحدّث دلوقتي.',
+    };
+  }
 }
 
 export function pendingRefresh() {

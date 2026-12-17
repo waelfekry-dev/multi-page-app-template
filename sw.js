@@ -3,10 +3,16 @@
 // - التنقل بين الصفحات: النسخة المحفوظة فوراً، والتحديث في الخلفية.
 // - الصور: كاش مع تحديث في الخلفية.
 // - مفيش نسخة محفوظة للصفحة: صفحة عربية فيها زرار إعادة محاولة.
-const BUILD = 'v2.0.23-30';
+const BUILD = 'v2.0.24-31';
 const CACHE = `store-${BUILD}`;
 const MANIFEST_URL = './assets/sw-manifest.json';
 const CORE = ['./', './index.html', './assets/css/app.css', './assets/js/app.js', './assets/favicon.svg'];
+// صور الأصناف: كاش-أولًا بحد أقصى للحجم، والخطوط: كاش-أولًا عشان المتجر يفتح بنفس الشكل بدون نت.
+const IMG_CACHE = 'store-img-v1';
+const FONT_CACHE = 'store-fonts-v1';
+const MAX_IMAGES = 80;
+const KEEP_CACHES = new Set([CACHE, IMG_CACHE, FONT_CACHE]);
+const FONT_HOSTS = /(^|\.)(fonts\.googleapis\.com|fonts\.gstatic\.com)$/i;
 const OFFLINE_HTML = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>تعذر التحميل</title>
 <style>body{font-family:system-ui,"Noto Sans Arabic",sans-serif;background:#eef2fb;color:#12204a;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center}
@@ -56,12 +62,39 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)));
+    await Promise.all(keys.filter((key) => !KEEP_CACHES.has(key)).map((key) => caches.delete(key)));
     await self.clients.claim();
     // لو التثبيت كان من غير نت، بنكمّل التحميل هنا.
     precache().catch(() => {});
   })());
 });
+
+// حد أقصى لعدد الملفات في الكاش: الأقدم بيتشال الأول (LRU بالترتيب).
+async function trimCache(name, maxEntries) {
+  try {
+    const cache = await caches.open(name);
+    const keys = await cache.keys();
+    const extra = keys.length - maxEntries;
+    for (let i = 0; i < extra; i += 1) await cache.delete(keys[i]);
+  } catch (error) { /* التقليم اختياري */ }
+}
+
+// كاش-أولًا: الصورة المحفوظة بتتعرض فورًا (بدون نت)، وغير المحفوظة بتتجاب وتتحفظ.
+async function cacheFirstPut(request, cacheName, maxEntries) {
+  const cache = await caches.open(cacheName);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  try {
+    const response = await fetch(request);
+    if (response && (response.ok || response.type === 'opaque')) {
+      try { await cache.put(request, response.clone()); } catch (error) { /* الكاش مليان */ }
+      if (maxEntries) trimCache(cacheName, maxEntries);
+    }
+    return response;
+  } catch (error) {
+    return null;
+  }
+}
 
 async function cached(request, fallbackUrl) {
   const cache = await caches.open(CACHE);
@@ -130,8 +163,25 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   let url;
   try { url = new URL(request.url); } catch (error) { return; }
+  // الخطوط من جوجل: كاش-أولًا، عشان الشكل يبقى واحد بدون نت.
+  if (FONT_HOSTS.test(url.hostname)) {
+    event.respondWith((async () => {
+      const hit = await cacheFirstPut(request, FONT_CACHE, 40);
+      return hit || new Response('', { status: 503, statusText: 'offline' });
+    })());
+    return;
+  }
   // طلبات الخدمة (Apps Script) برة الكاش: بيانات لازم تبقى طازة.
   if (url.origin !== self.location.origin) return;
+
+  // صور الأصناف والبانر: كاش-أولًا بحد أقصى، فالصفحة ما بتكسرش لو الصورة ما وصلتش.
+  if (request.destination === 'image' || /\.(png|jpe?g|webp|gif|avif|svg)$/i.test(url.pathname)) {
+    event.respondWith((async () => {
+      const hit = await cacheFirstPut(request, IMG_CACHE, MAX_IMAGES);
+      return hit || new Response('', { status: 503, statusText: 'offline' });
+    })());
+    return;
+  }
 
   const isPage = request.mode === 'navigate' || /\.html$/i.test(url.pathname) || url.pathname.endsWith('/');
   if (isPage) {

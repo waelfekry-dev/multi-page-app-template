@@ -84,7 +84,7 @@ test('تأكيد الطلب: صنف خلص من المتجر → الزرار ب
   assert.ok(document.querySelector('#pay-change a[href="cart.html"]'), 'فيه لينك للسلة');
 });
 
-test('تأكيد الطلب والنت واقف: الطلب بيتحفظ «مش متبعت» ومفيش إرسال لوحده', async () => {
+test('تأكيد الطلب والنت واقف: الطلب بيتحفظ ومفيش إرسال وهو أوفلاين', async () => {
   seed(100);
   const { dom, document, storage } = loadPage('cod.html');
   ready(storage);
@@ -115,7 +115,7 @@ test('تأكيد الطلب والنت واقف: الطلب بيتحفظ «مش 
   const queued = readOutbox(storage);
   assert.equal(queued.length, 1, 'الطلب اتخزن على الجهاز');
   assert.equal(queued[0].status, 'pending', 'حالته «مش متبعت»');
-  assert.match(document.querySelector('#toast').textContent, /مش متبعت/);
+  assert.match(document.querySelector('#toast').textContent, /هيتنفذ أول ما النت يرجع/);
   assert.equal(JSON.parse(storage.getItem('demo-app:cart')).length, 0, 'السلة اتحولت لطلب محفوظ');
 });
 

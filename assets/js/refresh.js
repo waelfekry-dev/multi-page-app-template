@@ -1,8 +1,42 @@
 // تحديث حقيقي للصفحة: سحب لتحت من أول الصفحة، أو زرار «تحديث» في الهيدر.
 // التحديث بيمسح نسخة البيانات المحفوظة على الجهاز ويعيد تحميل الصفحة من الشيت.
-import { clearCache } from './data/live.js';
+import { catalogCachedAt, refreshCatalog } from './data/live.js';
 
 const THRESHOLD = 72;
+export const OFFLINE_TEXT = 'مفيش نت — بترجع لآخر نسخة محفوظة';
+export const DONE_TEXT = '✓ اتحدّث دلوقتي';
+export const FAIL_TEXT = 'مش قادر أحدّث دلوقتي — النسخة المحفوظة شغالة';
+export const SCROLL_KEY = 'demo-app:restore-scroll';
+
+// بنحفظ مكان العميل في الصفحة قبل ما نعيد رسمها بعد التحديث، ونرجّعه بعد الرسم.
+export function saveScroll(doc) {
+  try {
+    const view = doc.defaultView;
+    const y = view && typeof view.scrollY === 'number' ? view.scrollY : 0;
+    const storage = view && view.sessionStorage;
+    if (storage) storage.setItem(SCROLL_KEY, String(Math.round(y) || 0));
+    return Math.round(y) || 0;
+  } catch (error) {
+    return 0;
+  }
+}
+
+export function restoreScroll(doc) {
+  try {
+    const view = doc.defaultView;
+    const storage = view && view.sessionStorage;
+    if (!storage) return false;
+    const raw = storage.getItem(SCROLL_KEY);
+    if (raw == null) return false;
+    storage.removeItem(SCROLL_KEY);
+    const y = Number(raw) || 0;
+    if (!y || !view || typeof view.scrollTo !== 'function') return false;
+    view.scrollTo(0, y);
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
 
 function resolveReload(doc, custom) {
   if (typeof custom === 'function') return custom;
@@ -26,19 +60,45 @@ export function createIndicator(doc) {
   return bar;
 }
 
-export function refreshNow(doc, options = {}) {
+// تحديث الكتالوج: بيجيب آخر نسخة من الشيت ويحدّث المحفوظ على الجهاز.
+// نجح: بنقول «اتحدّث» وبعد لحظة بنعيد رسم الصفحة من الكاش الجديد ونرجّع العميل لمكانه.
+// النت مقطوع: بنقول «مفيش نت — بترجع لآخر نسخة محفوظة» والمحتوى المحفوظ بيفضل زي ما هو.
+export async function refreshNow(doc, options = {}) {
   const bar = createIndicator(doc);
   const text = bar.querySelector('.ptr-text');
-  const clear = typeof options.clearCache === 'function' ? options.clearCache : clearCache;
+  const refresh = typeof options.refresh === 'function' ? options.refresh : refreshCatalog;
   const reload = resolveReload(doc, options.reload);
-  try { clear(); } catch (error) { /* لو التخزين مقفول نكمل بالتحديث */ }
-  bar.dataset.state = 'done';
+  bar.dataset.state = 'loading';
   bar.classList.add('is-on');
-  if (text) text.textContent = '✓ اتحدّث دلوقتي';
-  const delay = options.delay == null ? 550 : Number(options.delay);
-  const timer = setTimeout(() => { try { reload(); } catch (error) { /* تجاهل */ } }, delay);
-  if (timer && typeof timer.unref === 'function') timer.unref();
-  return { ok: true, delay };
+  if (text) text.textContent = 'بيحدّث…';
+
+  let result = null;
+  try {
+    result = await refresh({ online: options.online });
+  } catch (error) {
+    result = { ok: false, reason: 'error', at: catalogCachedAt() };
+  }
+
+  if (result && result.ok) {
+    bar.dataset.state = 'done';
+    if (text) text.textContent = DONE_TEXT;
+    saveScroll(doc);
+    const delay = options.delay == null ? 600 : Number(options.delay);
+    const timer = setTimeout(() => { try { reload(); } catch (error) { /* تجاهل */ } }, delay);
+    if (timer && typeof timer.unref === 'function') timer.unref();
+    return { ok: true, at: result.at, delay };
+  }
+
+  const offline = Boolean(result && (result.offline || result.reason === 'offline'));
+  bar.dataset.state = 'warn';
+  if (text) text.textContent = offline ? OFFLINE_TEXT : FAIL_TEXT;
+  const hide = setTimeout(() => {
+    bar.classList.remove('is-on');
+    bar.dataset.state = '';
+    if (text) text.textContent = '';
+  }, 3200);
+  if (hide && typeof hide.unref === 'function') hide.unref();
+  return { ok: false, offline, at: result && result.at, reason: result && result.reason };
 }
 
 export function wirePullToRefresh(doc, options = {}) {
@@ -105,7 +165,7 @@ export function wirePullToRefresh(doc, options = {}) {
     bar.dataset.state = 'loading';
     if (text) text.textContent = 'بيحدّث…';
     if (ico) ico.style.transform = '';
-    refreshNow(doc, { clearCache: options.clearCache, reload: options.reload, delay: options.delay });
+    refreshNow(doc, { refresh: options.refresh, online: options.online, reload: options.reload, delay: options.delay });
     startY = null;
     startX = null;
     dist = 0;

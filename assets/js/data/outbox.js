@@ -251,6 +251,44 @@ export async function sendEntry(storage, key, env = {}) {
   return { ok: false, failed: true, message };
 }
 
+// إرسال تلقائي للطلبات المتخزنة أول ما النت يرجع.
+// الطلب اللي سعره اتغير أو صنفه خلص ما بيتبعتش لوحده: بيفضل مستني العميل يوافق.
+export async function autoFlush(storage, env = {}) {
+  const list = readOutbox(storage);
+  const result = { sent: 0, kept: 0, failed: 0, total: list.length };
+  if (!list.length) return result;
+  const offline = env.online === false
+    || (env.online === undefined && globalThis.navigator && globalThis.navigator.onLine === false);
+  if (offline) {
+    result.kept = list.filter((entry) => entry.status === 'pending').length;
+    return result;
+  }
+  const wait = env.wait || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  await checkOutbox({ storage, fetch: env.fetch, wait: env.wait, online: env.online });
+  // محاولتين: النت بيرجع وهو لسه بيفتح، فمحاولة واحدة كتير بتفشل وترجع الطلب للطابور.
+  for (let pass = 0; pass < 2; pass += 1) {
+    const pending = readOutbox(storage).filter((entry) => entry.status === 'pending');
+    if (!pending.length) break;
+    for (const entry of pending) {
+      const outcome = await sendEntry(storage, entry.key, {
+        storage,
+        fetch: env.fetch,
+        fetchImpl: env.fetchImpl || env.fetch,
+        wait: env.wait,
+        online: env.online,
+        timeoutMs: env.timeoutMs,
+        confirmed: false,
+      });
+      if (outcome && outcome.ok) result.sent += 1;
+      else if (outcome && (outcome.needConfirm || outcome.blocked)) result.kept += 1;
+      else result.failed += 1;
+    }
+    const stillPending = readOutbox(storage).some((entry) => entry.status === 'pending');
+    if (pass === 0 && stillPending) await wait(2500);
+  }
+  return result;
+}
+
 // العميل أكد السعر الجديد: بنحدّث نسخة الطلب بأسعار الكتالوج الحالي وبنرجّعه للطابور.
 export function acceptNewPrice(storage, key, freshItems = []) {
   const list = readOutbox(storage);

@@ -7,7 +7,7 @@ function setOnline(dom, value) {
   Object.defineProperty(dom.window.navigator, 'onLine', { value, configurable: true });
 }
 
-test('النت واقف: شريط واضح بيظهر أول ما الشبكة تقطع وبيختفي لما ترجع', () => {
+test('بدون نت: شريط واضح بيظهر أول ما الشبكة تقطع وبيختفي لما ترجع', () => {
   const { dom, document } = loadPage('cod.html');
   setOnline(dom, true);
   watchNetwork(document);
@@ -17,7 +17,7 @@ test('النت واقف: شريط واضح بيظهر أول ما الشبكة �
   dom.window.dispatchEvent(new dom.window.Event('offline'));
   const bar = document.querySelector('#net-banner');
   assert.ok(bar, 'الشريط ظهر');
-  assert.match(bar.textContent, /النت واقف/);
+  assert.match(bar.textContent, /بدون نت/);
   assert.equal(bar.parentElement.tagName, 'MAIN', 'الشريط جوه المحتوى مش فوق الهيدر');
 
   setOnline(dom, true);
@@ -25,7 +25,7 @@ test('النت واقف: شريط واضح بيظهر أول ما الشبكة �
   assert.equal(document.querySelector('#net-banner'), null, 'الشريط اتشال بعد رجوع النت');
 });
 
-test('النت واقف: الصفحة اللي بتفتح من غير نت بتطلع الشريط من أول لحظة', () => {
+test('بدون نت: الصفحة اللي بتفتح من غير نت بتطلع الشريط من أول لحظة', () => {
   const { dom, document } = loadPage('items.html');
   setOnline(dom, false);
   watchNetwork(document);

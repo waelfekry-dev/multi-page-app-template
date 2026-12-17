@@ -194,6 +194,7 @@ async function submitOrderOnce(env, method) {
     // مفيش نت خالص: بنحفظ الطلب في الصندوق الصادر بدل ما نضيّع اللي العميل كتبه.
     const offline = typeof env.online === 'boolean' ? !env.online : Boolean(globalThis.navigator && globalThis.navigator.onLine === false);
     if (offline) {
+      order.queued = true;
       const queued = queueOrder(storage, { order, payload });
       if (!queued.ok) {
         toast(doc, queued.error || 'مش قادرين نحفظ الطلب على الجهاز.');
@@ -202,7 +203,7 @@ async function submitOrderOnce(env, method) {
       if (env.clearCart !== false) {
         try { storage.setItem('demo-app:cart', JSON.stringify([])); } catch (error) { /* السلة تتفضى بعدين */ }
       }
-      toast(doc, 'مفيش نت دلوقتي. طلبك محفوظ وحالته «مش متبعت» — هتلاقي زرار إرسال في «طلباتي» أول ما النت يرجع.');
+      toast(doc, 'طلبك اتسجل وهيتنفذ أول ما النت يرجع.');
       if (env.onDone) env.onDone(order);
       else navigate('orders.html');
       return { ok: true, queued: true, order };
@@ -211,12 +212,13 @@ async function submitOrderOnce(env, method) {
       sent = await withTimeout(createOrderRequest(payload, { fetchImpl: env.fetchImpl }), env.timeoutMs || 12000);
     } catch (error) {
       // الشبكة وقعت في نص الإرسال: بنحفظه في الطابور بدل ما نضيّع الطلب.
+      order.queued = true;
       const queued = queueOrder(storage, { order, payload });
       if (queued.ok) {
         if (env.clearCart !== false) {
           try { storage.setItem('demo-app:cart', JSON.stringify([])); } catch (error2) { /* السلة تتفضى بعدين */ }
         }
-        toast(doc, 'النت قطع. طلبك محفوظ وحالته «مش متبعت» — ابعتُه بنفسك من «طلباتي».');
+        toast(doc, 'النت قطع. طلبك اتسجل وهيتنفذ أول ما النت يرجع.');
         if (env.onDone) env.onDone(order);
         else navigate('orders.html');
         return { ok: true, queued: true, order };
@@ -241,12 +243,13 @@ async function submitOrderOnce(env, method) {
       }
       // الشبكة قطعت والخدمة ما استلمتش: بنحفظ الطلب في الطابور بدل ما نضيّعه.
       if (sent && sent.code === 'network') {
+        order.queued = true;
         const queued = queueOrder(storage, { order, payload });
         if (queued.ok) {
           if (env.clearCart !== false) {
             try { storage.setItem('demo-app:cart', JSON.stringify([])); } catch (error2) { /* السلة تتفضى بعدين */ }
           }
-          toast(doc, 'النت ضعيف. طلبك محفوظ وحالته «مش متبعت» — ابعتُه بنفسك من «طلباتي».');
+          toast(doc, 'النت ضعيف. طلبك اتسجل وهيتنفذ أول ما النت يرجع.');
           if (env.onDone) env.onDone(order);
           else navigate('orders.html');
           return { ok: true, queued: true, order };

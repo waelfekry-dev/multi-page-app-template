@@ -6,7 +6,8 @@ import { CATEGORIES } from './data/categories.js';
 import { ITEMS, findItem, itemsByCategory } from './data/items.js';
 import { dataSourceState, isDemoItem, onSettingsApplied, prepareData, renderDataSourceBanner, storeInfo, whatsappLink } from './data/live.js';
 import { refreshOutboxView } from './pages/outbox-view.js';
-import { refreshNow, wirePullToRefresh } from './refresh.js';
+import { autoFlush, pendingCount } from './data/outbox.js';
+import { refreshNow, restoreScroll, wirePullToRefresh } from './refresh.js';
 import { celebrate } from './fx.js';
 import { headerConfig, refreshHeader } from './data/header.js';
 import { ensureHeaderFont, renderHeaderCard } from './header-render.js';
@@ -124,8 +125,29 @@ export function setActiveNav(doc, pageId) {
 // ومفيش إرسال تلقائي — الطلب بيتبعت بدوسة العميل على «إرسال الطلب».
 export function startOutbox(env = {}) {
   const storage = env.storage ?? globalThis.localStorage;
+  const doc = env.document ?? globalThis.document;
+  const view = env.view ?? globalThis;
+  const online = () => {
+    if (typeof env.online === 'boolean') return env.online;
+    const nav = (view && view.navigator) || globalThis.navigator;
+    return !(nav && nav.onLine === false);
+  };
+  // الطلبات المتخزنة بتتبعت لوحدها أول ما النت يرجع، من غير ما العميل يدوس حاجة.
+  const flush = () => {
+    if (!storage || !pendingCount(storage)) return Promise.resolve(null);
+    if (!online()) return Promise.resolve(null);
+    return autoFlush(storage, { fetch: env.fetch, fetchImpl: env.fetchImpl, online: env.online })
+      .then((summary) => {
+        if (summary && summary.sent) {
+          try {
+            toast(doc, summary.sent === 1 ? 'طلبك اتبعت للمحل ✅' : `${summary.sent} طلبات اتبعتت للمحل ✅`);
+          } catch (error) { /* التنبيه اختياري */ }
+        }
+        return summary;
+      })
+      .catch(() => null);
+  };
   const run = () => {
-    const doc = env.document ?? globalThis.document;
     refreshOutboxView(doc, storage, { fetch: env.fetch, fetchImpl: env.fetchImpl })
       .then(() => {
         try { renderBadges(doc, storage); } catch (error) { /* الشارات اختيارية */ }
@@ -133,11 +155,12 @@ export function startOutbox(env = {}) {
       .catch(() => {});
   };
   run();
-  const view = env.view ?? globalThis;
+  // لو فيه طلبات مستنية والنت شغال: بنحاول نبعتها فورًا.
+  flush().then((summary) => { if (summary) run(); });
   try {
     if (view && typeof view.addEventListener === 'function' && !view.__outboxWired) {
       view.__outboxWired = true;
-      view.addEventListener('online', run);
+      view.addEventListener('online', () => { flush().then((summary) => { if (summary) run(); }); });
     }
   } catch (error) { /* بيئة من غير أحداث */ }
   return true;
@@ -699,7 +722,7 @@ export function watchNetwork(doc) {
       bar.setAttribute('role', 'status');
       main.insertBefore(bar, main.firstChild);
     }
-    bar.innerHTML = '<span class="grow"><strong>النت واقف</strong><br><span class="small muted">بتتصفح النسخة المحفوظة على جهازك. الطلب بيتحفظ «مش متبعت» وتبعته بنفسك من «طلباتي» لما النت يرجع.</span></span>';
+    bar.innerHTML = '<span class="grow"><strong>بدون نت</strong><br><span class="small muted">بتتصفح النسخة المحفوظة على جهازك. الطلبات بتتحفظ وبتتنفذ لوحدها أول ما النت يرجع.</span></span>';
     return true;
   };
   view.addEventListener('offline', paint);
@@ -718,6 +741,7 @@ export function boot(doc, storage, pageId, options = {}) {
   if (skeleton && typeof skeleton.remove === 'function') skeleton.remove();
   watchKeyboard(doc);
   watchNetwork(doc);
+  restoreScroll(doc);
   fitTopbarTitle(doc);
   // الخط العربي بيوصل بعد الرسم، فبنعيد الضبط لما يجهز وكمان بعد تحميل الصفحة.
   if (doc.fonts && doc.fonts.ready && typeof doc.fonts.ready.then === 'function') {
