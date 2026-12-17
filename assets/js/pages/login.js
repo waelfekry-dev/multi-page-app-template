@@ -1,4 +1,4 @@
-import { EGYPT_PHONE, ROLE_HOME, authenticate, signIn, writeSessionToken } from '../store.js';
+import { EGYPT_PHONE, ROLE_HOME, authenticate, clearDeliveryData, readSession, signIn, writeSessionToken } from '../store.js';
 import { boot, loadDelay, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData, storeInfo } from '../data/live.js';
 
@@ -88,6 +88,9 @@ export async function submitLogin(env = {}) {
     return { ok: false, errors: { [check.field]: check.error } };
   }
   writeSessionToken(storage, check.token || '', check.expiresAt);
+  // حساب مختلف على نفس الجهاز: عنوان ومنطقة اللي قبله ما يتورّثوش.
+  const previous = readSession(storage);
+  if (previous && String(previous.phone || '') !== String(check.user.phone || '')) clearDeliveryData(storage);
   const session = signIn(storage, { phone: check.user.phone, role: check.user.role, name: check.user.name });
   const next = safeNext(new URLSearchParams(search || '').get('next'));
   const fallback = ROLE_HOME[session.role] || 'account.html';

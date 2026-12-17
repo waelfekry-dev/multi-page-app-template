@@ -200,7 +200,16 @@ export function hasRole(storage, role) {
   return Boolean(session && session.role === role);
 }
 
+// عنوان التوصيل والمنطقة المختارة بيانات شخصية: بتتفضّى عند الخروج وعند
+// الدخول بحساب تاني على نفس الجهاز، عشان ما تتورّثش من عميل لعميل.
+export function clearDeliveryData(storage) {
+  try { storage.removeItem(KEYS.delivery); } catch (error) { /* تجاهل */ }
+  try { storage.removeItem('demo-app:delivery-area'); } catch (error) { /* تجاهل */ }
+  try { storage.removeItem(KEYS.priceAck); } catch (error) { /* تجاهل */ }
+}
+
 export function signOut(storage) {
+  clearDeliveryData(storage);
   storage.removeItem(KEYS.session);
   // التوكن بيتشال صراحة من الاتنين عند الخروج.
   writeSessionToken(storage, '');

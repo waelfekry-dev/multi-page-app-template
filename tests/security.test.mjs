@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage, noLoad } from './helpers/dom.mjs';
 import { DEFAULT_USERS } from '../assets/js/data/users.js';
-import { addUser, setUserPassword, verifyLogin, nextOrderId, randomDigits, readUsers } from '../assets/js/store.js';
+import { addUser, setUserPassword, verifyLogin, nextOrderId, randomDigits, readUsers, readDelivery, signIn, signOut, writeDelivery } from '../assets/js/store.js';
 import { hashPassword, passwordSalt } from '../assets/js/password.js';
 import { renderCategoryStrip, renderOffers } from '../assets/js/pages/home.js';
 import { applySheetData } from '../assets/js/data/live.js';
@@ -101,4 +101,15 @@ test('العروض: هدف مكتوب بالاسم بيلاقي القسم مع 
   assert.equal(offerTargetMatches('التورت', 'التورته والجاتوهات'), true);
   assert.equal(offerTargetMatches('الكنافه', 'قسم الكنافة'), true);
   assert.equal(offerTargetMatches('كورنيه', 'التورته والجاتوهات'), false);
+});
+
+test('الخروج بيفضّي عنوان التوصيل والمنطقة (مفيش وراثة بين حسابين)', () => {
+  const storage = memStore();
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'أ' });
+  writeDelivery(storage, { name: 'أ', phone: '01000000001', city: 'الطويله', address: 'شارع الجمهورية' });
+  assert.equal(readDelivery(storage).address, 'شارع الجمهورية');
+  signOut(storage);
+  const after = readDelivery(storage);
+  assert.equal(after.address, '');
+  assert.equal(after.city, '');
 });
