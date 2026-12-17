@@ -9,15 +9,15 @@
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
   html, body { margin: 0; padding: 0; height: 100%; background: #0f1115; font-family: -apple-system, "Segoe UI", Tahoma, sans-serif; overscroll-behavior: none; max-width: 100%; overflow: hidden; }
-  #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; position: relative; }
   #topbar { height: 48px; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: #1E88E5; color: #fff; flex: 0 0 auto; }
   #topbar button { background: transparent; border: 0; color: #fff; font-size: 18px; padding: 8px; min-width: 40px; }
   #topbar .title { flex: 1; text-align: center; font-size: 14px; font-weight: 800; }
-  #stagewrap { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 8px; overflow: hidden; }
-  #stage { position: relative; width: 100%; aspect-ratio: 3 / 1; background: #fff; border-radius: 10px; overflow: hidden; direction: ltr; touch-action: none; }
+  #stagewrap { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px; overflow: hidden; }
+  #stage { position: relative; width: 100%; max-height: 100%; aspect-ratio: 3 / 1; background: #fff; border-radius: 10px; overflow: hidden; direction: ltr; touch-action: none; flex: 0 0 auto; }
   #stage .canvas-container { position: absolute !important; top: 0; left: 0; transform-origin: top left; }
   #stage canvas, #stage .upper-canvas { display: block; touch-action: none; -webkit-user-select: none; user-select: none; }
-  #panel { flex: 0 0 auto; max-height: 40vh; overflow-y: auto; background: #fff; border-top: 1px solid #e3e6ea; padding: 8px 8px 10px; display: none; }
+  #panel { flex: 0 0 auto; max-height: 42vh; overflow-y: auto; background: #fff; border-top: 1px solid #e3e6ea; padding: 8px 8px 12px; display: none; }
   #panel.on { display: block; }
   #panel h4 { margin: 8px 2px 6px; font-size: 12px; color: #6b7280; font-weight: 800; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -95,8 +95,16 @@ function keyOf(family) { for (var i = 0; i < FONTS.length; i++) if (FONTS[i].fam
 
 /* ================= المقاس ================= */
 function fitStage() {
+  var wrap = document.getElementById('stagewrap');
   var st = document.getElementById('stage');
-  var k = st.clientWidth / W;
+  if (!wrap || !st) return;
+  var availW = wrap.clientWidth - 16;
+  var availH = wrap.clientHeight - 16;
+  if (availW <= 0 || availH <= 0) return;
+  var w = Math.min(availW, availH * (W / H));
+  st.style.width = Math.round(w) + 'px';
+  st.style.height = Math.round(w * H / W) + 'px';
+  var k = Math.round(w) / W;
   var cc = st.querySelector('.canvas-container');
   if (cc) cc.style.transform = 'scale(' + k + ')';
 }
@@ -353,8 +361,8 @@ function openTool(tool) {
   renderPanel();
 }
 function renderPanel() {
-  if (!activeTool) { panel.className = ''; panel.innerHTML = ''; return; }
-  panel.className = 'on';
+  if (!activeTool) { panel.className = ''; panel.innerHTML = ''; setTimeout(fitStage, 0); return; }
+  panel.className = 'on'; setTimeout(fitStage, 0);
   if (activeTool === 'font') return panelFont();
   if (activeTool === 'color') return panelColor();
   if (activeTool === 'highlight') return panelHighlight();
@@ -643,6 +651,21 @@ cv.on('text:changed', function (e) {
   cv.requestRenderAll();
 });
 cv.on('mouse:dblclick', function (e) { if (e.target && e.target.kind === 'text') startEdit(e.target); });
+var _lastSel = '';
+cv.on('mouse:down', function (e) {
+  var t = e.target;
+  if (!t || t.kind !== 'text') return;
+  if (_lastSel && _lastSel === t.layerId && !t.isEditing) {
+    setTimeout(function () { if (t === cv.getActiveObject() && !t.isEditing) startEdit(t); }, 140);
+  }
+});
+function _markSel(e) {
+  var o = e.selected && e.selected[0];
+  setTimeout(function () { _lastSel = o && o.layerId ? o.layerId : ''; }, 400);
+}
+cv.on('selection:created', _markSel);
+cv.on('selection:updated', _markSel);
+cv.on('selection:cleared', function () { _lastSel = ''; });
 cv.on('object:modified', function (e) { var t = e.target; if (t && t.isFlare) { flare.x = t.left / W; flare.y = t.top / H; return; } if (t) { t.dirty = true; if (t.kind === 'text') fitInside(t); } });
 
 /* ================= الجسر ================= */
