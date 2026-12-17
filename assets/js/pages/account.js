@@ -116,7 +116,11 @@ export function renderAccount(env = {}) {
     `<a class="list-row" href="settings.html" data-nav data-page="settings"><span class="cat-ico">${icon('grid')}</span><span class="grow"><span class="title">إعدادات المتجر</span></span><span class="chev">‹</span></a>`,
     '</div>',
     '<button class="btn btn-ghost btn-block" style="margin-top:16px" type="button" data-action="askSignOut">تسجيل الخروج</button>',
-    '<div class="acct-foot"><a class="acct-privacy" href="privacy.html" data-nav data-page="privacy">سياسة الخصوصية</a></div>',
+    '<div class="acct-foot">',
+    '<a class="acct-privacy" href="help.html" data-nav data-page="help">المساعدة</a>',
+    '<a class="acct-privacy" href="about.html" data-nav data-page="about">عن المحل</a>',
+    '<a class="acct-privacy" href="privacy.html" data-nav data-page="privacy">سياسة الخصوصية</a>',
+    '</div>',
   ].join('');
   doc.querySelector('#acct-panel').innerHTML = panelHtml(doc, session);
   return { session: session.phone };
