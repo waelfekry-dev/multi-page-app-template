@@ -240,7 +240,9 @@ async function submitOrderOnce(env, method) {
       items: JSON.stringify(order.items),
       area: order.area || '',
       // مفتاح واحد ثابت لكل محاولة دفع: إعادة الإرسال بعد timeout ما تعملش طلب تاني.
-      idempotency_key: readIdempotencyKey(storage, orderFingerprint(order)),
+      // المفتاح مربوط برقم الطلب نفسه، مش ببصمة محتواه: لو العميل عدّل العنوان أو المنطقة
+      // وأعاد الإرسال، لازم يفضل نفس المفتاح عشان السيرفر ما يسجّلش الطلب مرتين.
+      idempotency_key: readIdempotencyKey(storage, String(order.id || orderFingerprint(order))),
     };
     let sent = null;
     // مفيش نت خالص: بنحفظ الطلب في الصندوق الصادر بدل ما نضيّع اللي العميل كتبه.

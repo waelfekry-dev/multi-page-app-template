@@ -505,6 +505,12 @@ function createOrder(params) {
   // ٤) منع التكرار: مفتاح العميل (idempotency_key) هو الدليل الوحيد على إن دي نفس المحاولة.
   // إعادة إرسال نفس المحاولة بترجع نفس رقم الطلب من غير ما تتحسب طلب جديد
   // ومن غير ما تاخد من حد الطلبات. تشابه الأصناف مش دليل تكرار: طلبين شبه بعض بيتسجلوا عادي.
+  // كود اتحذف قبل كده؟ ما ينفعش يرجع تاني بنفس الرقم مهما حاول العميل يبعته.
+  // بنرجّع «مكرر» بنفس الشكل اللي العميل بيفهمه، ومن غير أي كتابة في الشيت.
+  var tombstoned = tombstoneCodes_();
+  if (tombstoned[id]) {
+    return { ok: true, id: id, rows: 0, duplicate: true, deleted: true, subtotal: 0, total: 0, items: [] };
+  }
   var idemKey = String(params.idempotency_key || '').trim();
   var idemValid = idemKey.length >= 8 && idemKey.length <= 128;
   if (idemValid) {
@@ -1895,6 +1901,44 @@ function groupOrdersByCode_(rows) {
 
 // تبويب النسخة الاحتياطية للطلبات: بيتعمل لو مش موجود، وأول مرة بيتكتب فيه
 // نفس عناوين «الطلبات» + عمود «وقت الحذف».
+// شواهد الحذف: كل كود طلب اتحذف بيتسجل هنا نهائيًا، وأي محاولة إنشاء بنفس الكود
+// بترجع «مكرر» من غير ما تكتب صف. السبب: العميل بيعيد إرسال الطلب بعد الحذف
+// (نفس رقم الطلب) فكان بيرجع للشيت من جديد.
+var TOMBSTONE_SHEET = 'الطلبات المحذوفة';
+var TOMBSTONE_HEADERS = ['كود الطلب', 'الحساب', 'وقت الحذف'];
+
+function tombstoneSheet_() {
+  var book = bookOf();
+  var tab = book.getSheetByName(TOMBSTONE_SHEET);
+  if (!tab) tab = book.insertSheet(TOMBSTONE_SHEET);
+  if (tab.getLastRow() === 0) tab.appendRow(TOMBSTONE_HEADERS);
+  return tab;
+}
+
+function tombstoneCodes_() {
+  var tab = bookOf().getSheetByName(TOMBSTONE_SHEET);
+  if (!tab || tab.getLastRow() < 2) return {};
+  var values = tab.getRange(2, 1, tab.getLastRow() - 1, 1).getValues();
+  var out = {};
+  for (var i = 0; i < values.length; i += 1) {
+    var code = String(values[i][0] == null ? '' : values[i][0]).trim();
+    if (code) out[code] = true;
+  }
+  return out;
+}
+
+function tombstoneAdd_(rows) {
+  if (!rows || !rows.length) return 0;
+  var tab = tombstoneSheet_();
+  var stamp = new Date().toISOString();
+  var payload = rows.map(function (row) { return [String(row.code || '').trim(), String(row.account || '').trim(), stamp]; })
+    .filter(function (row) { return row[0]; });
+  if (!payload.length) return 0;
+  tab.getRange(tab.getLastRow() + 1, 1, payload.length, 3).setValues(payload);
+  SpreadsheetApp.flush();
+  return payload.length;
+}
+
 function orderBackupSheet_(orderHeader) {
   var name = 'نسخة احتياطية - طلبات';
   var book = bookOf();
@@ -1935,9 +1979,15 @@ function orderDelete(params) {
     backup.sheet.getRange(backup.sheet.getLastRow() + 1, 1, payload.length, payload[0].length).setValues(payload);
     SpreadsheetApp.flush();
     // المسح من تحت لفوق عشان أرقام الصفوف ما تتزحلقش.
+    // الشواهد بتتكتب قبل المسح: بعد كده أي إعادة إرسال لنفس الكود بترفض من createOrder.
+    var tombstones = rowsAt.map(function (rowNumber, index) {
+      var rowValues = payload[index] || [];
+      return { code: id, account: cols.map.account >= 0 ? String(rowValues[cols.map.account] || '') : '' };
+    });
     for (var i = rowsAt.length - 1; i >= 0; i -= 1) tab.deleteRow(rowsAt[i]);
     SpreadsheetApp.flush();
-    return { ok: true, code: id, rows: rowsAt.length, backup: backup.name, deletedAt: stamp };
+    var marked = tombstoneAdd_(tombstones);
+    return { ok: true, code: id, rows: rowsAt.length, backup: backup.name, deletedAt: stamp, tombstone: marked };
   } catch (err) {
     return serviceError(err, 'مش قادرين نحذف الطلب دلوقتي. حاول تاني.');
   } finally {
