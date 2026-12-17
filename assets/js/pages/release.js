@@ -183,11 +183,15 @@ export function verifyUpdate(doc) {
   if (!before) return { checked: false };
   const after = String(APP.version || '');
   const ok = Boolean(after) && after !== before;
-  if (!ok) {
+  if (ok) {
+    setUpdateStatus(doc, `تم التحديث — انت على النسخة ${after}.`, 'ok');
+  } else if (after && after === before) {
+    // الرقم زي ما هو: مفيش نسخة أحدث، وبنقولها صريحة بدل ما نسكت.
+    toast(doc, 'انت على آخر نسخة');
+    setUpdateStatus(doc, `انت على آخر نسخة (${after}). مفيش تحديث جديد دلوقتي.`, 'ok');
+  } else {
     toast(doc, 'التحديث ما نزلش — حاول تاني');
     setUpdateStatus(doc, 'التحديث ما نزلش. اضغط «إعادة تحميل بعد مسح الكاش».', 'fail');
-  } else {
-    setUpdateStatus(doc, `تم التحديث — انت على النسخة ${after}.`, 'ok');
   }
   return { checked: true, ok, before, after };
 }
