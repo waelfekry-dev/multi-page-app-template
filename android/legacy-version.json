@@ -1,7 +1,7 @@
 {
-  "versionCode": 26,
+  "versionCode": 27,
   "versionName": "2.0.59",
   "apkUrl": "https://waelfekry-dev.github.io/multi-page-app-template/android/legacy-app.apk",
-  "notes": "تطبيق روز سويتس بقى المتجر الجديد: هيدر بمحرر، أرقام عربية، الإجمالي والتوصيل، وإشعارات حالة الطلب، وصفحة «مفيش نت» بدل الشاشة البيضاء.",
-  "sha256": "4922a05dcb54a797c592be8d5ab29bad81b2dfc5650d758d3e43ead6cf67aa23"
+  "notes": "تطبيق روز سويتس بقى المتجر الجديد + إشعارات حالة الطلب (اتصلح طلب الإشعارات بعد تحويل الخدمة) وصفحة «مفيش نت».",
+  "sha256": "1635f6f5c72ea1008bd845611e60ba432a8a5981421127d7b7870ecd8acd0549"
 }
