@@ -103,6 +103,17 @@ try {
   }
 
   const token = login.token || signup.token;
+  // الفحص الافتراضي قراءة بس: ما بيكتبش أي طلب في شيت المتجر الحقيقي.
+  // الأمر --with-order بيكتب طلب حقيقي، وممنوع تستخدمه على الشيت الحقيقي.
+  if (!process.argv.includes('--with-order')) {
+    const listOnly = await post({ action: 'myOrders', token });
+    const ordersOnly = Array.isArray(listOnly.orders) ? listOnly.orders : (listOnly.data && listOnly.data.orders) || [];
+    record('٣. قراءة الطلبات (من غير إنشاء أي طلب)', listOnly.ok === true, `عدد الطلبات: ${ordersOnly.length}`);
+    console.log('');
+    console.log(`الفحص نجح (قراءة بس — مفيش أي صف اتكتب في الشيت). الحساب التجريبي ${phone} ممكن يتمسح.`);
+    process.exit(0);
+  }
+  console.log('تحذير: --with-order بيكتب طلب حقيقي في شيت المتجر. متستخدمهوش على بيانات حقيقية.');
   const item = await pickItem();
   if (!item) {
     record('٣. إنشاء طلب', false, 'مفيش ولا صنف متاح بسعر معروف في الكتالوج — ده حالة بيانات مش عطل في الكود');
