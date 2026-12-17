@@ -18,12 +18,22 @@ export function cairoToday(now = new Date()) {
   }
 }
 
+// الكتالوج بيوصل بشكلين: صفوف الخدمة الخام (type/start/end) وبعد التحويل (kind/starts/ends).
+// الدالة دي بتقرا الاتنين، عشان العرض يتحسب بنفس أرقام الخادم في الحالتين.
+function firstText(...values) {
+  for (const value of values) {
+    const text = String(value == null ? '' : value).trim();
+    if (text) return text;
+  }
+  return '';
+}
+
 export function offerIsActive(offer, now = new Date()) {
-  const status = String(offer?.status == null ? '' : offer.status).trim();
+  const status = firstText(offer?.status);
   if (status && !/مفعّل|مفعل|active|yes|^1$|^true$/i.test(status)) return false;
   const today = cairoToday(now);
-  const start = String(offer?.start == null ? '' : offer.start).trim();
-  const end = String(offer?.end == null ? '' : offer.end).trim();
+  const start = firstText(offer?.start, offer?.starts);
+  const end = firstText(offer?.end, offer?.ends);
   if (start && start > today) return false;
   if (end && end < today) return false;
   return true;
@@ -72,7 +82,7 @@ export function unitPriceWithOffer(item, offers = [], categories = [], now = new
   if (!offer) return { price: base, oldPrice: 0, offer: null };
   const value = money(offer.value);
   if (value === null || value <= 0) return { price: base, oldPrice: 0, offer: null };
-  const isPercent = /نسب|percent|^%$/i.test(String(offer.type == null ? '' : offer.type).trim());
+  const isPercent = /نسب|percent|^%$/i.test(firstText(offer?.type, offer?.kind));
   const next = isPercent ? Math.round(base * (1 - value / 100) * 100) / 100 : value;
   if (!Number.isFinite(next) || next < 0 || next >= base) return { price: base, oldPrice: 0, offer: null };
   return { price: next, oldPrice: base, offer };

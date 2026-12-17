@@ -2,7 +2,7 @@
 import { readSession, readDelivery, readPriceAck, setPriceAck } from '../store.js';
 import { boot, emptyState, escapeHtml, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
-import { cartLines, totals } from './cart.js';
+import { cartLines, totals, summaryText } from './cart.js';
 import { PAY_METHODS, payMethodFrom } from './pay-shared.js';
 import { PAYMENT_LABELS, choosePayment, isAddressConfirmed, readChosenPayment } from './checkout.js';
 
@@ -50,9 +50,19 @@ export function renderPlaceOrder(env = {}) {
     itemsBox.innerHTML = lines.map((line) => `<div class="line"><span>${escapeHtml(line.item.name)} × ${line.item.unit === 'كيلو' ? qtyLabel(line.qty, 'كيلو') : line.qty}</span><span>${line.priced ? price(line.total) : 'السعر عند الطلب'}</span></div>`).join('');
   }
   const money = totals(storage);
+  const texts = summaryText(money);
   const set = (id, value) => { const el = doc.querySelector(id); if (el) el.textContent = value; };
-  set('#po-delivery', money.deliveryKnown ? price(money.delivery) : 'بيتحدد عند التأكيد');
-  set('#po-total', money.known ? price(money.subtotal + money.delivery) : (money.unpriced === 0 ? `${price(money.subtotal)} + التوصيل` : 'عند التأكيد'));
+  const discountRow = doc.querySelector('#po-discount');
+  if (discountRow) {
+    discountRow.hidden = !(money.discount > 0);
+    const label = discountRow.querySelector('span:first-child');
+    if (label) label.textContent = money.offerNames.length ? `الخصم (${money.offerNames.join('، ')})` : 'الخصم';
+    const valueBox = discountRow.querySelector('span:last-child');
+    if (valueBox) valueBox.textContent = texts.discount;
+  }
+  set('#po-subtotal', texts.subtotal);
+  set('#po-delivery', texts.delivery);
+  set('#po-total', texts.total);
   // أصناف من غير سعر: تنبيه واضح + موافقة صريحة قبل الزرار ما يشتغل.
   renderPriceAck(doc, storage, money);
 

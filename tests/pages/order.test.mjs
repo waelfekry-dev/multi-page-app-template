@@ -29,7 +29,7 @@ test('تفاصيل الطلب: تعرض العناصر والإجمالي وال
   const text = document.querySelector('#order').textContent;
   assert.match(text, /DEMO-1002/);
   assert.match(text, /385/);
-  assert.equal(document.querySelectorAll('#order .timeline .step').length, 4);
+  assert.equal(document.querySelectorAll('#order .timeline .step').length, 6);
   assert.equal(document.querySelector('#order .timeline .step.now') !== null, true);
 });
 
@@ -73,4 +73,31 @@ test('تتبع الطلب: بلوك المندوب فيه الاسم والرق�
   assert.match(block.textContent, /01098765432/);
   assert.match(block.textContent, /خط السير/);
   assert.match(block.textContent, /ميت الديبة — شارع المستشفى/);
+});
+
+test('كل حالات الطلب بتظهر صح في «طلباتي» والتفاصيل، بما فيها الخروج القديم والإلغاء', async () => {
+  const { renderOrder } = await import('../../assets/js/pages/order.js');
+  const { renderOrders } = await import('../../assets/js/pages/orders.js');
+  const detail = loadPage('order.html');
+  const list = loadPage('orders.html');
+  signIn(detail.storage, { phone: '01000000000' });
+  signIn(list.storage, { phone: '01000000000' });
+  const fixtures = [
+    ['new', 'تم استلام الطلب', 'جديد'], ['confirmed', 'تم تأكيد الطلب'],
+    ['preparing', 'قيد التجهيز'], ['ready', 'الطلب جاهز'],
+    ['out', 'في الطريق'], ['delivering', 'في الطريق'], ['مع المندوب', 'في الطريق'],
+    ['delivered', 'تم التسليم'], ['cancelled', 'تم إلغاء الطلب'], ['canceled', 'تم إلغاء الطلب'],
+    ['حالة غير معروفة', 'الحالة غير متاحة'],
+  ];
+  for (const [status, label, listLabel] of fixtures) {
+    const order = { ...ORDER, status, courierPhone: '01000000000' };
+    renderOrders({ ...list, orders: [order] });
+    assert.equal(list.document.querySelector('#orders-list .pill').textContent, listLabel || label, status);
+    renderOrder({ ...detail, order });
+    assert.equal(detail.document.querySelector('#order .pill').textContent, label, status);
+    const current = detail.document.querySelector('#order .timeline .step.now .strong');
+    if (['cancelled', 'canceled', 'حالة غير معروفة'].includes(status)) assert.equal(current, null, status);
+    else assert.equal(current.textContent, label, status);
+    if (status === 'cancelled') assert.equal(detail.document.querySelector('#order-courier'), null);
+  }
 });

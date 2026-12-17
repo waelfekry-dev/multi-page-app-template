@@ -36,17 +36,47 @@ export function totals(storage) {
   const lines = cartLines(storage);
   const subtotal = lines.filter((line) => line.priced).reduce((sum, line) => sum + line.total, 0);
   const unpriced = lines.filter((line) => !line.priced).length;
+  // الخصم = فرق سعر الصنف قبل العرض وبعده. نفس اللي الخادم بيطبقه من تبويب «العروض».
+  const discount = Math.round(lines.reduce((sum, line) => {
+    const before = Number(line.item.oldPrice) > 0 ? Number(line.item.oldPrice) : 0;
+    if (!before || !line.priced) return sum;
+    return sum + Math.max(0, (before - Number(line.item.price)) * line.qty);
+  }, 0) * 100) / 100;
+  // أسماء العروض السارية على أصناف السلة، عشان العميل يعرف الخصم جاي منين.
+  const offerNames = [...new Set(lines
+    .filter((line) => line.priced && line.item.offer && line.item.offer.name)
+    .map((line) => String(line.item.offer.name).trim()))];
   const fee = deliveryFee();
   const deliveryKnown = fee !== null;
   const delivery = lines.length && deliveryKnown ? fee : 0;
   return {
     subtotal,
+    discount,
+    // المجموع قبل الخصم = مجموع الأسعار الأصلية للأصناف المسعّرة.
+    before: Math.round((subtotal + discount) * 100) / 100,
+    offerNames,
     delivery,
     deliveryKnown,
     unpriced,
     total: subtotal + delivery,
+    // الأصناف كلها مسعّرة؟ التوصيل لوحده ممكن يكون لسه ما اتظبطش.
+    itemsKnown: unpriced === 0,
     // الإجمالي بيتكتب رقم بس لو السعر والتوصيل معروفين؛ غير كده «عند التأكيد».
     known: unpriced === 0 && deliveryKnown,
+  };
+}
+
+// نصوص ملخص الطلب: السلة والشيك أوت وصفحة التأكيد بيستخدموا نفس الدالة،
+// فالأرقام اللي العميل بيشوفها هي هي في كل خطوة.
+export function summaryText(sums) {
+  const money = (value) => price(value);
+  return {
+    subtotal: sums.itemsKnown ? money(sums.before) : 'بيتحدد عند التأكيد',
+    discount: sums.discount > 0 ? `- ${money(sums.discount)}` : '',
+    delivery: sums.deliveryKnown ? money(sums.delivery) : 'بيتحدد مع المحل',
+    total: sums.known
+      ? money(sums.total)
+      : (sums.itemsKnown ? `${money(sums.subtotal)} + التوصيل` : 'عند التأكيد'),
   };
 }
 
@@ -124,26 +154,20 @@ export function renderCart(env = {}) {
   });
 
   const sums = totals(storage);
-  // سطر الخصم: بيظهر لو فيه صنف عليه عرض، عشان العميل يشوف إن السعر اتخصم.
+  const texts = summaryText(sums);
+  // سطر الخصم: بيظهر لو فيه عرض ساري على أصناف السلة، وبيقول اسم العرض.
   const discountRow = doc.querySelector('#sum-discount');
   if (discountRow) {
-    const saved = lines.reduce((sum, line) => {
-      const before = Number(line.item.oldPrice) > 0 ? Number(line.item.oldPrice) : 0;
-      if (!before || !line.priced) return sum;
-      return sum + Math.max(0, (before - Number(line.item.price)) * line.qty);
-    }, 0);
-    const rounded = Math.round(saved * 100) / 100;
-    discountRow.hidden = !(rounded > 0);
+    discountRow.hidden = !(sums.discount > 0);
+    const label = discountRow.querySelector('span:first-child');
+    if (label) label.textContent = sums.offerNames.length ? `الخصم (${sums.offerNames.join('، ')})` : 'الخصم';
     const valueBox = discountRow.querySelector('span:last-child');
-    if (valueBox) valueBox.textContent = `- ${price(rounded)}`;
+    if (valueBox) valueBox.textContent = texts.discount;
   }
   // أصناف من غير سعر: «المجموع» ما ينفعش يطلع ٠ ج.م كأنه سعر حقيقي.
-  doc.querySelector('#sum-subtotal').textContent = sums.unpriced > 0 ? 'بيتحدد عند التأكيد' : price(sums.subtotal);
-  doc.querySelector('#sum-delivery').textContent = sums.deliveryKnown ? price(sums.delivery) : 'بيتحدد عند التأكيد';
-  // لو كل الأصناف مسعّرة والتوصيل مش متحدد: بنعرض مجموع الأصناف + «التوصيل» بدل ما نخفي الإجمالي كله.
-  doc.querySelector('#sum-total').textContent = sums.known
-    ? price(sums.total)
-    : (sums.unpriced === 0 ? `${price(sums.subtotal)} + التوصيل` : 'عند التأكيد');
+  doc.querySelector('#sum-subtotal').textContent = texts.subtotal;
+  doc.querySelector('#sum-delivery').textContent = texts.delivery;
+  doc.querySelector('#sum-total').textContent = texts.total;
   noteUnpriced(doc, sums.unpriced, '#cart-body .summary');
   renderBadges(doc, storage);
   return lines.length;

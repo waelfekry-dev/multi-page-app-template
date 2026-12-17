@@ -3,12 +3,7 @@ import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hid
 import { applySheetData, liveSettings, prepareData } from '../data/live.js';
 import { renderOutboxList } from './outbox-view.js';
 
-const STATUS = {
-  new: { label: 'جديد', cls: 'ok' },
-  preparing: { label: 'قيد التجهيز', cls: 'ok' },
-  delivering: { label: 'في الطريق', cls: 'ok' },
-  delivered: { label: 'تم التسليم', cls: 'ok' },
-};
+import { orderStatus } from '../data/order-status.js';
 
 export function renderOrders(env = {}) {
   const doc = env.document ?? globalThis.document;
@@ -64,7 +59,7 @@ export function renderOrders(env = {}) {
   if (empty) empty.hidden = true;
 
   orders.forEach((order) => {
-    const status = STATUS[order.status] || STATUS.new;
+    const status = orderStatus(order.status);
     const row = doc.createElement('a');
     row.className = 'list-row';
     row.href = `order.html?id=${order.id}`;
@@ -74,7 +69,7 @@ export function renderOrders(env = {}) {
     row.innerHTML = [
       `<span class="cat-ico">${icon('box')}</span>`,
       `<span class="grow"><span class="title">${escapeHtml(order.id)}</span><span class="muted small" style="display:block">${itemsCountLabel(order.items.length)} · ${order.total === null || order.total === undefined || order.priceOnConfirm ? 'السعر عند التأكيد' : price(order.total)}</span></span>`,
-      `<span class="pill ${status.cls}">${status.label}</span>`,
+      `<span class="pill ${status.cls}">${status.listLabel || status.label}</span>`,
     ].join('');
     list.appendChild(row);
   });

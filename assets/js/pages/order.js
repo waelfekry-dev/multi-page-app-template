@@ -3,12 +3,7 @@ import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hid
 import { prepareData } from '../data/live.js';
 import { PAYMENT_LABELS } from './checkout.js';
 
-const STEPS = [
-  { key: 'new', label: 'تم استلام الطلب' },
-  { key: 'preparing', label: 'قيد التجهيز' },
-  { key: 'delivering', label: 'في الطريق' },
-  { key: 'delivered', label: 'تم التسليم' },
-];
+import { ORDER_STEPS, orderStatus } from '../data/order-status.js';
 
 // لينك واتساب للمندوب: 01xxxxxxxxx يتحول لصيغة دولية من غير أي نص جاهز.
 export function whatsappHref(phone) {
@@ -54,9 +49,10 @@ export function renderOrder(env = {}) {
   }
 
   const courierPhone = String(order.courierPhone || order.driverPhone || '').replace(/[^0-9+]/g, '');
-  const activeIndex = Math.max(0, STEPS.findIndex((step) => step.key === order.status));
+  const status = orderStatus(order.status);
+  const activeIndex = ORDER_STEPS.findIndex((step) => step.key === status.key);
   box.innerHTML = [
-    `<div class="row-between"><h2>${escapeHtml(order.id)}</h2><span class="pill ok">${STEPS[activeIndex].label}</span></div>`,
+    `<div class="row-between"><h2>${escapeHtml(order.id)}</h2><span class="pill ${status.cls}">${status.label}</span></div>`,
     '<div class="summary" style="margin-top:14px">',
     ...order.items.map((item) => `<div class="line"><span>${escapeHtml(item.name)} × ${escapeHtml(qtyLabel(item.qty, item.unit))}</span><span>${Number(item.price) > 0 ? price(item.price * item.qty) : 'عند الطلب'}</span></div>`),
     `<div class="line"><span>التوصيل</span><span>${order.deliveryKnown === false || !(Number(order.delivery) > 0) ? 'بيتحدد عند التأكيد' : price(order.delivery)}</span></div>`,
@@ -68,13 +64,15 @@ export function renderOrder(env = {}) {
     `<div class="line"><span>العنوان</span><span>${escapeHtml(order.address.address)}</span></div>`,
     `<div class="line"><span>الدفع</span><span>${escapeHtml(PAYMENT_LABELS[order.payment] || order.payment || '')}</span></div>`,
     '</div>',
-    '<div class="timeline" style="margin-top:18px">',
-    ...STEPS.map((step, index) => {
-      const state = index < activeIndex ? 'done' : index === activeIndex ? 'now' : '';
-      return `<div class="step ${state}"><span class="bul"></span><div><div class="strong">${step.label}</div><div class="muted small">${index <= activeIndex ? 'تم' : 'في الانتظار'}</div></div></div>`;
-    }),
-    '</div>',
-    courierPhone ? [
+    ...(activeIndex >= 0 ? [
+      '<div class="timeline" style="margin-top:18px">',
+      ...ORDER_STEPS.map((step, index) => {
+        const state = index < activeIndex ? 'done' : index === activeIndex ? 'now' : '';
+        return `<div class="step ${state}"><span class="bul"></span><div><div class="strong">${step.label}</div><div class="muted small">${index <= activeIndex ? 'تم' : 'في الانتظار'}</div></div></div>`;
+      }),
+      '</div>',
+    ] : []),
+    courierPhone && status.key !== 'cancelled' ? [
       '<div class="summary courier-block" id="order-courier" style="margin-top:14px">',
       '<div class="strong">مندوب التوصيل</div>',
       order.courierName ? `<div class="line"><span>الاسم</span><span>${escapeHtml(order.courierName)}</span></div>` : '',

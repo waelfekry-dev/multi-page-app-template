@@ -1,7 +1,7 @@
 import { EGYPT_PHONE, readSession, readDelivery, writeDelivery } from '../store.js';
 import { boot, emptyState, escapeHtml, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
-import { cartLines, totals, deliveryFee } from './cart.js';
+import { cartLines, totals, deliveryFee, summaryText } from './cart.js';
 import { PAY_METHODS, PAYMENT_STORAGE_KEY, payMethodFrom, rememberPayment } from './pay-shared.js';
 
 export const PAYMENT_LABELS = { cod: 'الدفع عند الاستلام', vodafone: 'فودافون كاش', instapay: 'انستا باي', card: 'بطاقة', wallet: 'محفظة إلكترونية' };
@@ -83,10 +83,19 @@ export function renderCheckout(env = {}) {
     itemsBox.innerHTML = lines.map((line) => `<div class="row-between"><span>${escapeHtml(line.item.name)} × ${line.item.unit === 'كيلو' ? qtyLabel(line.qty, 'كيلو') : line.qty}</span><span>${line.priced ? price(line.total) : 'السعر عند الطلب'}</span></div>`).join('');
   }
   const money = totals(storage);
+  const texts = summaryText(money);
   const set = (id, value) => { const el = doc.querySelector(id); if (el) el.textContent = value; };
-  set('#sum-subtotal', money.unpriced > 0 ? 'بيتحدد عند التأكيد' : price(money.subtotal));
-  set('#sum-delivery', money.deliveryKnown ? price(money.delivery) : 'بيتحدد عند التأكيد');
-  set('#sum-total', money.known ? price(money.subtotal + money.delivery) : 'عند التأكيد');
+  const discountRow = doc.querySelector('#sum-discount');
+  if (discountRow) {
+    discountRow.hidden = !(money.discount > 0);
+    const label = discountRow.querySelector('span:first-child');
+    if (label) label.textContent = money.offerNames.length ? `الخصم (${money.offerNames.join('، ')})` : 'الخصم';
+    const valueBox = discountRow.querySelector('span:last-child');
+    if (valueBox) valueBox.textContent = texts.discount;
+  }
+  set('#sum-subtotal', texts.subtotal);
+  set('#sum-delivery', texts.delivery);
+  set('#sum-total', texts.total);
 
   // العنوان المحفوظ في الحساب بيظهر هنا للتأكيد قبل الطلب.
   const address = readDelivery(storage);

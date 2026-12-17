@@ -47,6 +47,7 @@
     "assets/js/data/live.js",
     "assets/js/data/net.js",
     "assets/js/data/notifications.js",
+    "assets/js/data/order-status.js",
     "assets/js/data/offers.js",
     "assets/js/data/outbox.js",
     "assets/js/data/push.js",
