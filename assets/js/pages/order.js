@@ -156,16 +156,19 @@ export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
-  // الهيكل بيظهر قبل أي تحميل: الصفحة ما تبقاش فاضية ٤-٥ ثواني.
+  // الهيكل بيظهر قبل أي تحميل، ويفضل ظاهر لحد ما الطلب نفسه يرسم:
+  // قبل كده كان بيتشال قبل ما نسأل الخدمة، فالصفحة كانت تبقى فاضية ٤-٥ ثواني.
   const skeleton = doc.querySelector('#order-skeleton');
   showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
-  await prepareData(env);
   boot(doc, storage, 'order');
-  showSkeleton(doc, skeleton, { cards: 1, lines: 2 });
+  const id = env.search !== undefined ? readId(env.search) : readId(globalThis.location ? globalThis.location.search : '');
+  // الكتالوج والطلب بيتحمّلوا مع بعض بدل ما نستنى واحد ورا التاني.
+  const orderRequest = env.loadOrder
+    ? env.loadOrder(id)
+    : (env.token !== undefined ? Promise.resolve(null) : loadCustomerOrder(storage, id, { fetchImpl: env.fetchImpl }));
+  const [, remote] = await Promise.all([prepareData(env).catch(() => {}), orderRequest]);
   await load();
   hideSkeleton(skeleton);
-  const id = env.search !== undefined ? readId(env.search) : readId(globalThis.location ? globalThis.location.search : '');
-  const remote = env.loadOrder ? await env.loadOrder(id) : (env.token !== undefined ? null : await loadCustomerOrder(storage, id, { fetchImpl: env.fetchImpl }));
   if (remote && remote.sessionExpired) {
     signOut(storage);
     writeSessionToken(storage, '');

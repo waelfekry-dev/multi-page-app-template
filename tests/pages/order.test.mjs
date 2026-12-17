@@ -160,3 +160,22 @@ test('لو الخدمة رفضت أو النت قطع: رسالة عربية و�
   assert.match(document.querySelector('#order-deliver-note').textContent, /جرّب تاني/);
   assert.equal(readOrders(storage)[0].status, 'delivering', 'الحالة زي ما هي');
 });
+
+test('صفحة الطلب: الهيكل بيفضل ظاهر لحد ما الطلب يرسم (مش صفحة فاضية)', async () => {
+  const { document, storage } = loadPage('order.html');
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  const running = init({
+    document,
+    storage,
+    load: noLoad,
+    search: '?id=R-WAIT1',
+    loadOrder: () => pending,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const skeleton = document.querySelector('#order-skeleton');
+  assert.equal(skeleton.hidden, false, 'الهيكل ظاهر والطلب لسه بيتحمّل');
+  release({ ok: true, order: { id: 'R-WAIT1', code: 'ROS#0777', status: 'new', items: [], subtotal: 10, delivery: 30, total: 40, address: { name: 'عميل', phone: '01000000000', city: 'الطويله', address: 'شارع' } } });
+  await running;
+  assert.equal(skeleton.hidden, true, 'الهيكل بيتشال بعد ما الطلب يظهر');
+});
