@@ -1582,6 +1582,8 @@ var HEADER_PARTICLES = ['rain', 'snow', 'leaves', 'petals', 'fireworks', 'balloo
 var HEADER_PARTICLES_DENSITY = ['low', 'medium', 'high'];
 var HEADER_KEYS = ['header_line1', 'header_line2', 'header_line3', 'header_line4', 'header_line5',
   // نصوص الهيدر الحرة: المالك بيضيف أي عدد، وكل نص بإعداداته (JSON string).
+  // كانفس محرر الهيدر الحر: نص JSON بيتحفظ زي ما هو (من غير تحقق ولا معالجة).
+  'header_canvas',
   'header_texts', 'header_font', 'header_size',
   'header_size2', 'header_size3', 'header_size4', 'header_size5', 'header_v_offset',
   'header_line1_color', 'header_line2_color', 'header_line3_color', 'header_line4_color', 'header_line5_color',
@@ -1902,6 +1904,8 @@ function headerValues_(params) {
     if (fieldKey === 'header_updated') continue;
     var rawValue = params[fieldKey];
     if (rawValue === undefined || rawValue === null || String(rawValue).trim() === '') values[fieldKey] = '';
+    // أي حقل في القايمة مش مذكور فوق صراحة (زي header_canvas) بيتحفظ زي ما هو.
+    else if (values[fieldKey] === undefined) values[fieldKey] = String(rawValue);
   }
   values.__warnings = warnings;
   return values;
@@ -2472,7 +2476,9 @@ function orderDeliver(params) {
     if (current !== 'delivering') {
       return { ok: false, code: 'not_on_the_way', error: 'الطلب لسه ما خرجش للتوصيل. استنى لما المحل يحوّله «في الطريق».' };
     }
-    for (var i = 0; i < rowsAt.length; i += 1) tab.getRange(rowsAt[i], map.status + 1).setValue('تم التسليم');
+    // قيمة واحدة ثابتة في الشيت: 'delivered'. القراءة بتفهم «تم التسليم» و«delivered»
+    // وكل المرادفات، لكن اللي بيتكتب دايمًا القيمة الإنجليزية الواحدة.
+    for (var i = 0; i < rowsAt.length; i += 1) tab.getRange(rowsAt[i], map.status + 1).setValue('delivered');
     SpreadsheetApp.flush();
     return { ok: true, id: id, code: orderCode || id, status: 'delivered' };
   } catch (err) {

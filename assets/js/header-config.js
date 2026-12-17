@@ -547,10 +547,15 @@ export function normalizeHeader(raw = {}) {
   // الكارت بيتفعّل لو فيه نص أو صورة خلفية: المالك ممكن يسيبه بانر لوحده من غير أي سطر.
   const hasText = Boolean(line1 || line2 || line3 || line4 || line5 || texts.length);
   const hasBackground = Boolean(safeImageUrl(read('header_bg_image', 'bgImage')) || safeMediaUrl(read('header_bg_media', 'bgMedia')));
+  // كانفس المحرر الحر: نص JSON بيتحفظ زي ما هو من الخدمة. لو موجود وسليم، هو الأساس في الرسم.
+  const canvasRaw = read('header_canvas', 'canvas');
+  const canvas = typeof canvasRaw === 'string' ? canvasRaw : (canvasRaw == null ? '' : JSON.stringify(canvasRaw));
+  const hasCanvas = Boolean(canvas && canvas.trim());
   const direction = String(read('header_direction', 'direction') || '').trim().toLowerCase();
   const align = String(read('header_align', 'align') || '').trim().toLowerCase();
   return {
-    enabled: hasText || hasBackground,
+    enabled: hasText || hasBackground || hasCanvas,
+    canvas: canvas || '',
     texts,
     line1,
     line2,

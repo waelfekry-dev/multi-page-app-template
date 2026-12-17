@@ -1108,6 +1108,12 @@ html.viewer-open body {
 .store-line--festive::before { content: ''; position: absolute; inset: 4px; border-radius: 14px;
   border: 1px solid rgba(255, 211, 106, .18); pointer-events: none; }
 .store-line--festive .store-desc { color: #dbe4ff; }
+.hdr-canvas { position: relative; width: 100%; aspect-ratio: 1.954; border-radius: 18px; overflow: hidden;
+  container-type: inline-size; margin: 0 0 12px; box-shadow: 0 10px 24px rgba(0, 0, 0, .18); }
+.hdr-canvas-layer { position: absolute; display: block; }
+.hdr-canvas-text { white-space: pre-wrap; word-break: break-word; }
+.hdr-canvas-img { object-fit: contain; }
+
 .brand-spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, #fff 0%, rgba(255, 211, 106, .9) 45%, rgba(255, 211, 106, 0) 70%);
   animation: brandTwinkle 3s ease-in-out infinite; }

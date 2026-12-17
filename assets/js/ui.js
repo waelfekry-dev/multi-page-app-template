@@ -178,13 +178,13 @@ export function renderBadges(doc, storage) {
   const cart = doc.querySelector('[data-cart-badge]');
   const count = cartCount(storage);
   if (cart) {
-    cart.textContent = String(count);
+    cart.textContent = toArabicDigits(count);
     cart.hidden = count === 0;
   }
   const fav = doc.querySelector('[data-fav-badge]');
   const favs = favoriteCount(storage);
   if (fav) {
-    fav.textContent = String(favs);
+    fav.textContent = toArabicDigits(favs);
     fav.hidden = favs === 0;
   }
   const bell = doc.querySelector('[data-notif-badge]');

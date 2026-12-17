@@ -1,11 +1,13 @@
 import { usersApiEnabled, loginRequest, signupRequest, setPasswordRequest, myOrdersRequest, myNotificationsRequest, orderGetRequest } from './data/users-api.js';
 import { sheetOrders } from './data/live.js';
 import { findItem } from './data/catalog.js';
+import { currentAccount, ownsData, GUEST } from './data/account-scope.js';
 // حالة التطبيق: السلة، المفضلة، الإعدادات، الجلسة، الطلبات، الإشعارات.
 // كلها محفوظة في تخزين المتصفح المحلي، ولا تُرسل إلى أي مكان.
 const KEYS = {
   users: 'demo-app:users',
   cart: 'demo-app:cart',
+  cartOwner: 'demo-app:cart-owner',
   favorites: 'demo-app:favorites',
   settings: 'demo-app:settings',
   settingsDraft: 'demo-app:settings-draft',
@@ -31,14 +33,39 @@ function writeJson(storage, key, value) {
 }
 
 /* ===== السلة ===== */
+function readCartOwner(storage) {
+  try { return String(storage.getItem(KEYS.cartOwner) || ''); } catch (error) { return ''; }
+}
+
+function stampCartOwner(storage, account) {
+  try {
+    if (!account || account === GUEST) storage.removeItem(KEYS.cartOwner);
+    else storage.setItem(KEYS.cartOwner, account);
+  } catch (error) { /* تجاهل */ }
+}
+
 export function readCart(storage) {
+  const account = currentAccount(storage);
+  const owner = readCartOwner(storage);
+  // سلة حساب تاني على نفس الجهاز: ما بتتعرضش خالص.
+  if (owner && !ownsData(owner, account) && owner !== GUEST) {
+    // حساب حقيقي مكان حساب حقيقي: السلة القديمة بتتشال خلاص.
+    if (account !== GUEST) {
+      try { storage.removeItem(KEYS.cart); } catch (error) { /* تجاهل */ }
+      stampCartOwner(storage, account);
+    }
+    return [];
+  }
   const cart = readJson(storage, KEYS.cart, []);
   if (!Array.isArray(cart)) return [];
+  // سلة الضيف بتتحوّل لحساب أول ما يسجل، عشان ما يخسرهاش.
+  if (account !== GUEST && owner !== account && cart.length) stampCartOwner(storage, account);
   return cart.filter((line) => line && typeof line.id === 'string' && Number.isFinite(line.qty) && line.qty > 0);
 }
 
 export function writeCart(storage, lines) {
   writeJson(storage, KEYS.cart, lines);
+  stampCartOwner(storage, currentAccount(storage));
   return lines;
 }
 
@@ -189,6 +216,9 @@ export function readSession(storage) {
 
 export function signIn(storage, { phone, role = 'customer', name = 'مستخدم' }) {
   const safeRole = ROLES.includes(role) ? role : 'customer';
+  const previous = readSession(storage);
+  // جهاز مستعمل: أي بيانات إتمام طلب أو منطقة توصيل من حساب تاني بتتفضّى فورًا.
+  if (previous && String(previous.phone) !== String(phone)) clearDeliveryData(storage);
   const session = { phone, name, role: safeRole };
   writeJson(storage, KEYS.session, session);
   return session;
@@ -475,6 +505,12 @@ export function readDelivery(storage) {
   const stored = readJson(storage, KEYS.delivery, {});
   const session = readSession(storage);
   const text = (value) => (typeof value === 'string' ? value.trim() : '');
+  // بيانات الحساب القديم على نفس الجهاز: ممنوع تظهر لحساب تاني.
+  const owner = text(stored.account);
+  const fresh = ownsData(owner, currentAccount(storage));
+  if (!fresh) {
+    return { name: session ? session.name : '', phone: session ? session.phone : '', city: '', address: '' };
+  }
   return {
     name: text(stored.name) || (session ? session.name : ''),
     phone: text(stored.phone) || (session ? session.phone : ''),
@@ -537,7 +573,7 @@ export function writeDelivery(storage, patch = {}) {
     city: typeof patch.city === 'string' ? patch.city.trim() : current.city,
     address: typeof patch.address === 'string' ? patch.address.trim() : current.address,
   };
-  writeJson(storage, KEYS.delivery, next);
+  writeJson(storage, KEYS.delivery, { ...next, account: currentAccount(storage) });
   // أي تعديل في بيانات التوصيل يلغي تأكيد العنوان القديم.
   try { storage.removeItem('demo-app:address-confirmed'); } catch { /* تجاهل */ }
   return next;

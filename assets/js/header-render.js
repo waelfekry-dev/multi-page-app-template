@@ -398,6 +398,10 @@ function fitCardToBanner(doc, config, box) {
 // كارت الهيدر: السطر الأول (اسم المتجر) بكلمات ملوّنة، وتحته السطر التاني.
 export function renderHeaderCard(doc, rawConfig = {}) {
   const config = normalizeHeader(rawConfig);
+  // كانفس المحرر الحر أولًا: لو الحقل موجود وسليم هو اللي بيترسم، ولو مش سليم
+  // (أو المتجر لسه مش عارف حقل جديد) بنكمل بالطريقة القديمة زي ما هي.
+  const canvas = parseHeaderCanvas(config.canvas || rawConfig);
+  if (canvas) return renderCanvasCard(doc, canvas);
   const box = doc.createElement('div');
   box.id = 'store-line';
   box.className = 'store-line store-line--festive hdr';
@@ -588,3 +592,147 @@ export function renderHeaderCard(doc, rawConfig = {}) {
 }
 
 export { HEADER_DEFAULTS };
+
+/* ===== كانفس الهيدر الحر =====
+   المالك بيرتّب العناصر في محرر كانفس (تطبيق المالك)، وبيتخزن JSON في حقل
+   header_canvas. القواعد: كانفس نسبة 1.954 ومرجع عرض ٣٩٠، والمواضع نسب 0..1،
+   والقياسات بتتحوّل لمقاس الكارت الحقيقي في المتصفح بـcqw. لو الحقل فاضي أو
+   مش سليم، الرسم بيرجع للطريقة القديمة بالحرف — الكارت ما يبوظش أبدًا. */
+
+const CANVAS_RATIO = 1.954;
+const CANVAS_REF_WIDTH = 390;
+const HEX_RE = /^#[0-9a-f]{6}$/i;
+
+function canvasColor(value, fallback = '') {
+  const text = String(value == null ? '' : value).trim();
+  return HEX_RE.test(text) ? text : fallback;
+}
+
+function canvasNum(value, fallback) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+// قراءة حقل الكانفس: بترجع null لو مش موجود أو مش JSON سليم.
+export function parseHeaderCanvas(raw) {
+  let value = raw;
+  if (value && typeof value === 'object' && !Array.isArray(value) && 'header_canvas' in value) {
+    value = value.header_canvas;
+  }
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (!text) return null;
+    try { value = JSON.parse(text); } catch (error) { return null; }
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  if (!Array.isArray(value.layers)) return null;
+  const layers = value.layers.filter((layer) => layer && typeof layer === 'object'
+    && (layer.kind === 'text' || layer.kind === 'image'));
+  if (!layers.length) return null;
+  return { bg: value.bg && typeof value.bg === 'object' ? value.bg : {}, layers };
+}
+
+function canvasBackground(bg = {}) {
+  const kind = String(bg.kind || 'solid').toLowerCase();
+  if (kind === 'image') {
+    const url = String(bg.url || '').trim();
+    return url ? { backgroundImage: `url("${url.replace(/"/g, '%22')}")`, backgroundSize: 'cover', backgroundPosition: 'center' } : {};
+  }
+  if (kind === 'gradient') {
+    const from = canvasColor(bg.from, '#f7c6da');
+    const to = canvasColor(bg.to, '#e07aa6');
+    const dir = String(bg.dir || 'v').toLowerCase();
+    const line = dir === 'h' ? '90deg' : (dir === 'd' ? '135deg' : '180deg');
+    return { backgroundImage: `linear-gradient(${line}, ${from} 0%, ${to} 100%)` };
+  }
+  return { backgroundColor: canvasColor(bg.color, '#0b1f3a') };
+}
+
+function canvasTextShadow(layer) {
+  const shadows = [];
+  if (layer.glow) {
+    const glow = canvasColor(layer.glowColor, '#ffd36a');
+    shadows.push(`0 0 10px ${glow}`, `0 0 22px ${glow}`);
+  }
+  if (layer.shadow) {
+    const color = canvasColor(layer.shadowColor, '#000000');
+    const opacity = Math.min(1, Math.max(0, canvasNum(layer.shadowOpacity, 0.6)));
+    const dist = Math.max(0, canvasNum(layer.shadowDist, 6));
+    const rgba = `rgba(${parseInt(color.slice(1, 3), 16)}, ${parseInt(color.slice(3, 5), 16)}, ${parseInt(color.slice(5, 7), 16)}, ${opacity})`;
+    shadows.push(`${dist}px ${dist}px ${dist * 2}px ${rgba}`);
+  }
+  return shadows.join(', ');
+}
+
+function canvasLayerStyle(layer) {
+  const x = canvasNum(layer.x, 0.5);
+  const y = canvasNum(layer.y, 0.5);
+  const w = Math.max(0.02, canvasNum(layer.w, 0.5));
+  const rot = Math.max(-180, Math.min(180, canvasNum(layer.rot, 0)));
+  const opacity = Math.min(1, Math.max(0, canvasNum(layer.opacity, 1)));
+  const flips = [];
+  if (layer.flipX) flips.push('scaleX(-1)');
+  if (layer.flipY) flips.push('scaleY(-1)');
+  const transform = [`translate(-50%, -50%)`, `rotate(${rot}deg)`, ...flips].join(' ');
+  return {
+    left: `${x * 100}%`,
+    top: `${y * 100}%`,
+    width: `${w * 100}%`,
+    transform,
+    opacity: String(opacity),
+    zIndex: String(canvasNum(layer.z, 1)),
+  };
+}
+
+// عنصر واحد من الكانفس (نص أو صورة).
+export function canvasLayer(doc, layer) {
+  const style = canvasLayerStyle(layer);
+  if (layer.kind === 'image') {
+    const url = String(layer.url || '').trim();
+    if (!url) return null;
+    const img = doc.createElement('img');
+    img.className = 'hdr-canvas-layer hdr-canvas-img';
+    img.src = url;
+    img.alt = '';
+    img.setAttribute('referrerpolicy', 'no-referrer');
+    img.setAttribute('decoding', 'async');
+    Object.assign(img.style, style, { height: 'auto' });
+    return img;
+  }
+  const text = String(layer.text == null ? '' : layer.text);
+  if (!text.trim()) return null;
+  const span = doc.createElement('span');
+  span.className = 'hdr-canvas-layer hdr-canvas-text';
+  span.textContent = text;
+  const font = headerFont(layer.font);
+  const size = Math.max(6, Math.min(200, canvasNum(layer.size, 32)));
+  const align = ['right', 'center', 'left'].includes(String(layer.align || '')) ? String(layer.align) : 'center';
+  Object.assign(span.style, style, {
+    fontFamily: `"${font.family}", "Noto Sans Arabic", system-ui, sans-serif`,
+    fontWeight: layer.bold ? '800' : '400',
+    fontStyle: layer.italic ? 'italic' : 'normal',
+    textDecoration: [layer.underline ? 'underline' : '', layer.strike ? 'line-through' : ''].filter(Boolean).join(' ') || 'none',
+    textAlign: align,
+    color: canvasColor(layer.color, '#ffffff'),
+    // المقاس بالبكسل على مرجع ٣٩٠، وبيتحوّل لمقاس الكارت الفعلي بوحدات حاوية الكانفس.
+    fontSize: `calc(100cqw * ${(size / CANVAS_REF_WIDTH).toFixed(5)})`,
+    lineHeight: '1.25',
+  });
+  const shadow = canvasTextShadow(layer);
+  if (shadow) span.style.textShadow = shadow;
+  return span;
+}
+
+// كارت الهيدر من الكانفس.
+export function renderCanvasCard(doc, canvas) {
+  const box = doc.createElement('div');
+  box.id = 'store-line';
+  box.className = 'store-line hdr hdr-canvas';
+  Object.assign(box.style, canvasBackground(canvas.bg));
+  const layers = canvas.layers.slice().sort((a, b) => canvasNum(a.z, 1) - canvasNum(b.z, 1));
+  layers.forEach((layer) => {
+    const node = canvasLayer(doc, layer);
+    if (node) box.appendChild(node);
+  });
+  return box;
+}

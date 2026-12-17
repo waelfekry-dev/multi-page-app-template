@@ -1716,7 +1716,8 @@ test('تم التسليم بيشتغل لما الحالة «في الطريق»
   assert.equal(done.ok, true, done.error);
   assert.equal(done.status, 'delivered');
   const [row] = ordersRows(service);
-  assert.equal(row['الحالة'], 'تم التسليم');
+  // قيمة واحدة ثابتة في الشيت مهما كان مصدر التغيير.
+  assert.equal(row['الحالة'], 'delivered');
   const again = service.run('orderDeliver', { token, id: 'R-DLV00002' });
   assert.equal(again.ok, true);
   assert.equal(again.already, true);
@@ -1731,6 +1732,21 @@ test('طلب حد تاني ما ينفعش يتسلم من حسابي', () => {
   const wrong = service.run('orderDeliver', { token: other, id: 'R-DLV00003' });
   assert.equal(wrong.ok, false);
   assert.equal(wrong.code, 'notfound');
+});
+
+test('header_canvas بيترجع زي ما اتحفظ بالحرف', () => {
+  const service = serviceWith();
+  const owner = tokenFor(service, OWNER, 'owner1234');
+  const payload = JSON.stringify({
+    v: 1,
+    bg: { kind: 'gradient', color: '#0b1f3a', from: '#f7c6da', to: '#e07aa6', dir: 'v', url: '' },
+    layers: [{ id: 't1', kind: 'text', z: 1, x: 0.5, y: 0.22, w: 0.9, rot: 0, text: 'حلويات روز ميت الديبه', font: 'lalezar', size: 44, color: '#39ff14', glow: true, glowColor: '#39ff14' }],
+  });
+  const saved = service.run('headerSave', { token: owner, header_canvas: payload });
+  assert.equal(saved.ok, true, saved.error);
+  assert.deepEqual(saved.changed || [], []);
+  const read = service.run('headerGet').header;
+  assert.equal(read.header_canvas, payload);
 });
 
 test('header_texts بيرجع من header.get زي ما المالك حفظه', () => {

@@ -2,6 +2,8 @@
 // الليستة بتيجي من الخدمة (تبويب «مناطق التوصيل» في الشيت)، والسعر بيتحسب منها.
 // لحد ما العقد النهائي يوصل، القراءة متسامحة مع أسماء الحقول المتوقعة،
 // ولو مفيش مناطق مفعّلة مفيش سعر خالص — «التوصيل يتحدد بالتليفون».
+import { currentAccount, ownsData } from './account-scope.js';
+
 export const AREA_KEY = 'demo-app:delivery-area';
 
 const num = (value) => {
@@ -49,6 +51,8 @@ export function readChosenArea(storage) {
     const parsed = JSON.parse(target.getItem(AREA_KEY) || 'null');
     const name = parsed && String(parsed.name || '').trim();
     if (!name) return null;
+    // منطقة اختارها حساب تاني على نفس الجهاز: ما بتتحسبش، والعميل يختار من الأول.
+    if (!ownsData(parsed && parsed.account, currentAccount(target))) return null;
     return { name };
   } catch (error) {
     return null;
@@ -61,7 +65,7 @@ export function chooseArea(storage, name) {
   if (!target || typeof target.setItem !== 'function') return null;
   try {
     if (!text) { target.removeItem(AREA_KEY); return null; }
-    target.setItem(AREA_KEY, JSON.stringify({ name: text }));
+    target.setItem(AREA_KEY, JSON.stringify({ name: text, account: currentAccount(target) }));
     return { name: text };
   } catch (error) {
     return null;

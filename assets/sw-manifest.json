@@ -1,5 +1,5 @@
 {
-  "version": "2.0.47-54",
+  "version": "2.0.48-55",
   "files": [
     "index.html",
     "about.html",
@@ -41,6 +41,7 @@
     "visa.html",
     "vodafone-cash.html",
     "assets/js/config.js",
+    "assets/js/data/account-scope.js",
     "assets/js/data/areas.js",
     "assets/js/data/availability.js",
     "assets/js/data/catalog.js",
