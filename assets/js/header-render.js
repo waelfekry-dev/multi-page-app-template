@@ -338,6 +338,9 @@ function customStickerLayer(doc, config) {
     img.alt = '';
     img.setAttribute('referrerpolicy', 'no-referrer');
     img.setAttribute('decoding', 'async');
+    // لو المصدر المباشر فشل لأي سبب، بنرجع للينك الأصلي بدل ما تظهر صورة مكسورة.
+    const original = String(layer.url || '').trim();
+    if (original && original !== url) img.onerror = () => { img.onerror = null; img.src = original; };
     img.setAttribute('loading', 'lazy');
     const [left, top] = CUSTOM_STICKER_POSITIONS[index % CUSTOM_STICKER_POSITIONS.length];
     img.setAttribute('style', `left:${left}%;top:${top}%;width:${size}px;height:${size}px;animation-delay:${index * 0.5}s`);
@@ -664,6 +667,15 @@ function canvasTextShadow(layer) {
   return shadows.join(', ');
 }
 
+// صور الهيدر: لينك درايف بيتحوّل للرابط المباشر على lh3 (المسموح في CSP)،
+// عشان الصورة ما تعتمدش على تحويل من drive.google.com جوه الصفحة.
+export function canvasImageUrl(url) {
+  const raw = String(url == null ? '' : url).trim();
+  const match = raw.match(/drive\.google\.com\/(?:thumbnail\?id=|file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([A-Za-z0-9_-]{10,})/i);
+  if (match) return `https://lh3.googleusercontent.com/d/${match[1]}=w1200`;
+  return raw;
+}
+
 function canvasLayerStyle(layer) {
   const x = canvasNum(layer.x, 0.5);
   const y = canvasNum(layer.y, 0.5);
@@ -688,7 +700,7 @@ function canvasLayerStyle(layer) {
 export function canvasLayer(doc, layer) {
   const style = canvasLayerStyle(layer);
   if (layer.kind === 'image') {
-    const url = String(layer.url || '').trim();
+    const url = canvasImageUrl(layer.url);
     if (!url) return null;
     const img = doc.createElement('img');
     img.className = 'hdr-canvas-layer hdr-canvas-img';
