@@ -79,6 +79,8 @@ export function totals(storage) {
   const fee = deliveryFee(storage);
   const deliveryKnown = fee !== null;
   const delivery = lines.length && deliveryKnown ? fee : 0;
+  // فيه مناطق مفعّلة والعميل لسه ما اختارش: ممنوع أي رقم توصيل وممنوع الطلب.
+  const areaNeeded = deliveryAreas().length > 0 && !deliveryKnown;
   return {
     subtotal,
     discount,
@@ -91,6 +93,7 @@ export function totals(storage) {
     total: subtotal + delivery,
     // الأصناف كلها مسعّرة؟ التوصيل لوحده ممكن يكون لسه ما اتظبطش.
     itemsKnown: unpriced === 0,
+    areaNeeded,
     // الإجمالي بيتكتب رقم بس لو السعر والتوصيل معروفين؛ غير كده «عند التأكيد».
     known: unpriced === 0 && deliveryKnown,
   };
@@ -103,11 +106,14 @@ export function summaryText(sums) {
   return {
     subtotal: sums.itemsKnown ? money(sums.before) : 'بيتحدد عند التأكيد',
     discount: sums.discount > 0 ? `- ${money(sums.discount)}` : '',
-    // مفيش مناطق توصيل مفعّلة أو العميل ما اختارش: مفيش رقم، والكلام واضح.
-    delivery: sums.deliveryKnown ? money(sums.delivery) : 'التوصيل يتحدد بالتليفون',
+    // فيه مناطق والعميل ما اختارش: «—» والإجمالي = المجموع بس.
+    // مفيش مناطق خالص: التوصيل يتحدد بالتليفون.
+    delivery: sums.deliveryKnown ? money(sums.delivery) : (sums.areaNeeded ? '—' : 'التوصيل يتحدد بالتليفون'),
     total: sums.known
       ? money(sums.total)
-      : (sums.itemsKnown ? `${money(sums.subtotal)} + التوصيل` : 'عند التأكيد'),
+      : (sums.itemsKnown
+        ? (sums.areaNeeded ? money(sums.subtotal) : `${money(sums.subtotal)} + التوصيل`)
+        : 'عند التأكيد'),
   };
 }
 
@@ -186,6 +192,7 @@ export function renderCart(env = {}) {
 
   renderAreaPicker(doc, storage, () => renderCart({ document: doc, storage }));
   const sums = totals(storage);
+  gateCheckout(doc, sums);
   const texts = summaryText(sums);
   // سطر الخصم: بيظهر لو فيه عرض ساري على أصناف السلة، وبيقول اسم العرض.
   const discountRow = doc.querySelector('#sum-discount');
@@ -203,6 +210,28 @@ export function renderCart(env = {}) {
   noteUnpriced(doc, sums.unpriced, '#cart-body .summary');
   renderBadges(doc, storage);
   return lines.length;
+}
+
+// زرار «إتمام الطلب» بيقفل لحد ما العميل يختار منطقته (لو فيه مناطق).
+export function gateCheckout(doc, sums) {
+  const cta = doc.querySelector('#checkout-cta');
+  if (!cta) return false;
+  const needed = Boolean(sums && sums.areaNeeded);
+  if (needed) {
+    cta.setAttribute('aria-disabled', 'true');
+    cta.dataset.areaNeeded = '1';
+    if (!cta.dataset.label) cta.dataset.label = cta.textContent || '';
+    cta.textContent = 'اختار منطقتك الأول';
+    cta.setAttribute('href', '#');
+    return true;
+  }
+  if (cta.dataset.areaNeeded) {
+    cta.removeAttribute('aria-disabled');
+    delete cta.dataset.areaNeeded;
+    cta.textContent = cta.dataset.label || 'إتمام الطلب';
+    cta.setAttribute('href', 'checkout.html');
+  }
+  return false;
 }
 
 // أصناف لسه من غير سعر في الشيت: بنقولها صريحة بدل ما نكتب 0.00.

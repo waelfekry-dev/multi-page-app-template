@@ -92,3 +92,61 @@ test('سعر المنطقة هو اللي بيدخل الطلب (مش سعر م�
   assert.equal(money.delivery, 15);
   assert.equal(money.total, 35);
 });
+
+/* ===== ممنوع توصيل قبل اختيار المنطقة ===== */
+
+test('مناطق موجودة والعميل ما اختارش: التوصيل «—» والإجمالي = المجموع وزرار الطلب مقفول', async () => {
+  applySheetData({
+    ...CATALOG,
+    areas: [{ area: 'ميت الديبة', price: 15 }, { area: 'خورشيد', price: 30 }],
+    settings: { delivery: 15 },
+  });
+  const { document, storage } = loadPage('cart.html');
+  addToCart(storage, 'k1', 2);
+  await initCart({ document, storage, load: noLoad });
+  const sums = totals(storage);
+  assert.equal(sums.deliveryKnown, false, 'مفيش سعر توصيل قبل الاختيار');
+  assert.equal(sums.areaNeeded, true, 'محتاج اختيار منطقة');
+  assert.equal(document.querySelector('#sum-delivery').textContent.trim(), '—');
+  assert.equal(document.querySelector('#sum-total').textContent.trim(), '20 ج.م');
+  const cta = document.querySelector('#checkout-cta');
+  assert.equal(cta.textContent.trim(), 'اختار منطقتك الأول');
+  assert.equal(cta.getAttribute('aria-disabled'), 'true');
+});
+
+test('بعد اختيار المنطقة: التوصيل بسعرها والإجمالي يتحدث والزرار يرجع', async () => {
+  applySheetData({
+    ...CATALOG,
+    areas: [{ area: 'ميت الديبة', price: 15 }, { area: 'خورشيد', price: 30 }],
+    settings: { delivery: 15 },
+  });
+  const { document, storage } = loadPage('cart.html');
+  addToCart(storage, 'k1', 2);
+  chooseArea(storage, 'خورشيد');
+  await initCart({ document, storage, load: noLoad });
+  const sums = totals(storage);
+  assert.equal(sums.deliveryKnown, true);
+  assert.equal(sums.areaNeeded, false);
+  assert.equal(document.querySelector('#sum-delivery').textContent.trim(), '30 ج.م');
+  assert.equal(document.querySelector('#sum-total').textContent.trim(), '50 ج.م');
+  const cta = document.querySelector('#checkout-cta');
+  assert.equal(cta.textContent.trim(), 'إتمام الطلب');
+  assert.equal(cta.getAttribute('href'), 'checkout.html');
+});
+
+test('من غير مناطق خالص: التوصيل يتحدد بالتليفون ومفيش قفل للزرار', async () => {
+  applySheetData({ ...CATALOG, areas: [], settings: {} });
+  const { document, storage } = loadPage('cart.html');
+  addToCart(storage, 'k1', 1);
+  await initCart({ document, storage, load: noLoad });
+  // مفيش مناطق: السعر القديم من الإعدادات (أو «التوصيل يتحدد بالتليفون» لو فاضي)، والزرار مفتوح.
+  assert.equal(document.querySelector('#checkout-cta').textContent.trim(), 'إتمام الطلب');
+  assert.equal(document.querySelector('#checkout-cta').hasAttribute('aria-disabled'), false);
+});
+
+test('الكتالوج بيمرر مناطق التوصيل للواجهة (mapCatalog)', async () => {
+  const { mapCatalog } = await import('../../assets/js/data/sheet.js');
+  const mapped = mapCatalog({ ok: true, data: { items: [], categories: [], areas: [{ area: 'خورشيد', price: 30 }] } });
+  assert.equal(mapped.areas.length, 1);
+  assert.equal(mapped.areas[0].area, 'خورشيد');
+});

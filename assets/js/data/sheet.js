@@ -578,7 +578,15 @@ export function catalogRows(payload) {
     ends: String(row.end || ''),
     status: String(row.status || ''),
   }));
-  return { categories, items, offers, ads, settings: catalogSettings(data.settings) };
+  return {
+    categories,
+    items,
+    offers,
+    ads,
+    settings: catalogSettings(data.settings),
+    // مناطق التوصيل: تتحفظ زي ما هي من الكتالوج، والتطبيع بيحصل في الواجهة.
+    areas: Array.isArray(data.areas) ? data.areas : [],
+  };
 }
 
 // إعدادات الـAPI: بنقبل المفاتيح اللي عليه دلوقتي وأي مفاتيح متجر تانية لو ظهرت بعدين.
@@ -614,6 +622,9 @@ export function mapCatalog(payload) {
     offers: mapOffers(rows.offers),
     ads: mapAds(rows.ads),
     settings: rows.settings,
+    // مناطق التوصيل بتيجي من نفس الكتالوج تحت مفتاح areas، ولازم تتعدى للواجهة
+    // وإلا قائمة المناطق تفضل فاضية والتوصيل يتحسب من سعر الإعدادات القديم.
+    areas: Array.isArray(rows.areas) ? rows.areas : [],
     orders: [],
   };
 }

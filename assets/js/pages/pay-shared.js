@@ -134,6 +134,11 @@ async function submitOrderOnce(env, method) {
     toast(doc, 'السلة فاضية');
     return { ok: false, reason: 'empty' };
   }
+  // فيه مناطق توصيل والعميل ما اختارش: مفيش طلب، ورسالة واضحة.
+  if (deliveryAreas().length && !deliveryFor(deliveryAreas(), storage).known) {
+    toast(doc, 'اختار منطقتك الأول');
+    return { ok: false, reason: 'area', error: 'اختار منطقتك الأول' };
+  }
   const money = orderTotals(storage);
   // مفيش طلب بإجمالي ٠ من غير موافقة صريحة إن السعر يتحدد مع المحل.
   if (money.unpriced > 0 && !readPriceAck(storage)) {
