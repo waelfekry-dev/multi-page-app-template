@@ -49,7 +49,9 @@ export function renderOrders(env = {}) {
   }
   const all = Array.isArray(env.orders) ? env.orders : readOrders(storage);
   // الطلب اللي اتسلّم بيختفي خالص من «طلباتي» — ده اللي وائل طلبه بالحرف.
-  const orders = all.filter((order) => String((order && order.status) || '') !== 'delivered');
+  // المقارنة بالحالة الموحّدة مش بالنص الإنجليزي: الشيت فيه «delivered» و«تم التسليم»
+  // و«تم التوصيل»، وكلها لازم تختفي. (كانت «تم التسليم» بتفضل ظاهرة للأبد.)
+  const orders = all.filter((order) => orderStatus(order && order.status).key !== 'delivered');
   const deliveredOnly = all.length > 0 && orders.length === 0;
   list.innerHTML = '';
   list.hidden = false;

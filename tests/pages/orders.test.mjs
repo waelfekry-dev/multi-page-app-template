@@ -58,3 +58,24 @@ test('«طلباتي»: لو كل الطلبات اتسلّمت تظهر رسا�
   renderOrders({ document, storage, orders: [{ id: 'R-B', code: 'ROS#0002', status: 'delivered', items: [{ id: 'p', qty: 1 }], total: 40 }] });
   assert.match(document.querySelector('#orders-empty').textContent, /اتسلمت/);
 });
+
+test('طلباتي: الطلب «تم التسليم» بالعربي بيختفي زي delivered بالظبط', async () => {
+  const { renderOrders } = await import('../../assets/js/pages/orders.js');
+  const { loadPage } = await import('../helpers/dom.mjs');
+  const { signIn } = await import('../../assets/js/store.js');
+  const { document, storage } = loadPage('orders.html');
+  signIn(storage, { phone: '01000000001', role: 'customer' });
+  const result = renderOrders({
+    document,
+    storage,
+    orders: [
+      { id: 'A1', status: 'delivered', items: [], total: 50 },
+      { id: 'A2', status: 'تم التسليم', items: [], total: 60 },
+      { id: 'A3', status: 'تم التوصيل', items: [], total: 70 },
+      { id: 'A4', status: 'قيد التجهيز', items: [], total: 80 },
+    ],
+  });
+  assert.equal(result.orders, 1, 'بس الطلب اللي لسه شغال');
+  assert.match(document.querySelector('#orders-list').textContent, /A4/);
+  assert.doesNotMatch(document.querySelector('#orders-list').textContent, /A1|A2|A3/);
+});
