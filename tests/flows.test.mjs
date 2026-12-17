@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage, click, noLoad, fillCheckout, flush, serviceReply } from './helpers/dom.mjs';
+import { chooseArea } from '../assets/js/data/areas.js';
 import { addUser, readCart, readFavorites, readOrders, readSession, signIn, writeDelivery, writeSessionToken } from '../assets/js/store.js';
 import { init as initItems } from '../assets/js/pages/items.js';
 import { init as initCart } from '../assets/js/pages/cart.js';
@@ -45,6 +46,8 @@ test('تدفق الشراء: إضافة من القائمة ← السلة ← �
   // تسجيل دخول + عنوان محفوظ قبل الشيك أوت
   signIn(cart.storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
   writeDelivery(cart.storage, { name: 'عميل', phone: '01000000001', city: 'ميت الديبة', address: 'بجوار المستشفى' });
+  // منطقة التوصيل بقت كتابة حرة وإجبارية
+  chooseArea(cart.storage, 'ميت الديبة بجوار المدرسة');
 
   const checkout = loadPage('checkout.html');
   carry(cart.storage, checkout.storage);

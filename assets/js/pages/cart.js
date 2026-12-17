@@ -2,16 +2,16 @@ import { CATEGORIES, NEUTRAL_CATEGORY, findCategory, findItem } from '../data/ca
 import { readCart, removeFromCart, readSession, setLineQty } from '../store.js';
 import { boot, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, safeImageUrl, showSkeleton, hideSkeleton, thumbStyle, toast, emptyState } from '../ui.js';
 import { deliveryAreas, deliveryAreasKnown, prepareData, storeInfo } from '../data/live.js';
-import { chooseArea, deliveryFor, readChosenArea } from '../data/areas.js';
+import { areaTextOk, chooseArea, deliveryFor, readChosenArea } from '../data/areas.js';
 
 // الاحتياطي لو «سعر التوصيل» مش متظبط في الإعدادات.
 export const DELIVERY = 25;
 
 export function deliveryFee(storage) {
-  // مناطق التوصيل هي المصدر الأول: السعر من المنطقة اللي العميل اختارها.
+  // العميل ممكن يختار منطقة محفوظة أو يكتب عنوانه بإيده.
   const areas = deliveryAreas();
   if (areas.length) {
-    const picked = deliveryFor(areas, storage);
+    const picked = deliveryFor(areas, storage, defaultDeliveryFee());
     return picked.known ? picked.price : null;
   }
   // المناطق لسه ما وصلتش (كاش قديم أو الكتالوج ما حمّلش): ممنوع رقم من عندنا،
@@ -22,24 +22,53 @@ export function deliveryFee(storage) {
   return Number.isFinite(fee) && fee > 0 ? fee : null;
 }
 
-// اختيار منطقة التوصيل: بيظهر بس لما يكون فيه مناطق مفعّلة من الخدمة.
+// سعر التوصيل الافتراضي لما العميل يكتب عنوانه بنفسه: من إعدادات المتجر،
+// ولو مش متظبط بنرجع لسعر التوصيل المعروف في التطبيق.
+export function defaultDeliveryFee() {
+  const fee = Number(storeInfo().delivery);
+  return Number.isFinite(fee) && fee > 0 ? fee : DELIVERY;
+}
+
+// اختيار منطقة التوصيل: خانة كتابة حرة، والقايمة المحفوظة اقتراحات تحت الخانة.
 export function renderAreaPicker(doc, storage, onChange) {
   const block = doc.querySelector('#area-block');
+  const input = doc.querySelector('#area-input');
   const select = doc.querySelector('#area-select');
-  if (!block || !select) return false;
+  if (!block || !input) return false;
+  // الخانة ظاهرة دايمًا: العميل بيكتب منطقته أو عنوانه بالتفصيل.
+  block.hidden = false;
   const areas = deliveryAreas();
-  block.hidden = areas.length === 0;
-  if (!areas.length) { select.innerHTML = ''; return false; }
   const chosen = readChosenArea(storage);
-  select.innerHTML = ['<option value="">اختار منطقتك</option>']
-    .concat(areas.map((row) => `<option value="${escapeHtml(row.name)}"${chosen && chosen.name === row.name ? ' selected' : ''}>${escapeHtml(row.name)} — ${price(row.price)}</option>`))
-    .join('');
-  if (!select.dataset.wired) {
-    select.dataset.wired = '1';
-    select.addEventListener('change', () => {
-      chooseArea(storage, select.value);
+  if (input.value !== (chosen ? chosen.name : '')) input.value = chosen ? chosen.name : '';
+  // القايمة المحفوظة اقتراحات اختيارية تحت الخانة — مش إجبار.
+  if (select) {
+    if (!areas.length) {
+      select.innerHTML = '';
+      select.hidden = true;
+    } else {
+      select.hidden = false;
+      select.innerHTML = ['<option value="">من المناطق المحفوظة (اختياري)</option>']
+        .concat(areas.map((row) => `<option value="${escapeHtml(row.name)}">${escapeHtml(row.name)} — ${price(row.price)}</option>`))
+        .join('');
+      if (!select.dataset.wired) {
+        select.dataset.wired = '1';
+        select.addEventListener('change', () => {
+          if (!select.value) return;
+          input.value = select.value;
+          chooseArea(storage, select.value);
+          if (typeof onChange === 'function') onChange();
+        });
+      }
+    }
+  }
+  if (!input.dataset.wired) {
+    input.dataset.wired = '1';
+    const save = () => {
+      chooseArea(storage, input.value);
       if (typeof onChange === 'function') onChange();
-    });
+    };
+    input.addEventListener('input', save);
+    input.addEventListener('change', save);
   }
   return true;
 }
@@ -82,7 +111,7 @@ export function totals(storage) {
   const deliveryKnown = fee !== null;
   const delivery = lines.length && deliveryKnown ? fee : 0;
   // فيه مناطق مفعّلة والعميل لسه ما اختارش: ممنوع أي رقم توصيل وممنوع الطلب.
-  const areaNeeded = deliveryAreas().length > 0 && !deliveryKnown;
+  const areaNeeded = !areaTextOk(readChosenArea(storage) ? readChosenArea(storage).name : '');
   return {
     subtotal,
     discount,

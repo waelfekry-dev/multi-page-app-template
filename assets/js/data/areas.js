@@ -59,9 +59,18 @@ export function readChosenArea(storage) {
   }
 }
 
+export const AREA_MIN = 2;
+export const AREA_MAX = 120;
+
+// منطقة/عنوان مكتوب بإيد العميل: حرفين على الأقل و١٢٠ حرف كتير عليه.
+export function areaTextOk(value) {
+  const text = String(value == null ? '' : value).trim();
+  return text.length >= AREA_MIN && text.length <= AREA_MAX;
+}
+
 export function chooseArea(storage, name) {
   const target = storageOf(storage);
-  const text = String(name == null ? '' : name).trim();
+  const text = String(name == null ? '' : name).trim().slice(0, AREA_MAX);
   if (!target || typeof target.setItem !== 'function') return null;
   try {
     if (!text) { target.removeItem(AREA_KEY); return null; }
@@ -73,11 +82,21 @@ export function chooseArea(storage, name) {
 }
 
 // سعر التوصيل من المنطقة المختارة، وبس لو الليستة فيها المنطقة دي فعلًا.
-export function deliveryFor(areas, storage) {
+// سعر التوصيل من المنطقة المختارة أو من العنوان المكتوب بإيد العميل.
+// - لو النص مطابق لمنطقة محفوظة: سعرها.
+// - لو نص حر: السعر الافتراضي (defaultFee) والمالك يقدر يعدّله من لوحته.
+export function deliveryFor(areas, storage, defaultFee = null) {
   const list = Array.isArray(areas) ? areas : [];
   const chosen = readChosenArea(storage);
-  if (!list.length || !chosen) return { known: false, price: null, area: null, areas: list };
+  if (!chosen || !areaTextOk(chosen.name)) return { known: false, price: null, area: null, areas: list, custom: false };
   const match = list.find((row) => row.name.toLowerCase() === chosen.name.toLowerCase());
-  if (!match) return { known: false, price: null, area: null, areas: list };
-  return { known: true, price: match.price, area: match.name, areas: list };
+  if (match) return { known: true, price: match.price, area: match.name, areas: list, custom: false };
+  const fee = Number(defaultFee);
+  return {
+    known: true,
+    price: Number.isFinite(fee) && fee > 0 ? fee : null,
+    area: chosen.name,
+    areas: list,
+    custom: true,
+  };
 }

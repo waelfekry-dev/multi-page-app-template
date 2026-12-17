@@ -4,7 +4,7 @@ import { boot, emptyState, escapeHtml, loadDelay, price, qtyLabel, renderBadges,
 import { prepareData } from '../data/live.js';
 import { cartLines, totals, summaryText } from './cart.js';
 import { deliveryAreas } from '../data/live.js';
-import { deliveryFor } from '../data/areas.js';
+import { areaTextOk, readChosenArea } from '../data/areas.js';
 import { PAY_METHODS, payMethodFrom } from './pay-shared.js';
 import { PAYMENT_LABELS, choosePayment, isAddressConfirmed, readChosenPayment } from './checkout.js';
 
@@ -135,10 +135,10 @@ export function confirmOrder(env = {}) {
     toast(doc, 'فيه أصناف سعرها لسه ما اتحددش. وافق على إن السعر يتحدد مع المحل الأول');
     return { ok: false, reason: 'price' };
   }
-  // مناطق التوصيل مفعّلة: الاختيار إجباري قبل الدفع.
-  const areas = deliveryAreas();
-  if (areas.length && !deliveryFor(areas, storage).known) {
-    toast(doc, 'اختار منطقة التوصيل الأول');
+  // منطقة/عنوان العميل إجباري قبل الدفع.
+  const areaText = readChosenArea(storage);
+  if (!areaTextOk(areaText ? areaText.name : '')) {
+    toast(doc, 'اكتب منطقتك أو عنوانك الأول (حرفين على الأقل)');
     return { ok: false, reason: 'area' };
   }
   const method = readChosenPayment(storage);

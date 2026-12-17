@@ -1113,7 +1113,13 @@ html.viewer-open body {
   box-shadow: 0 10px 24px rgba(0, 0, 0, .18); }
 .hdr-canvas-layer { position: absolute; display: block; }
 .hdr-canvas-text { white-space: normal; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
-.hdr-canvas-img { object-fit: contain; }
+.hdr-canvas-img { object-fit: contain; max-height: 100%; }
+.hdr-canvas-shape { display: block; }
+.hdr-canvas-shape svg { display: block; width: 100%; height: 100%; }
+.hdr-canvas-flare { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  filter: blur(6px); animation: canvasFlare 3.4s ease-in-out infinite; }
+@keyframes canvasFlare { 0%, 100% { opacity: .35; } 50% { opacity: .85; } }
+@media (prefers-reduced-motion: reduce) { .hdr-canvas-flare { animation: none; opacity: .5; } }
 
 .brand-spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, #fff 0%, rgba(255, 211, 106, .9) 45%, rgba(255, 211, 106, 0) 70%);

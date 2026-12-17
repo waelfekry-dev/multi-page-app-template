@@ -4,7 +4,7 @@ import { queueOrder } from '../data/outbox.js';
 import { cartLines, totals, deliveryFee } from './cart.js';
 import { escapeHtml, price, qtyLabel, toast } from '../ui.js';
 import { applyFreshItems, deliveryAreas, storeInfo, whatsappLink } from '../data/live.js';
-import { deliveryFor } from '../data/areas.js';
+import { areaTextOk, deliveryFor, readChosenArea } from '../data/areas.js';
 import { orderGetRequest } from '../data/users-api.js';
 
 // مهلة إرسال الطلب: الخدمة أحيانًا بتاخد ١٥-٢٠ ثانية، والمهلة القديمة (١٢ ثانية)
@@ -171,10 +171,11 @@ async function submitOrderOnce(env, method) {
     toast(doc, 'السلة فاضية');
     return { ok: false, reason: 'empty' };
   }
-  // فيه مناطق توصيل والعميل ما اختارش: مفيش طلب، ورسالة واضحة.
-  if (deliveryAreas().length && !deliveryFor(deliveryAreas(), storage).known) {
-    toast(doc, 'اختار منطقتك الأول');
-    return { ok: false, reason: 'area', error: 'اختار منطقتك الأول' };
+  // منطقة/عنوان العميل إجباري: مفيش طلب من غير ما يكتب منطقته.
+  const areaText = readChosenArea(storage);
+  if (!areaTextOk(areaText ? areaText.name : '')) {
+    toast(doc, 'اكتب منطقتك أو عنوانك الأول (حرفين على الأقل)');
+    return { ok: false, reason: 'area', error: 'اكتب منطقتك أو عنوانك الأول' };
   }
   const money = orderTotals(storage);
   // مفيش طلب بإجمالي ٠ من غير موافقة صريحة إن السعر يتحدد مع المحل.
@@ -199,7 +200,8 @@ async function submitOrderOnce(env, method) {
     status: 'new',
     account: session.phone,
     // منطقة التوصيل: الاسم بس. السعر بيتحسب على الخادم من التاب.
-    area: (() => { const picked = deliveryFor(deliveryAreas(), storage); return picked.known ? picked.area : ''; })(),
+    // العنوان/المنطقة زي ما العميل كتبها بالحرف — بتوصل لوحة المالك والشيت.
+    area: areaText ? areaText.name : '',
   };
 
   // بنبعت الطلب للخدمة ونستنى ردها: السلة ما تتفضاش ولا نقول «تم» غير لما الخدمة تقبل.

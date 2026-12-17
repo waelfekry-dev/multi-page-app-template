@@ -630,9 +630,23 @@ export function parseHeaderCanvas(raw) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   if (!Array.isArray(value.layers)) return null;
   const layers = value.layers.filter((layer) => layer && typeof layer === 'object'
-    && (layer.kind === 'text' || layer.kind === 'image'));
+    && (layer.kind === 'text' || layer.kind === 'image' || layer.kind === 'shape'));
   if (!layers.length) return null;
-  return { bg: value.bg && typeof value.bg === 'object' ? value.bg : {}, layers, height: String(value.height || 'medium') };
+  // طبقات مكررة بالحرف في نفس المكان (عيب محرر): بترسم مرة واحدة.
+  const seen = new Set();
+  const unique = layers.filter((layer) => {
+    const key = [layer.kind, layer.shape, layer.x, layer.y, layer.w, layer.h, layer.rot,
+      layer.text, layer.url, layer.color, layer.size].join('|');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return {
+    bg: value.bg && typeof value.bg === 'object' ? value.bg : {},
+    flare: value.flare && typeof value.flare === 'object' ? value.flare : null,
+    layers: unique,
+    height: String(value.height || 'medium'),
+  };
 }
 
 function canvasBackground(bg = {}) {
@@ -711,6 +725,24 @@ export function canvasLayer(doc, layer) {
     Object.assign(img.style, style, { height: 'auto' });
     return img;
   }
+  if (layer.kind === 'shape') {
+    const shape = String(layer.shape || 'rect').toLowerCase();
+    const node = doc.createElement('span');
+    node.className = `hdr-canvas-layer hdr-canvas-shape shape-${['rect', 'round', 'circle', 'line', 'triangle', 'star', 'heart'].includes(shape) ? shape : 'rect'}`;
+    const h = Math.max(0.01, Math.min(1, canvasNum(layer.h, 0.2)));
+    const color = canvasColor(layer.color, '#ffd36a');
+    const glow = layer.glow ? `0 0 14px ${canvasColor(layer.glowColor, color)}` : 'none';
+    Object.assign(node.style, style, {
+      height: `${h * 100 * (1 / CANVAS_RATIO) * 100 / 100}%`,
+      background: shape === 'line' ? color : (shape === 'rect' || shape === 'round' || shape === 'circle' ? color : 'transparent'),
+      borderRadius: shape === 'circle' ? '50%' : (shape === 'round' ? '18%' : '0'),
+      boxShadow: glow,
+      filter: shape === 'triangle' || shape === 'star' || shape === 'heart' ? 'drop-shadow(0 0 10px currentColor)' : 'none',
+      color,
+    });
+    if (['triangle', 'star', 'heart'].includes(shape)) node.appendChild(shapeSvg(doc, shape, color));
+    return node;
+  }
   const text = String(layer.text == null ? '' : layer.text);
   if (!text.trim()) return null;
   const span = doc.createElement('span');
@@ -749,12 +781,70 @@ export function renderCanvasCard(doc, canvas) {
   box.style.setProperty('--hdr-canvas-ar', String(ratio));
   Object.assign(box.style, canvasBackground(canvas.bg));
   const layers = canvas.layers.slice().sort((a, b) => canvasNum(a.z, 1) - canvasNum(b.z, 1));
+  const flare = canvasFlare(doc, canvas.flare);
+  if (flare) box.appendChild(flare);
   layers.forEach((layer) => {
     const node = canvasLayer(doc, layer);
     if (node) box.appendChild(node);
   });
   fitCanvasText(doc, box);
   return box;
+}
+
+// أشكال مرسومة SVG (مثلث/نجمة/قلب) — محلية في الكود، مفيش صور.
+function shapeSvg(doc, shape, color) {
+  const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('width', '100%');
+  svg.setAttribute('height', '100%');
+  const paths = {
+    triangle: 'M50 4 L96 96 L4 96 Z',
+    star: 'M50 4 L61 38 L97 38 L68 59 L79 94 L50 72 L21 94 L32 59 L3 38 L39 38 Z',
+    heart: 'M50 92 C18 70 6 52 6 36 C6 20 18 10 32 10 C40 10 47 14 50 20 C53 14 60 10 68 10 C82 10 94 20 94 36 C94 52 82 70 50 92 Z',
+  };
+  const path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', paths[shape] || paths.star);
+  path.setAttribute('fill', color);
+  svg.appendChild(path);
+  return svg;
+}
+
+// لمعة/وهج على مستوى الكانفس (flare): دايرة ضوء ناعمة بتلمع في مكانها.
+function canvasFlare(doc, flare) {
+  if (!flare || !flare.on) return null;
+  const node = doc.createElement('span');
+  node.className = 'hdr-canvas-flare';
+  const color = canvasColor(flare.color, '#ffffff');
+  const size = Math.max(0.05, Math.min(2, canvasNum(flare.size, 0.4)));
+  Object.assign(node.style, {
+    left: `${canvasNum(flare.x, 0.5) * 100}%`,
+    top: `${canvasNum(flare.y, 0.5) * 100}%`,
+    width: `${size * 100}%`,
+    height: `${size * 100}%`,
+    background: `radial-gradient(circle, ${color} 0%, rgba(255,255,255,0) 70%)`,
+  });
+  return node;
+}
+
+// زحزحة عنصر جوه حدود الكارت لو خرج عنها (النص الطويل أو صورة كبيرة).
+function keepInside(box, node) {
+  if (!box.getBoundingClientRect || !node.getBoundingClientRect) return;
+  const card = box.getBoundingClientRect();
+  if (!card.width || !card.height) return;
+  const rect = node.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  let dx = 0;
+  let dy = 0;
+  if (rect.left < card.left) dx = card.left - rect.left;
+  else if (rect.right > card.right) dx = card.right - rect.right;
+  if (rect.top < card.top) dy = card.top - rect.top;
+  else if (rect.bottom > card.bottom) dy = card.bottom - rect.bottom;
+  if (!dx && !dy) return;
+  const left = parseFloat(node.style.left) || 0;
+  const top = parseFloat(node.style.top) || 0;
+  node.style.left = `${left + (dx / card.width) * 100}%`;
+  node.style.top = `${top + (dy / card.height) * 100}%`;
 }
 
 // مقاس تلقائي: أي نص أعرض من إطاره بيتصغّر لحد ما يدخل (وبيلفّ على سطرين لو لزم).
@@ -775,7 +865,10 @@ export function fitCanvasText(doc, box) {
         guard += 1;
       }
       if (!size) size = current;
+      // ممنوع أي نص يخرج برّه إطار الكانفس: بنزحزحه لحد ما يرجع جوه.
+      keepInside(box, node);
     }
+    box.querySelectorAll('.hdr-canvas-img, .hdr-canvas-shape').forEach((node) => keepInside(box, node));
   };
   if (doc && doc.defaultView && typeof doc.defaultView.requestAnimationFrame === 'function') {
     doc.defaultView.requestAnimationFrame(run);
