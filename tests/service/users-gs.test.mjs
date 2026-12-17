@@ -1718,8 +1718,8 @@ test('تم التسليم بيشتغل لما الحالة «في الطريق»
   assert.equal(done.ok, true, done.error);
   assert.equal(done.status, 'delivered');
   const [row] = ordersRows(service);
-  // قيمة واحدة ثابتة في الشيت مهما كان مصدر التغيير.
-  assert.equal(row['الحالة'], 'delivered');
+  // قيمة واحدة ثابتة عربي في الشيت مهما كان مصدر التغيير.
+  assert.equal(row['الحالة'], 'تم التسليم');
   const again = service.run('orderDeliver', { token, id: 'R-DLV00002' });
   assert.equal(again.ok, true);
   assert.equal(again.already, true);
@@ -1759,4 +1759,40 @@ test('header_texts بيرجع من header.get زي ما المالك حفظه', 
   assert.equal(saved.ok, true, saved.error);
   const read = service.run('headerGet').header;
   assert.equal(read.header_texts, payload);
+});
+
+/* ===== ٢٢) حالة الطلب: بتتخزن عربي دايمًا مهما كان اللي جاي ===== */
+
+test('order.setStatus: مفتاح إنجليزي بيتحوّل لعربي قبل الكتابة في الشيت', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const created = service.run('createOrder', { id: 'R-STAT00001', token: tokenFor(service), items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  assert.equal(created.ok, true, created.error);
+  // الصف الجديد بيتكتب «جديد» عربي من أول لحظة.
+  assert.equal(ordersRows(service)[0]['الحالة'], 'جديد');
+  const result = service.run('orderSetStatus', { token, id: 'R-STAT00001', status: 'delivered' });
+  assert.equal(result.ok, true, result.error);
+  // الرد بيرجّع العربي اللي اتخزن فعلًا.
+  assert.equal(result.status, 'تم التسليم');
+  assert.equal(ordersRows(service)[0]['الحالة'], 'تم التسليم');
+});
+
+test('order.setStatus: العربي بيتقبل زي ما هو، والمجهول بيترفض', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  service.run('createOrder', { id: 'R-STAT00002', token: tokenFor(service), items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  const arabic = service.run('orderSetStatus', { token, id: 'R-STAT00002', status: 'قيد التجهيز' });
+  assert.equal(arabic.ok, true, arabic.error);
+  assert.equal(ordersRows(service)[0]['الحالة'], 'قيد التجهيز');
+  const bad = service.run('orderSetStatus', { token, id: 'R-STAT00002', status: 'whatever' });
+  assert.equal(bad.ok, false);
+  assert.equal(ordersRows(service)[0]['الحالة'], 'قيد التجهيز');
+});
+
+test('order.setStatus: من غير توكن مالك مرفوض', () => {
+  const service = serviceWith();
+  service.run('createOrder', { id: 'R-STAT00003', token: tokenFor(service), items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  const result = service.run('orderSetStatus', { id: 'R-STAT00003', status: 'delivered' });
+  assert.equal(result.ok, false);
+  assert.equal(ordersRows(service)[0]['الحالة'], 'جديد');
 });

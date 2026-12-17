@@ -158,6 +158,9 @@ function handle(e, params) {
     // الزبون بيدوس «تم التسليم» بنفسه بعد ما المالك يحوّلها «في الطريق».
     else if (action === 'order.deliver' || action === 'order.delivered' || action === 'deliverOrder') result = orderDeliver(params);
     else if (action === 'order.setPaymentStatus' || action === 'order.paymentStatus') result = orderSetPaymentStatus(params);
+    // تغيير حالة الطلب من تطبيق المالك: بيقبل المفاتيح الإنجليزية والعربية،
+    // وبيكتب في الشيت عربي دايمًا.
+    else if (action === 'order.setStatus' || action === 'order.status' || action === 'setOrderStatus') result = orderSetStatus(params);
     else if (action === 'myNotifications') result = myNotifications(params);
     else if (action === 'createOrder') result = createOrder(params);
     else if (action === 'createFeedback') result = createFeedback(params);
@@ -2406,6 +2409,62 @@ function paymentLabelOf(code) {
 }
 
 // المالك بيعيّن حالة الدفع: unpaid / pending / paid.
+// الحالة اللي بتتخزن في الشيت: عربي دايمًا، قيمة واحدة لكل حالة.
+// أي مفتاح إنجليزي جاي من تطبيق المالك بيتحوّل هنا قبل الكتابة.
+var ORDER_STATUS_TEXT = {
+  'new': 'جديد', 'جديد': 'جديد', 'تم استلام الطلب': 'جديد', 'pending': 'جديد',
+  'confirmed': 'مؤكد', 'مؤكد': 'مؤكد', 'تم التأكيد': 'مؤكد', 'تم تأكيد الطلب': 'مؤكد',
+  'preparing': 'قيد التجهيز', 'قيد التجهيز': 'قيد التجهيز', 'جاري التجهيز': 'قيد التجهيز',
+  'تحت التجهيز': 'قيد التجهيز', 'processing': 'قيد التجهيز', 'in_progress': 'قيد التجهيز',
+  'ready': 'جاهز', 'جاهز': 'جاهز', 'تم التجهيز': 'جاهز', 'جاهز للاستلام': 'جاهز', 'جاهز للاستلم': 'جاهز',
+  'out': 'في الطريق', 'في الطريق': 'في الطريق', 'خرج للتوصيل': 'في الطريق', 'مع المندوب': 'في الطريق',
+  'delivering': 'في الطريق', 'shipped': 'في الطريق', 'on_the_way': 'في الطريق',
+  'delivered': 'تم التسليم', 'تم التسليم': 'تم التسليم', 'تم التوصيل': 'تم التسليم', 'تم التسليم للعميل': 'تم التسليم',
+  'cancelled': 'ملغي', 'canceled': 'ملغي', 'ملغي': 'ملغي', 'ملغى': 'ملغي', 'اتلغى': 'ملغي', 'تم الإلغاء': 'ملغي'
+};
+
+// بيرجّع النص العربي اللي بيتكتب في الشيت، أو '' لو الحالة مش معروفة.
+function orderStatusText(value) {
+  var raw = String(value == null ? '' : value).trim().toLowerCase().replace(/\s+/g, ' ');
+  return ORDER_STATUS_TEXT[raw] || '';
+}
+
+// تغيير حالة الطلب (تطبيق المالك). بيقبل إنجليزي أو عربي، وبيخزّن عربي،
+// ويرجّع العربي اللي اتخزن عشان التطبيق يعرضه صح.
+function orderSetStatus(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var id = String(params.code || params.id || '').trim();
+  if (!id) return { ok: false, error: 'كود الطلب مطلوب.' };
+  var next = orderStatusText(params.status);
+  if (!next) {
+    return { ok: false, error: 'حالة غير معروفة. استخدم: جديد / مؤكد / قيد التجهيز / جاهز / في الطريق / تم التسليم / ملغي.' };
+  }
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var tab = bookOf().getSheetByName('الطلبات');
+    if (!tab || tab.getLastRow() < 2) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
+    var cols = orderColumns(tab);
+    if (cols.map.id < 0 || cols.map.status < 0) return { ok: false, error: 'تبويب الطلبات فيه عمود ناقص.' };
+    var values = tab.getRange(2, 1, tab.getLastRow() - 1, cols.width).getValues();
+    var touched = 0;
+    for (var r = 0; r < values.length; r += 1) {
+      if (String(values[r][cols.map.id] == null ? '' : values[r][cols.map.id]).trim() !== id) continue;
+      tab.getRange(r + 2, cols.map.status + 1).setValue(next);
+      touched += 1;
+    }
+    if (!touched) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
+    SpreadsheetApp.flush();
+    // الرد فيه العربي اللي اتخزن فعلًا (مش اللي التطبيق بعته) عشان العرض ما يتلخبطش.
+    return { ok: true, code: id, status: next, stored: next, rows: touched };
+  } catch (err) {
+    return serviceError(err, 'مش قادرين نغيّر حالة الطلب دلوقتي. حاول تاني.');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function orderSetPaymentStatus(params) {
   var gate = ownerGate(params);
   if (!gate.ok) return { ok: false, error: gate.error };
