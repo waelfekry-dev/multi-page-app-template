@@ -2,8 +2,7 @@ import { addToCart, cartCount, favoriteCount, readSettings, readSession, isFavor
 import { unavailableItems } from './data/availability.js';
 import { APP, DATA } from './config.js';
 import { t } from './i18n.js';
-import { CATEGORIES } from './data/categories.js';
-import { ITEMS, findItem, itemsByCategory } from './data/items.js';
+import { CATEGORIES, ITEMS, findItem, itemsByCategory } from './data/catalog.js';
 import { dataSourceState, isDemoItem, onSettingsApplied, prepareData, renderDataSourceBanner, storeInfo, whatsappLink } from './data/live.js';
 import { refreshOutboxView } from './pages/outbox-view.js';
 import { autoFlush, pendingCount } from './data/outbox.js';

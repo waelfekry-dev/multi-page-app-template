@@ -2,8 +2,7 @@
 import { NET_TIMEOUT_MS, fetchWithTimeout } from './net.js';
 // ولو فشل المصدر يكمل التطبيق ببيانات العرض ويظهر شريط خطأ واضح للمستخدم.
 import { DATA, SOCIAL } from '../config.js';
-import { ITEMS } from './items.js';
-import { CATEGORIES } from './categories.js';
+import { CATEGORIES, ITEMS } from './catalog.js';
 import { loadSheetData, mapCatalog, SheetError } from './sheet.js';
 
 // نفس تهريب ui.js بالظبط، مكتوب هنا عشان مايحصلش استيراد دائري بين live وui.
@@ -25,8 +24,13 @@ const LEGACY_CACHE_KEYS = ['demo-app:sheet-cache', 'demo-app:catalog-cache', 'de
 const SEED_URL = 'assets/data/catalog-seed.json';
 
 // أكواد بيانات القالب الوهمية محفوظة عند التحميل قبل أي استبدال: أي حاجة فيها كود منهم مرفوضة.
-const DEMO_ITEM_IDS = new Set(ITEMS.map((item) => String(item.id)));
-const DEMO_CATEGORY_IDS = new Set(CATEGORIES.map((category) => String(category.id)));
+// أكواد الكتالوج الوهمي القديم (ملابس/أحذية/…). الكتالوج ده اتشال من الكود خالص،
+// بس أي جهاز لسه محفوظ عنده نسخة قديمة منه لازم تترمي بدل ما تتعرض للمستخدم.
+const LEGACY_DEMO_ITEM_IDS = ['p-01', 'p-02', 'p-03', 'p-04', 'p-05', 'p-06', 'p-07', 'p-08', 'p-09', 'p-10', 'p-11', 'p-12',
+  'p-13', 'p-14', 'p-15', 'p-16', 'p-17', 'p-18', 'p-19', 'p-20', 'p-21', 'p-22', 'p-23', 'p-24'];
+const LEGACY_DEMO_CATEGORY_IDS = ['clothes', 'shoes', 'bags', 'watches', 'perfumes', 'accessories'];
+const DEMO_ITEM_IDS = new Set([...LEGACY_DEMO_ITEM_IDS, ...ITEMS.map((item) => String(item.id))]);
+const DEMO_CATEGORY_IDS = new Set([...LEGACY_DEMO_CATEGORY_IDS, ...CATEGORIES.map((category) => String(category.id))]);
 
 export function isDemoItem(id) {
   return DEMO_ITEM_IDS.has(String(id == null ? '' : id));

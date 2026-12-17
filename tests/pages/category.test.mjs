@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage, noLoad } from '../helpers/dom.mjs';
-import { itemsByCategory } from '../../assets/js/data/items.js';
+import { itemsByCategory } from '../../assets/js/data/catalog.js';
 import { init } from '../../assets/js/pages/category.js';
 
 test('التصنيف: يعرض عناصر التصنيف المطلوب فقط', async () => {

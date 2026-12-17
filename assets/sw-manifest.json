@@ -1,5 +1,5 @@
 {
-  "version": "2.0.38-45",
+  "version": "2.0.39-46",
   "files": [
     "index.html",
     "about.html",
@@ -42,9 +42,8 @@
     "assets/js/config.js",
     "assets/js/data/areas.js",
     "assets/js/data/availability.js",
-    "assets/js/data/categories.js",
+    "assets/js/data/catalog.js",
     "assets/js/data/header.js",
-    "assets/js/data/items.js",
     "assets/js/data/live.js",
     "assets/js/data/net.js",
     "assets/js/data/notifications.js",
@@ -106,6 +105,7 @@
     "assets/js/ui.js",
     "assets/js/viewer.js",
     "assets/css/app.css",
+    "assets/css/base.css",
     "assets/favicon.svg"
   ]
 }

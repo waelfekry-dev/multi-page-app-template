@@ -1,5 +1,4 @@
-import { CATEGORIES, findCategory } from '../data/categories.js';
-import { findItem } from '../data/items.js';
+import { CATEGORIES, NEUTRAL_CATEGORY, findCategory, findItem } from '../data/catalog.js';
 import { readCart, removeFromCart, readSession, setLineQty } from '../store.js';
 import { boot, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, safeImageUrl, showSkeleton, hideSkeleton, thumbStyle, toast, emptyState } from '../ui.js';
 import { deliveryAreas, deliveryAreasKnown, prepareData, storeInfo } from '../data/live.js';
@@ -177,7 +176,7 @@ export function renderCart(env = {}) {
 
   const template = doc.querySelector('#cart-line-template');
   lines.forEach((line) => {
-    const category = findCategory(line.item.category) || CATEGORIES[0];
+    const category = findCategory(line.item.category) || NEUTRAL_CATEGORY;
     const row = template.content.firstElementChild.cloneNode(true);
     row.dataset.itemId = line.id;
     const art = row.querySelector('[data-field="art"]');

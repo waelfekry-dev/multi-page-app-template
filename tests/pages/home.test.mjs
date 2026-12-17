@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { loadPage, click, noLoad } from '../helpers/dom.mjs';
 import { addToCart, writeSettings } from '../../assets/js/store.js';
 import { init } from '../../assets/js/pages/home.js';
-import { ITEMS } from '../../assets/js/data/items.js';
-import { CATEGORIES } from '../../assets/js/data/categories.js';
+import { FIXTURE_ITEMS as ITEMS } from '../helpers/fixtures.mjs';
+import { FIXTURE_CATEGORIES as CATEGORIES } from '../helpers/fixtures.mjs';
 import { applySheetData } from '../../assets/js/data/live.js';
 
 const reset = () => applySheetData({ ads: [], settings: {} });

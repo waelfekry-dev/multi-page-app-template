@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage, click, noLoad } from '../helpers/dom.mjs';
 import { readCart, readFavorites } from '../../assets/js/store.js';
-import { findItem } from '../../assets/js/data/items.js';
+import { findItem } from '../../assets/js/data/catalog.js';
 import { init } from '../../assets/js/pages/item.js';
 import { applySheetData } from '../../assets/js/data/live.js';
 

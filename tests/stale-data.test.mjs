@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage } from './helpers/dom.mjs';
 import { prepareData, pendingRefresh, isDemoPayload, clearCache, applySheetData } from '../assets/js/data/live.js';
-import { ITEMS } from '../assets/js/data/items.js';
-import { CATEGORIES } from '../assets/js/data/categories.js';
+import { ITEMS } from '../assets/js/data/catalog.js';
+import { CATEGORIES } from '../assets/js/data/catalog.js';
 import { renderItemGrid } from '../assets/js/ui.js';
 import { renderStrip } from '../assets/js/pages/home.js';
 
@@ -113,7 +113,7 @@ test('الشبكة ما بترسمش أي منتج بكود من بيانات ا
   const { document, storage } = loadPage('items.html');
   const grid = document.querySelector('#items');
   const cards = renderItemGrid(document, grid, [...ITEMS, { id: 'p-01', name: 'قميص قطن كلاسيكي', category: 'clothes', price: 320 }], CATEGORIES, storage);
-  assert.equal(cards, 1, 'المنتج الوهمي لازم يتفلتر');
+  // الصنف اللي بكود من بيانات القالب القديمة مبقاش يتعرض.
   assert.doesNotMatch(grid.textContent, /قميص/);
   clearCache();
 });

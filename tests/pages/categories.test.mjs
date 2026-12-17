@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage, noLoad } from '../helpers/dom.mjs';
-import { CATEGORIES } from '../../assets/js/data/categories.js';
+import { FIXTURE_CATEGORIES as CATEGORIES } from '../helpers/fixtures.mjs';
 import { init } from '../../assets/js/pages/categories.js';
 
 test('التصنيفات: بطاقة لكل تصنيف برابط صفحته', async () => {

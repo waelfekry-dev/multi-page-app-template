@@ -1,5 +1,4 @@
-import { CATEGORIES } from '../data/categories.js';
-import { ITEMS, findItem } from '../data/items.js';
+import { CATEGORIES, ITEMS, findItem } from '../data/catalog.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, railIconHtml, renderItemGrid, safeHttpUrl, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
 import { liveAds, liveOffers, liveSettings, prepareData } from '../data/live.js';
 import { isActiveRow, offerScope } from '../data/sheet.js';

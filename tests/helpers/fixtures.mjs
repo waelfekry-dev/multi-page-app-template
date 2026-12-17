@@ -1,5 +1,16 @@
-// عناصر تجريبية للعرض فقط: أسماء عامة وأسعار وهمية، بلا أي بيانات حقيقية.
-export const ITEMS = [
+// بيانات اختبار بس — مش جزء من التطبيق.
+// الكتالوج الحقيقي بييجي من الشيت؛ دي عيّنة مستقلة بتستخدمها الاختبارات
+// عشان تختبر التطبيق من غير شبكة ومن غير ما تعتمد على بيانات المتجر الحقيقية.
+const FIXTURE_CATEGORIES = [
+  { id: 'clothes', name: 'ملابس', icon: 'shirt', a: '#c7d2fe', b: '#a5b4fc' },
+  { id: 'shoes', name: 'أحذية', icon: 'shoe', a: '#bfdbfe', b: '#93c5fd' },
+  { id: 'bags', name: 'حقائب', icon: 'bag', a: '#fbcfe8', b: '#f9a8d4' },
+  { id: 'watches', name: 'ساعات', icon: 'watch', a: '#fde68a', b: '#fcd34d' },
+  { id: 'perfumes', name: 'عطور', icon: 'bottle', a: '#bbf7d0', b: '#86efac' },
+  { id: 'accessories', name: 'إكسسوارات', icon: 'glasses', a: '#e9d5ff', b: '#d8b4fe' },
+];
+
+const FIXTURE_ITEMS = [
   { id: 'p-01', name: 'قميص قطن كلاسيكي', category: 'clothes', price: 320, oldPrice: 400, rating: 4.6, desc: 'قميص قطن خفيف بقصة مريحة، مناسب للاستخدام اليومي.' },
   { id: 'p-02', name: 'تيشيرت أساسي', category: 'clothes', price: 180, rating: 4.4, desc: 'تيشيرت بسيط بخامة ناعمة.' },
   { id: 'p-03', name: 'جاكيت خفيف', category: 'clothes', price: 650, oldPrice: 780, rating: 4.7, desc: 'جاكيت خفيف لطقس متغير.' },
@@ -26,30 +37,4 @@ export const ITEMS = [
   { id: 'p-24', name: 'طقم إكسسوارات', category: 'accessories', price: 520, oldPrice: 600, rating: 4.3, desc: 'طقم بسيط من عدة قطع.' },
 ];
 
-export function findItem(id) {
-  return ITEMS.find((item) => item.id === id) || null;
-}
-
-export function itemsByCategory(categoryId) {
-  return ITEMS.filter((item) => item.category === categoryId);
-}
-
-// البحث بيتجاهل التشكيل والهمزات والتاء المربوطة والياء، فـ«كنافه» تلاقي «كنافة».
-export function normalizeArabic(value) {
-  return String(value == null ? '' : value)
-    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
-    .replace(/[أإآٱ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ة/g, 'ه')
-    .replace(/ؤ/g, 'و')
-    .replace(/ئ/g, 'ي')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
-}
-
-export function searchItems(query, items = ITEMS) {
-  const text = normalizeArabic(query);
-  if (!text) return items.slice();
-  return items.filter((item) => normalizeArabic(`${item.name} ${item.desc}`).includes(text));
-}
+export { FIXTURE_ITEMS, FIXTURE_CATEGORIES };

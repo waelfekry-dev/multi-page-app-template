@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mapCatalog, catalogSettings } from '../assets/js/data/sheet.js';
 import { prepareData, dataSourceState, sheetOrders, clearCache, applySheetData, pendingRefresh } from '../assets/js/data/live.js';
-import { ITEMS } from '../assets/js/data/items.js';
-import { CATEGORIES } from '../assets/js/data/categories.js';
+import { ITEMS } from '../assets/js/data/catalog.js';
+import { CATEGORIES } from '../assets/js/data/catalog.js';
 import { DATA } from '../assets/js/config.js';
 
 const PAYLOAD = {

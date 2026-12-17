@@ -1,0 +1,24 @@
+
+/* أهداف الضغط: أي زرار أو مفتاح أو مربع اختيار لازم يكون ٤٤ بكسل على الأقل
+   عشان الصبع يوصله بسهولة (كان فيه مفاتيح ٢٠×٢٠ وزراير ٣٠×٣٠). */
+.icon-btn,
+.btn,
+.chip,
+[role="button"],
+input[type="checkbox"],
+input[type="radio"],
+.qty-btn,
+[data-action="inc"],
+[data-action="dec"],
+[data-action="addToCartFromCard"],
+.he-check,
+.he-swatch,
+.he-toggle {
+  min-height: 44px;
+  min-width: 44px;
+}
+.he-check input[type="checkbox"],
+.he-check input[type="radio"] {
+  width: 22px;
+  height: 22px;
+}

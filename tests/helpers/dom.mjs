@@ -1,12 +1,24 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
-import { ITEMS } from '../../assets/js/data/items.js';
-import { CATEGORIES } from '../../assets/js/data/categories.js';
+import { FIXTURE_ITEMS, FIXTURE_CATEGORIES } from '../helpers/fixtures.mjs';
+
+import { applySheetData } from '../../assets/js/data/live.js';
+import * as liveCatalog from '../../assets/js/data/catalog.js';
 
 export const ROOT = path.resolve(import.meta.dirname, '../..');
 
+// الكتالوج في التطبيق بقى من الشيت بس، فمفيش بيانات جوه الكود.
+// الاختبارات بتحقن عيّنة مستقلة قبل ما تفتح أي صفحة.
+export function seedCatalog() {
+  // لو الاختبار حطّ بياناته بنفسه قبل ما يفتح الصفحة، منلمسهاش.
+  const { ITEMS: live, CATEGORIES: cats } = liveCatalog;
+  if (live.length || cats.length) return;
+  applySheetData({ items: FIXTURE_ITEMS, categories: FIXTURE_CATEGORIES, offers: [], ads: [], settings: {}, orders: [] });
+}
+
 export function loadPage(file, options = {}) {
+  seedCatalog();
   const html = readFileSync(path.join(ROOT, file), 'utf8');
   const dom = new JSDOM(html, { url: options.url || `https://example.test/${file}` });
   return { dom, document: dom.window.document, storage: dom.window.localStorage };
@@ -53,8 +65,8 @@ export function serviceReply(data, sink = {}) {
         json: async () => ({
           ok: true,
           data: {
-            categories: CATEGORIES.map((cat) => ({ code: cat.id, name: cat.name })),
-            items: ITEMS.map((item) => ({
+            categories: liveCatalog.CATEGORIES.map((cat) => ({ code: cat.id, name: cat.name })),
+            items: liveCatalog.ITEMS.map((item) => ({
               code: item.id,
               name: item.name,
               category: item.category,

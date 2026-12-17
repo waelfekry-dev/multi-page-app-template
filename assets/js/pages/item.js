@@ -1,5 +1,4 @@
-import { CATEGORIES, findCategory } from '../data/categories.js';
-import { findItem } from '../data/items.js';
+import { CATEGORIES, NEUTRAL_CATEGORY, findCategory, findItem } from '../data/catalog.js';
 import { addToCart, isFavorite, toggleFavorite } from '../store.js';
 import { discountBadge, boot, emptyState, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, safeImageUrl, showSkeleton, hideSkeleton, stars, thumbStyle, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
@@ -168,7 +167,7 @@ export async function init(env = {}) {
     return { item: null };
   }
 
-  renderItem(doc, item, findCategory(item.category) || CATEGORIES[0], storage);
+  renderItem(doc, item, findCategory(item.category) || NEUTRAL_CATEGORY, storage);
   box.addEventListener('click', (event) => {
     const button = event.target.closest('[data-action]');
     if (!button) return;

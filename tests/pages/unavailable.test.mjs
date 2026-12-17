@@ -6,7 +6,7 @@ import { mapCatalog, mapProducts } from '../../assets/js/data/sheet.js';
 import { addToCart, readCart, signIn } from '../../assets/js/store.js';
 import { init } from '../../assets/js/pages/unavailable.js';
 import { applySheetData } from '../../assets/js/data/live.js';
-import { ITEMS } from '../../assets/js/data/items.js';
+import { FIXTURE_ITEMS as ITEMS } from '../helpers/fixtures.mjs';
 
 const CATEGORIES = [{ id: 'c-1', name: 'شرقي', icon: 'cake', a: '#fff', b: '#eee' }];
 

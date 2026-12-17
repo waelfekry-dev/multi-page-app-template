@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage, noLoad } from '../helpers/dom.mjs';
-import { ITEMS } from '../../assets/js/data/items.js';
+import { FIXTURE_ITEMS as ITEMS } from '../helpers/fixtures.mjs';
 import { init } from '../../assets/js/pages/search.js';
 
 test('البحث: يعرض كل العناصر قبل الكتابة', async () => {

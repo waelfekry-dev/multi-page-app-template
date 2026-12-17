@@ -45,7 +45,7 @@ export async function checkLatest(doc, env = {}) {
     if (state) {
       state.textContent = update
         ? `فيه إصدار أحدث (${latest.versionName}) جاهز للتنزيل.`
-        : 'انت على آخر إصدار.';
+        : 'أنت على آخر إصدار.';
     }
     doc.documentElement.dataset.update = update ? '1' : '0';
     return { update, latest };
@@ -187,8 +187,8 @@ export function verifyUpdate(doc) {
     setUpdateStatus(doc, `تم التحديث — انت على النسخة ${after}.`, 'ok');
   } else if (after && after === before) {
     // الرقم زي ما هو: مفيش نسخة أحدث، وبنقولها صريحة بدل ما نسكت.
-    toast(doc, 'انت على آخر نسخة');
-    setUpdateStatus(doc, `انت على آخر نسخة (${after}). مفيش تحديث جديد دلوقتي.`, 'ok');
+    toast(doc, 'أنت على آخر نسخة');
+    setUpdateStatus(doc, `أنت على آخر نسخة (${after}). مفيش تحديث جديد دلوقتي.`, 'ok');
   } else {
     toast(doc, 'التحديث ما نزلش — حاول تاني');
     setUpdateStatus(doc, 'التحديث ما نزلش. اضغط «إعادة تحميل بعد مسح الكاش».', 'fail');

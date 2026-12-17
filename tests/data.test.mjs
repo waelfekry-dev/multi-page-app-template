@@ -5,8 +5,8 @@ import path from 'node:path';
 import { ROOT } from './helpers/dom.mjs';
 import { parseCsv, toObjects, mapProducts, mapCategories, loadSheetData, SHEET_SHAPE, SheetError, canonicalHeader, unitOf, photoUrl } from '../assets/js/data/sheet.js';
 import { prepareData, dataSourceState, sheetOrders, applySheetData, clearCache } from '../assets/js/data/live.js';
-import { ITEMS } from '../assets/js/data/items.js';
-import { CATEGORIES } from '../assets/js/data/categories.js';
+import { ITEMS } from '../assets/js/data/catalog.js';
+import { CATEGORIES } from '../assets/js/data/catalog.js';
 import { readOrders } from '../assets/js/store.js';
 import { itemCard } from '../assets/js/ui.js';
 import { price, stars, qtyLabel } from '../assets/js/ui.js';
@@ -154,7 +154,8 @@ test('بلا روابط مضبوطة يعمل التطبيق ببيانات ال
   const state = await prepareData({ fetch: fetcher, dataConfig: { catalog: '', products: '', categories: '', orders: '' } });
   assert.equal(state.status, 'demo');
   assert.equal(fetcher.calls.length, 0);
-  assert.equal(ITEMS.length, 24);
+  // وضع «بلا مصدر» مبقاش يعرض بيانات وهمية: القوايم فاضية والشاشة بتقول مفيش أصناف.
+  assert.equal(ITEMS.length, 0);
 });
 
 test('الصفحة تعرض شريط خطأ ظاهر عندما يفشل المصدر', async () => {
@@ -218,7 +219,7 @@ test('الاختبارات لا تلمس الشبكة أبداً: بلا fetch �
   restoreDemo();
   const state = await prepareData({});
   assert.equal(state.status, 'demo');
-  assert.equal(ITEMS.length, 24);
+  assert.equal(ITEMS.length, 0);
 });
 
 test('القالب في المستودع صف عناوينه بالعربي', () => {

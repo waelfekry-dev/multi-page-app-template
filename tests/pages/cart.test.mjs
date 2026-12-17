@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage, click, noLoad } from '../helpers/dom.mjs';
+import { applySheetData } from '../../assets/js/data/live.js';
 import { addToCart, readCart } from '../../assets/js/store.js';
 import { init, totals } from '../../assets/js/pages/cart.js';
-import { ITEMS } from '../../assets/js/data/items.js';
-import { applySheetData } from '../../assets/js/data/live.js';
+import { FIXTURE_ITEMS as ITEMS } from '../helpers/fixtures.mjs';
 
 test('السلة: حالة فارغة عند عدم وجود عناصر', async () => {
   const { document, storage } = loadPage('cart.html');
@@ -48,7 +48,7 @@ test('السلة: «تفريغ السلة» رابط لصفحته المستقل
 
 test('السلة: صنف من غير سعر ما بيتكتبش 0.00 والتوصيل بيظهر', async () => {
   const { document, storage } = loadPage('cart.html');
-  ITEMS.push({ id: 'x-noprice', name: 'صنف من غير سعر', category: 'clothes', price: 0, unit: 'كيلو' });
+  applySheetData({ categories: [{ id: 'clothes', name: 'ملابس' }], items: [...ITEMS, { id: 'x-noprice', name: 'صنف من غير سعر', category: 'clothes', price: 0, unit: 'كيلو' }], offers: [], ads: [], settings: {}, orders: [] });
   try {
     addToCart(storage, 'x-noprice', 1);
     await init({ document, storage, load: noLoad });

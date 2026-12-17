@@ -1,6 +1,6 @@
 // التأكد من السعر والتوفر قبل تسجيل الطلب: بنجيب كتالوج طازة من الخدمة ونقارنه
 // بالأسعار اللي العميل شافها على الشاشة. أي فرق بيظهرله قبل ما الطلب يتسجل.
-import { findItem } from '../data/items.js';
+import { findItem } from '../data/catalog.js';
 import { freshCatalogItems } from '../data/live.js';
 import { readCart } from '../store.js';
 import { price } from '../ui.js';

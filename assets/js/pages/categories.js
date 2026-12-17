@@ -1,5 +1,4 @@
-import { CATEGORIES } from '../data/categories.js';
-import { itemsByCategory } from '../data/items.js';
+import { CATEGORIES, itemsByCategory } from '../data/catalog.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, showSkeleton, hideSkeleton } from '../ui.js';
 import { prepareData } from '../data/live.js';
 
