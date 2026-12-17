@@ -2342,9 +2342,10 @@ function myOrders(params) {
   var list = Object.keys(byId).map(function (id) {
     var order = byId[id];
     var priceOnConfirm = order.unpriced > 0;
-    // الأولوية للرقم المسجل مع الطلب؛ الطلبات القديمة اللي اتسجلت قبل كده بترجع لسعر الإعدادات.
+    // الرقم المسجل مع الطلب هو المصدر الوحيد. الطلبات القديمة اللي اتسجلت قبل الميزة
+    // ملهاش رقم توصيل، فبنرجعها فاضية (مش بنخمّن سعر الإعدادات) عشان ما نعرضش رقم غلط.
     var stored = order.storedDelivery;
-    order.delivery = stored === null || stored === undefined ? fee : stored;
+    order.delivery = stored === null || stored === undefined ? null : stored;
     order.deliveryKnown = order.delivery !== null && order.delivery !== undefined;
     order.priceOnConfirm = priceOnConfirm;
     if (order.storedTotal !== null && order.storedTotal !== undefined && !priceOnConfirm) {

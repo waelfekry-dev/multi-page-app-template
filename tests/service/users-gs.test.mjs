@@ -281,7 +281,10 @@ test('myOrders بتشوف صفوف قديمة ملهاش عمود هاتف ال�
   const mine = service.run('myOrders', { token });
   assert.equal(mine.ok, true);
   assert.equal(mine.orders.length, 1);
-  assert.equal(mine.orders[0].total, 50);
+  // طلب قديم ملهوش توصيل مسجل: بنعرض مجموع الأصناف (30) ونسيب التوصيل فاضي بدل رقم مخمّن.
+  assert.equal(mine.orders[0].subtotal, 30);
+  assert.equal(mine.orders[0].delivery, null);
+  assert.equal(mine.orders[0].total, null);
 });
 
 test('طلب حد تاني مش بيظهرش، و order.get مش بيرجّعه', () => {
@@ -1634,14 +1637,21 @@ test('الطلب بمنطقة: التوصيل والإجمالي والمنطق�
   assert.equal(order.total, order.subtotal + 30);
 });
 
-test('طلب قديم من غير عمود التوصيل: بيرجع لسعر الإعدادات بدل ما يطلع صفر', () => {
+test('طلب قديم من غير رقم توصيل مسجل: بيرجع فاضي مش رقم مخمّن', () => {
   const service = serviceWith();
   const token = tokenFor(service);
   service.run('createOrder', { id: 'R-OLD00001', token, items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  // نمسح أرقام التوصيل والإجمالي من الصف عشان نحاكي طلب قديم سُجل قبل الميزة.
+  const sheet = service.book.getSheetByName('الطلبات');
+  const header = sheet.data[0];
+  const atD = header.indexOf('التوصيل');
+  const atT = header.indexOf('الإجمالي');
+  sheet.data.slice(1).forEach((row) => { if (row && row[0] === 'R-OLD00001') { row[atD] = ''; row[atT] = ''; } });
   const mine = service.run('myOrders', { token });
   const order = mine.orders.find((row) => row.id === 'R-OLD00001');
-  assert.equal(order.delivery, 20, 'سعر الإعدادات');
-  assert.equal(order.total, order.subtotal + 20);
+  assert.equal(order.delivery, null, 'مفيش رقم توصيل مخمّن');
+  assert.equal(order.deliveryKnown, false);
+  assert.equal(order.total, null);
 });
 
 /* ===== كود الطلب المقروء ROS#0001 ===== */
