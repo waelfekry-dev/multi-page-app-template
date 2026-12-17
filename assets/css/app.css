@@ -730,10 +730,15 @@ details p { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
 .offer-desc { font-size: 11.5px; color: #6b5330; }
 .badge-off { display: inline-block; margin-inline-start: 6px; background: #e11d48; color: #fff; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px; vertical-align: middle; }
 
-/* بانر الإعلان: صورة من الشيت مع تظليل عشان النص يبان */
-.slide.has-img::before { background: linear-gradient(90deg, rgba(15, 8, 20, .86) 0%, rgba(15, 8, 20, .55) 55%, rgba(15, 8, 20, .18) 100%); }
+/* بانر الإعلان: الصورة فوق والنص تحتها — مفيش تراكب */
+.slide.has-img { display: flex; flex-direction: column; aspect-ratio: auto; background: #f3ece1; }
+.slide.has-img::before { display: none; }
+.slide.has-img .slide-photo { position: static; inset: auto; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; background: #f3ece1; }
+.slide.has-img .slide-body { position: static; inset: auto; align-content: start; padding: 10px 14px 14px; }
+.slide.has-img .slide-body h3 { color: var(--ink, #2a1a10); }
+.slide.has-img .slide-body p { color: #6b5330; }
 .slide-bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
-.slide.has-img .slide-body { text-shadow: 0 1px 6px rgba(0, 0, 0, .45); }
+
 
 /* رقم المحل في الشريط الأصفر: قابل للاتصال بالضغط */
 .strip-phone { margin-inline-start: auto; padding: 2px 10px; border-radius: 999px; background: rgba(107, 74, 0, .12); color: #6b4a00; font-weight: 800; font-size: 12.5px; text-decoration: none; direction: ltr; }

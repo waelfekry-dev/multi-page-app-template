@@ -821,7 +821,9 @@ export function headerTextsOf(raw = {}) {
   const out = [];
   list.forEach((row, index) => {
     if (!row || typeof row !== 'object') return;
-    const text = String(row.text == null ? '' : row.text).trim();
+    // نفس قاعدة السطور: نص فيه حروف مش ظاهرة بس (زي U+200B) = نص فاضي،
+    // عشان الهيدر ما يتفعّلش بكارت فاضي ويغطّي على بانر المتجر.
+    const text = cleanLine(row.text);
     if (!text) return;
     const hidden = row.visible === false || row.visible === 'false' || row.visible === 0 || row.visible === '0';
     if (hidden) return;
