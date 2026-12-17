@@ -632,7 +632,7 @@ export function parseHeaderCanvas(raw) {
   const layers = value.layers.filter((layer) => layer && typeof layer === 'object'
     && (layer.kind === 'text' || layer.kind === 'image'));
   if (!layers.length) return null;
-  return { bg: value.bg && typeof value.bg === 'object' ? value.bg : {}, layers };
+  return { bg: value.bg && typeof value.bg === 'object' ? value.bg : {}, layers, height: String(value.height || 'medium') };
 }
 
 function canvasBackground(bg = {}) {
@@ -736,15 +736,50 @@ export function canvasLayer(doc, layer) {
 }
 
 // كارت الهيدر من الكانفس.
+// ارتفاع الهيدر: قصير/متوسط/طويل — نسب عرض:ارتفاع ثابتة، والافتراضي متوسط.
+// الهيدر عمره ما ياخد أكتر من ربع ارتفاع الشاشة على الموبايل.
+const CANVAS_HEIGHTS = { short: 3.8, medium: 3, tall: 2.4 };
+
 export function renderCanvasCard(doc, canvas) {
   const box = doc.createElement('div');
   box.id = 'store-line';
   box.className = 'store-line hdr hdr-canvas';
+  const sizeKey = String((canvas && canvas.height) || 'medium').toLowerCase();
+  const ratio = CANVAS_HEIGHTS[sizeKey] || CANVAS_HEIGHTS.medium;
+  box.style.setProperty('--hdr-canvas-ar', String(ratio));
   Object.assign(box.style, canvasBackground(canvas.bg));
   const layers = canvas.layers.slice().sort((a, b) => canvasNum(a.z, 1) - canvasNum(b.z, 1));
   layers.forEach((layer) => {
     const node = canvasLayer(doc, layer);
     if (node) box.appendChild(node);
   });
+  fitCanvasText(doc, box);
   return box;
+}
+
+// مقاس تلقائي: أي نص أعرض من إطاره بيتصغّر لحد ما يدخل (وبيلفّ على سطرين لو لزم).
+// القياس بيحصل بعد ما الكارت يتحط في الصفحة، ولو مفيش عرض متاح بنسيب المقاس المحسوب.
+export function fitCanvasText(doc, box) {
+  const run = () => {
+    const texts = box.querySelectorAll('.hdr-canvas-text');
+    for (const node of texts) {
+      let size = parseFloat(node.style.fontSize) || 0;
+      const px = node.getBoundingClientRect ? node.getBoundingClientRect() : null;
+      if (!px || !px.width) continue;
+      // بنقرا المقاس الحالي من المتصفح ونصغّره لحد ما النص يدخل في عرض العنصر.
+      let current = parseFloat(globalThis.getComputedStyle ? globalThis.getComputedStyle(node).fontSize : '') || 0;
+      let guard = 0;
+      while (current > 8 && node.scrollWidth > node.clientWidth + 1 && guard < 40) {
+        current -= Math.max(1, current * 0.08);
+        node.style.fontSize = `${current}px`;
+        guard += 1;
+      }
+      if (!size) size = current;
+    }
+  };
+  if (doc && doc.defaultView && typeof doc.defaultView.requestAnimationFrame === 'function') {
+    doc.defaultView.requestAnimationFrame(run);
+  } else {
+    run();
+  }
 }
