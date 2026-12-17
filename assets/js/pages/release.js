@@ -55,10 +55,34 @@ export async function checkLatest(doc, env = {}) {
   }
 }
 
-// التحديث: نفصل الـservice worker، نمسح كل الكاش، وبنعيد فتح الصفحة على نسخة جديدة.
+// تحديث حقيقي للتطبيق: نخلّي الـservice worker الجديد يشتغل، نمسح الكاش،
+// ونعيد التحميل مرة واحدة. وبنقول للمستخدم لو التحديث ما نزلش.
 export async function applyUpdate(doc, env = {}) {
   const view = doc.defaultView || globalThis;
   const reload = env.reload || ((url) => { if (view.location) view.location.replace(url); });
+  const nav = (view.navigator) || {};
+  let skipped = false;
+  // ١) الـservice worker الجديد: لو مستني، بنقوله يشتغل حالًا ونستنى يحل مكان القديم.
+  try {
+    const sw = nav.serviceWorker;
+    if (sw && typeof sw.getRegistration === 'function') {
+      const reg = await sw.getRegistration();
+      if (reg && typeof reg.update === 'function') await reg.update().catch(() => {});
+      const pending = reg && (reg.waiting || reg.installing);
+      if (pending && typeof pending.postMessage === 'function') {
+        pending.postMessage({ type: 'SKIP_WAITING' });
+        skipped = true;
+        await new Promise((resolve) => {
+          let settled = false;
+          const done = () => { if (!settled) { settled = true; resolve(); } };
+          try { sw.addEventListener('controllerchange', done, { once: true }); } catch (error) { /* مش مدعوم */ }
+          const timer = setTimeout(done, 4000);
+          if (timer && typeof timer.unref === 'function') timer.unref();
+        });
+      }
+    }
+  } catch (error) { /* نكمل بالمسح وإعادة التحميل */ }
+
   let cleared = 0;
   try {
     const cachesRef = view.caches;
@@ -69,7 +93,7 @@ export async function applyUpdate(doc, env = {}) {
     }
   } catch (error) { /* تجاهل */ }
   try {
-    const sw = view.navigator && view.navigator.serviceWorker;
+    const sw = nav.serviceWorker;
     if (sw && typeof sw.getRegistrations === 'function') {
       const regs = await sw.getRegistrations();
       await Promise.all(regs.map((reg) => reg.unregister()));
@@ -78,11 +102,33 @@ export async function applyUpdate(doc, env = {}) {
   try {
     if (view.localStorage) view.localStorage.removeItem('demo-app:catalog-cache:v2');
   } catch (error) { /* تجاهل */ }
+
   toast(doc, 'بنحدّث التطبيق…');
   const base = (view.location && view.location.pathname) || '/';
   const url = `${base}?v=${Date.now()}`;
-  if (env.noReload !== true) reload(url);
-  return { ok: true, cleared, url };
+  if (env.noReload !== true) {
+    // نسخة الإصدار اللي المستخدم شايفها قبل إعادة التحميل: بنقارنها بعد التحديث.
+    try {
+      if (view.sessionStorage) view.sessionStorage.setItem('demo-app:update-check', String(APP.version));
+    } catch (error) { /* تجاهل */ }
+    reload(url);
+  }
+  return { ok: true, cleared, skipped, url };
+}
+
+// بعد إعادة التحميل: نتأكد إن الرقم اتغيّر فعلًا، ولو ما اتغيّرش بنقولها صريحة.
+export function verifyUpdate(doc) {
+  const view = doc.defaultView || globalThis;
+  let before = '';
+  try {
+    before = (view.sessionStorage && view.sessionStorage.getItem('demo-app:update-check')) || '';
+    if (view.sessionStorage) view.sessionStorage.removeItem('demo-app:update-check');
+  } catch (error) { before = ''; }
+  if (!before) return { checked: false };
+  const after = String(APP.version || '');
+  const ok = Boolean(after) && after !== before;
+  if (!ok) toast(doc, 'التحديث ما نزلش — حاول تاني');
+  return { checked: true, ok, before, after };
 }
 
 export async function init(env = {}) {
@@ -96,6 +142,7 @@ export async function init(env = {}) {
   if (button) {
     button.addEventListener('click', () => { applyUpdate(doc, { reload: env.reload, noReload: env.noReload }); });
   }
+  verifyUpdate(doc);
   return checkLatest(doc, { fetch: env.fetch });
 }
 

@@ -158,3 +158,51 @@ test('قراءة الهيدر بتروح للخدمة حتى لو الكاش ل�
   assert.match(seenBody, /_t=\d+/, 'فيه cache-buster على الطلب');
   assert.equal(storage.getItem(HEADER_CACHE_KEY).includes('جديد'), true, 'الكاش اتحدّث بالقيمة الجديدة');
 });
+
+/* ===== التحديث لما يبقى فيه إصدار أحدث ===== */
+
+test('فيه إصدار أحدث: التحديث بيعمل applyUpdate (SW جديد + مسح كاش + إعادة تحميل مرة واحدة)', async () => {
+  const { document } = loadPage('index.html');
+  let reloaded = 0;
+  let updated = 0;
+  const result = await refreshNow(document, {
+    refresh: async () => ({ ok: true }),
+    checkUpdate: async () => ({ versionName: '9.9.9', versionCode: 999 }),
+    applyUpdate: async () => { updated += 1; },
+    reload: () => { reloaded += 1; },
+    delay: 0,
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.updated, true);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(reloaded, 0, 'مفيش إعادة تحميل مزدوجة');
+});
+
+test('مفيش إصدار أحدث: التحديث بيعيد الرسم العادي', async () => {
+  const { document } = loadPage('index.html');
+  let reloaded = 0;
+  const result = await refreshNow(document, {
+    refresh: async () => ({ ok: true }),
+    checkUpdate: async () => null,
+    reload: () => { reloaded += 1; },
+    delay: 0,
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.updated, undefined);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(reloaded, 1);
+});
+
+test('فحص الإصدار: بيقارن versionCode المنشور باللي إحنا عليه', async () => {
+  const { checkAppUpdate } = await import('../assets/js/refresh.js');
+  const view = {
+    navigator: { onLine: true },
+    fetch: async () => ({ ok: true, json: async () => ({ versionName: '99.0.0', versionCode: 999 }) }),
+  };
+  const newer = await checkAppUpdate(view);
+  assert.equal(newer.versionCode, 999);
+  const same = await checkAppUpdate({ ...view, fetch: async () => ({ ok: true, json: async () => ({ versionName: '0.0.1', versionCode: 1 }) }) });
+  assert.equal(same, null);
+  const offline = await checkAppUpdate({ navigator: { onLine: false }, fetch: view.fetch });
+  assert.equal(offline, null);
+});

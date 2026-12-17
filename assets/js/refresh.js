@@ -1,12 +1,33 @@
 // تحديث حقيقي للصفحة: سحب لتحت من أول الصفحة، أو زرار «تحديث» في الهيدر.
 // التحديث بيمسح نسخة البيانات المحفوظة على الجهاز ويعيد تحميل الصفحة من الشيت.
 import { catalogCachedAt, refreshCatalog } from './data/live.js';
+import { APP } from './config.js';
 
 const THRESHOLD = 72;
 export const OFFLINE_TEXT = 'مفيش نت — بترجع لآخر نسخة محفوظة';
 export const DONE_TEXT = '✓ اتحدّث دلوقتي';
 export const FAIL_TEXT = 'مش قادر أحدّث دلوقتي — النسخة المحفوظة شغالة';
 export const SCROLL_KEY = 'demo-app:restore-scroll';
+
+// فيه إصدار أحدث منشور من اللي إحنا عليه؟ (نفس فحص صفحة الإصدار)
+export async function checkAppUpdate(view) {
+  const nav = (view && view.navigator) || globalThis.navigator;
+  const fetcher = (view && view.fetch) || globalThis.fetch;
+  if (!nav || nav.onLine === false || typeof fetcher !== 'function') return null;
+  try {
+    const url = `${APP.webVersionUrl}${APP.webVersionUrl.includes('?') ? '&' : '?'}t=${Date.now()}`;
+    const response = await fetcher(url, { cache: 'no-store' });
+    if (!response || !response.ok) return null;
+    const latest = await response.json();
+    const remoteCode = Number((latest && latest.versionCode) || 0);
+    const localCode = Number(APP.versionCode || 0);
+    if (remoteCode && remoteCode !== localCode) return remoteCode > localCode ? latest : null;
+    const remoteName = String((latest && latest.versionName) || '');
+    return remoteName && remoteName !== String(APP.version || '') ? latest : null;
+  } catch (error) {
+    return null;
+  }
+}
 
 // بنحفظ مكان العميل في الصفحة قبل ما نعيد رسمها بعد التحديث، ونرجّعه بعد الرسم.
 export function saveScroll(doc) {
@@ -82,6 +103,21 @@ export async function refreshNow(doc, options = {}) {
   if (result && result.ok) {
     bar.dataset.state = 'done';
     if (text) text.textContent = DONE_TEXT;
+    // فيه إصدار أحدث منشور؟ بنعمل تحديث كامل (SW الجديد + مسح الكاش + إعادة تحميل مرة واحدة).
+    const update = typeof options.checkUpdate === 'function' ? options.checkUpdate : null;
+    if (update) {
+      let newer = null;
+      try { newer = await update(); } catch (error) { newer = null; }
+      if (newer) {
+        try {
+          const apply = typeof options.applyUpdate === 'function'
+            ? options.applyUpdate
+            : (await import('./pages/release.js')).applyUpdate;
+          await apply(doc, { reload: resolveReload(doc, options.reload) });
+          return { ok: true, at: result.at, updated: true };
+        } catch (error) { /* نكمل بإعادة التحميل العادية */ }
+      }
+    }
     saveScroll(doc);
     const delay = options.delay == null ? 600 : Number(options.delay);
     const timer = setTimeout(() => { try { reload(); } catch (error) { /* تجاهل */ } }, delay);

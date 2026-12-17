@@ -3,7 +3,7 @@
 // - التنقل بين الصفحات: النسخة المحفوظة فوراً، والتحديث في الخلفية.
 // - الصور: كاش مع تحديث في الخلفية.
 // - مفيش نسخة محفوظة للصفحة: صفحة عربية فيها زرار إعادة محاولة.
-const BUILD = 'v2.0.26-33';
+const BUILD = 'v2.0.27-34';
 const CACHE = `store-${BUILD}`;
 const MANIFEST_URL = './assets/sw-manifest.json';
 const CORE = ['./', './index.html', './assets/css/app.css', './assets/js/app.js', './assets/favicon.svg'];
@@ -57,6 +57,14 @@ self.addEventListener('install', (event) => {
     await precache();
     await self.skipWaiting();
   })());
+});
+
+// التحديث من زرار «تحديث»: الـSW الجديد بيشتغل على طول بدل ما يستنى كل التبويبات تقفل.
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  if (data && (data.type === 'SKIP_WAITING' || data.type === 'skipWaiting')) {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {

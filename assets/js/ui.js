@@ -7,7 +7,7 @@ import { ITEMS, findItem, itemsByCategory } from './data/items.js';
 import { dataSourceState, isDemoItem, onSettingsApplied, prepareData, renderDataSourceBanner, storeInfo, whatsappLink } from './data/live.js';
 import { refreshOutboxView } from './pages/outbox-view.js';
 import { autoFlush, pendingCount } from './data/outbox.js';
-import { refreshNow, restoreScroll, wirePullToRefresh } from './refresh.js';
+import { checkAppUpdate, refreshNow, restoreScroll, wirePullToRefresh } from './refresh.js';
 import { celebrate } from './fx.js';
 import { headerConfig, refreshHeader } from './data/header.js';
 import { ensureHeaderFont, renderHeaderCard } from './header-render.js';
@@ -784,7 +784,7 @@ export function boot(doc, storage, pageId, options = {}) {
   wireKeyboardScroll(doc);
   registerServiceWorker(doc.defaultView);
   if (pageId === 'home') celebrate(doc);
-  wirePullToRefresh(doc);
+  wirePullToRefresh(doc, { checkUpdate: () => checkAppUpdate(doc.defaultView) });
   // صورة منتج أو قسم فشلت تتحمّل: بنعلّمها عشان تختفي وتظهر الأيقونة اللي تحتها.
   doc.addEventListener('error', (event) => {
     const target = event.target;
@@ -799,7 +799,7 @@ export function boot(doc, storage, pageId, options = {}) {
     }
     const button = event.target.closest('[data-action="refreshPage"]');
     if (!button) return;
-    refreshNow(doc);
+    refreshNow(doc, { checkUpdate: () => checkAppUpdate(doc.defaultView) });
   });
   applyTheme(doc, storage);
   applyLang(doc, storage);
