@@ -180,6 +180,9 @@ function handle(e, params) {
     else if (action === 'couriers.save') result = couriersSave(params);
     else if (action === 'couriers.delete') result = couriersDelete(params);
     else if (action === 'order.setDriver' || action === 'order.driver') result = orderSetDriver(params);
+    else if (action === 'order.clearDriver' || action === 'order.driver.clear') result = orderClearDriver(params);
+    // قراءة أي تبويب من تبويبات المتجر المسموحة (تطبيق المالك).
+    else if (action === 'sheet.read' || action === 'sheet') result = sheetRead(params);
     else if (action === 'order.setDelivery' || action === 'order.delivery') result = orderSetDelivery(params);
     // أسماء قديمة لتطبيق المالك لنفس أكشنات المستخدمين.
     else if (action === 'custlist') result = listUsers(params);
@@ -1757,6 +1760,56 @@ function orderSetDriver(params) {
   } catch (err) {
     return serviceError(err, 'مش قادرين نعيّن المندوب دلوقتي. حاول تاني.');
   } finally { lock.releaseLock(); }
+}
+
+// تفريغ المندوب من طلب: بيمسح «هاتف المندوب» و«اسم المندوب» (وكود المندوب لو فيه عمود).
+function orderClearDriver(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var id = String(params.code || params.orderCode || params.id || '').trim();
+  if (!id) return { ok: false, error: 'كود الطلب مطلوب.' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var tab = ordersSheet();
+    if (!tab || tab.getLastRow() < 2) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
+    var found = orderRowsFor_(tab, id);
+    if (!found.rows.length) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
+    var map = found.cols.map;
+    var codeAt = columnIndex(found.cols.header, ['كود المندوب', 'driver_code', 'courier_code']);
+    found.rows.forEach(function (entry) {
+      if (map.driver >= 0) tab.getRange(entry.at, map.driver + 1).setValue('');
+      if (map.courier >= 0) tab.getRange(entry.at, map.courier + 1).setValue('');
+      if (codeAt >= 0) tab.getRange(entry.at, codeAt + 1).setValue('');
+    });
+    SpreadsheetApp.flush();
+    return { ok: true, code: id, cleared: true, rows: found.rows.length };
+  } catch (err) {
+    return serviceError(err, 'مش قادرين نفرّغ المندوب دلوقتي. حاول تاني.');
+  } finally { lock.releaseLock(); }
+}
+
+// التبويبات المسموح قراءتها لتطبيق المالك. تبويبات الحسابات والجلسات ممنوعة تمامًا.
+var SHEET_READ_TABS = ['الطلبات', 'العناصر', 'التصنيفات', 'العروض', 'الإعلانات', 'مناطق التوصيل', 'المناديب', 'الإعدادات'];
+
+function sheetRead(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var tabName = String(params.tab == null ? '' : params.tab).trim();
+  if (!tabName) return { ok: false, error: 'اسم التبويب مطلوب.' };
+  if (SHEET_READ_TABS.indexOf(tabName) < 0) return { ok: false, error: 'التبويب ده مش متاح للقراءة.' };
+  var tab = bookOf().getSheetByName(tabName);
+  if (!tab) return { ok: false, error: 'التبويب مش موجود.' };
+  var header = tabHeader_(tab);
+  var last = tab.getLastRow();
+  var rows = [];
+  if (last >= 2) {
+    var limit = parseInt(String(params.limit == null ? '' : params.limit).trim(), 10);
+    var count = last - 1;
+    if (!isNaN(limit) && limit > 0 && count > limit) count = limit;
+    rows = tab.getRange(2, 1, count, header.length).getValues();
+  }
+  return { ok: true, sheet: { tab: tabName, headers: header, rows: rows } };
 }
 
 // سعر التوصيل: بيتغيّر معاه الإجمالي (مجموع الأصناف + التوصيل الجديد).

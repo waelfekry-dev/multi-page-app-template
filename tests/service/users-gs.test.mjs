@@ -2133,3 +2133,37 @@ test('media.get: صور الهيدر علنية، وصور التحويل محت
   const publicRead = service.run('mediaGet', { id: ownerUp.id });
   assert.equal(publicRead.ok, true, publicRead.error);
 });
+
+/* ===== ٢٦) تفريغ المندوب وقراءة التبويبات ===== */
+
+test('order.clearDriver: بيفضي هاتف واسم المندوب', () => {
+  const service = ownerService();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const customer = tokenFor(service);
+  const created = service.run('createOrder', { id: 'R-CLR00001', token: customer, area: 'ميت الديبه', items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  assert.equal(created.ok, true, created.error);
+  service.run('orderSetDriver', { token, code: 'R-CLR00001', driverPhone: '01000000009', driverName: 'أحمد', driverCode: '7' });
+  let row = ordersRows(service).find((r) => r['الكود'] === 'R-CLR00001');
+  assert.equal(String(row['هاتف المندوب']), '01000000009');
+  assert.equal(row['اسم المندوب'], 'أحمد (7)');
+  const cleared = service.run('orderClearDriver', { token, code: 'R-CLR00001' });
+  assert.equal(cleared.ok, true, cleared.error);
+  row = ordersRows(service).find((r) => r['الكود'] === 'R-CLR00001');
+  assert.equal(String(row['هاتف المندوب'] || ''), '');
+  assert.equal(String(row['اسم المندوب'] || ''), '');
+});
+
+test('sheet.read: بيقرا التبويبات المسموحة ويرفض الحسابات والجلسات', () => {
+  const service = ownerService();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const orders = service.run('sheetRead', { token, tab: 'الطلبات', limit: '5' });
+  assert.equal(orders.ok, true, orders.error);
+  assert.ok(Array.isArray(orders.sheet.headers));
+  assert.ok(orders.sheet.headers.indexOf('الحالة') >= 0);
+  const users = service.run('sheetRead', { token, tab: 'المستخدمين' });
+  assert.equal(users.ok, false);
+  const sessions = service.run('sheetRead', { token, tab: 'الجلسات' });
+  assert.equal(sessions.ok, false);
+  const noAuth = service.run('sheetRead', { tab: 'الطلبات' });
+  assert.equal(noAuth.ok, false);
+});
