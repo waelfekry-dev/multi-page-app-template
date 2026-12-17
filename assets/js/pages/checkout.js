@@ -19,8 +19,12 @@ export function choosePayment(storage, method) {
   return rememberPayment(storage, method);
 }
 
+// العنوان المكتوب بإيد العميل بيتطبق على طول: مفيش خطوة «تأكيد العنوان».
+// الحالة بتبقى مؤكدة أول ما العنوان يبقى كامل (اسم + رقم + مدينة + تفاصيل).
 export function isAddressConfirmed(storage) {
-  try { return storage.getItem(ADDRESS_OK_KEY) === '1'; } catch { return false; }
+  try { if (storage.getItem(ADDRESS_OK_KEY) === '1') return true; } catch (error) { /* تجاهل */ }
+  const delivery = readDelivery(storage);
+  return Boolean(delivery.name && delivery.phone && delivery.city && delivery.address);
 }
 
 export function confirmAddress(storage) {
@@ -123,8 +127,9 @@ export function renderCheckout(env = {}) {
 export function confirmAddressStep(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
+  // مفيش تنقّل ومفيش رجوع للرئيسية: بنأكد على نفس الشاشة والعنوان بيفضل مكانه.
   const result = confirmAddress(storage);
-  toast(doc, result.ok ? 'تم تأكيد العنوان' : result.error);
+  toast(doc, result.ok ? 'العنوان اتسجل' : result.error);
   renderCheckout({ document: doc, storage });
   return result;
 }

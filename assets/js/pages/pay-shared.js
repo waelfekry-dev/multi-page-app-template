@@ -191,7 +191,15 @@ async function submitOrderOnce(env, method) {
     subtotal: money.subtotal,
     delivery: money.delivery,
     total: money.known ? money.total : null,
-    address: { name: delivery.name, phone: delivery.phone, city: delivery.city, address: delivery.address, notes: '' },
+    // العنوان زي ما العميل كتبه بالحرف: لو كتب عنوانه في خانة المنطقة، هو نفسه
+    // بيتبعت كعنوان التوصيل بدل ما يتصفّر.
+    address: {
+      name: delivery.name,
+      phone: delivery.phone,
+      city: delivery.city || (areaText ? areaText.name : ''),
+      address: delivery.address || (areaText ? areaText.name : ''),
+      notes: '',
+    },
     payment: method,
     paymentLabel: PAY_METHODS[method].label,
     transferNumber: receipt.number || '',
