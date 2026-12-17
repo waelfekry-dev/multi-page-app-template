@@ -1809,3 +1809,61 @@ test('order.setStatus: عربي بتشكيل وهمزات مختلفة بيتق�
     assert.equal(ordersRows(service)[0]['الحالة'], expected[index]);
   });
 });
+
+/* ===== ٢٣) حذف طلب: نسخة احتياطية الأول وبعدين مسح ===== */
+
+test('orderDelete: بينسخ صفوف الطلب للنسخة الاحتياطية وبعدين يمسحهم', () => {
+  const service = serviceWith();
+  const owner = tokenFor(service, OWNER, 'owner1234');
+  const customer = tokenFor(service);
+  // طلب بصنفين = صفين في الشيت
+  const first = service.run('createOrder', { id: 'R-DEL00001', token: customer, items: JSON.stringify([{ id: '1', qty: 1 }, { id: '2', qty: 1 }]) });
+  assert.equal(first.ok, true, first.error);
+  service.run('createOrder', { id: 'R-KEEP0001', token: customer, items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  assert.equal(ordersRows(service).length, 3);
+  const result = service.run('orderDelete', { token: owner, code: 'R-DEL00001' });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.rows, 2);
+  // الطلب اتشال، والطلب التاني فضل
+  const left = ordersRows(service);
+  assert.equal(left.length, 1);
+  assert.equal(left[0]['الكود'], 'R-KEEP0001');
+  // النسخة الاحتياطية فيها الصفين + وقت الحذف
+  const backup = service.book.getSheetByName('نسخة احتياطية - طلبات');
+  assert.ok(backup, 'backup sheet missing');
+  const header = backup.data[0];
+  assert.equal(header[header.length - 1], 'وقت الحذف');
+  const backed = backup.data.slice(1).filter((row) => row && row[0]);
+  assert.equal(backed.length, 2);
+  assert.deepEqual(backed.map((row) => row[0]), ['R-DEL00001', 'R-DEL00001']);
+  assert.ok(backed[0][header.length - 1], 'deletedAt missing');
+});
+
+test('orderDelete: كود مش موجود بيرفض، ومن غير توكن مالك مرفوض', () => {
+  const service = serviceWith();
+  const owner = tokenFor(service, OWNER, 'owner1234');
+  const customer = tokenFor(service);
+  service.run('createOrder', { id: 'R-DEL00002', token: customer, items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  const missing = service.run('orderDelete', { token: owner, code: 'R-NOPE0001' });
+  assert.equal(missing.ok, false);
+  const noAuth = service.run('orderDelete', { code: 'R-DEL00002' });
+  assert.equal(noAuth.ok, false);
+  assert.equal(ordersRows(service).length, 1);
+});
+
+test('orders.list group=code: طلب واحد لكل كود مع الأصناف جواه', () => {
+  const service = serviceWith();
+  const owner = tokenFor(service, OWNER, 'owner1234');
+  const customer = tokenFor(service);
+  const one = service.run('createOrder', { id: 'R-GRP00001', token: customer, items: JSON.stringify([{ id: '1', qty: 1 }, { id: '2', qty: 1 }]) });
+  assert.equal(one.ok, true, one.error);
+  service.run('createOrder', { id: 'R-GRP00002', token: customer, items: JSON.stringify([{ id: '1', qty: 2 }]) });
+  const flat = service.run('listOrders', { token: owner });
+  assert.equal(flat.orders.length, 3);
+  const grouped = service.run('listOrders', { token: owner, group: 'code' });
+  assert.equal(grouped.orders.length, 2);
+  const first = grouped.orders.find((row) => row.code === 'R-GRP00001');
+  assert.equal(first.items.length, 2);
+  assert.equal(first.lines, 2);
+  assert.equal(first['الحالة'], 'جديد');
+});

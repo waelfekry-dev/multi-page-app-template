@@ -161,6 +161,8 @@ function handle(e, params) {
     // تغيير حالة الطلب من تطبيق المالك: بيقبل المفاتيح الإنجليزية والعربية،
     // وبيكتب في الشيت عربي دايمًا.
     else if (action === 'order.setStatus' || action === 'order.status' || action === 'setOrderStatus') result = orderSetStatus(params);
+    // حذف طلب من تطبيق المالك: نسخة احتياطية أول، وبعدها مسح صفوف الطلب كلها.
+    else if (action === 'order.delete' || action === 'orders.delete' || action === 'deleteOrder') result = orderDelete(params);
     else if (action === 'myNotifications') result = myNotifications(params);
     else if (action === 'createOrder') result = createOrder(params);
     else if (action === 'createFeedback') result = createFeedback(params);
@@ -1281,7 +1283,91 @@ function listOrders(params) {
     obj.newCode = codeAt >= 0 ? String(row[codeAt] == null ? '' : row[codeAt]).trim() : '';
     return obj;
   });
+  // group=code: طلب واحد لكل كود بدل صف لكل صنف (تطبيق المالك بيستخدمه).
+  // من غير البارامتر ده الرد زي ما هو بالحرف، فالمتجر ما بيتأثرش.
+  if (String(params.group || '').trim().toLowerCase() === 'code') orders = groupOrdersByCode_(orders);
   return { ok: true, orders: orders };
+}
+
+// تجميع صفوف الشيت في طلب واحد لكل كود: كل صف صنف، والطلب بياخد items[].
+function groupOrdersByCode_(rows) {
+  var byCode = {};
+  var out = [];
+  (rows || []).forEach(function (row, index) {
+    var code = String(row['الكود'] == null ? '' : row['الكود']).trim();
+    var key = code || ('__row' + index);
+    var item = {
+      id: row['كود الصنف'] == null ? '' : row['كود الصنف'],
+      name: row['اسم الصنف'] == null ? '' : row['اسم الصنف'],
+      price: row['سعر الصنف'] == null ? '' : row['سعر الصنف'],
+      qty: row['الكمية'] == null ? '' : row['الكمية']
+    };
+    if (!byCode[key]) {
+      var merged = {};
+      for (var k in row) { if (row.hasOwnProperty(k)) merged[k] = row[k]; }
+      merged.code = code;
+      merged.items = [item];
+      merged.lines = 1;
+      byCode[key] = merged;
+      out.push(merged);
+    } else {
+      byCode[key].items.push(item);
+      byCode[key].lines += 1;
+    }
+  });
+  return out;
+}
+
+// تبويب النسخة الاحتياطية للطلبات: بيتعمل لو مش موجود، وأول مرة بيتكتب فيه
+// نفس عناوين «الطلبات» + عمود «وقت الحذف».
+function orderBackupSheet_(orderHeader) {
+  var name = 'نسخة احتياطية - طلبات';
+  var book = bookOf();
+  var tab = book.getSheetByName(name);
+  if (!tab) tab = book.insertSheet(name);
+  if (tab.getLastRow() === 0) tab.appendRow(orderHeader.concat(['وقت الحذف']));
+  return { sheet: tab, name: name };
+}
+
+// حذف طلب (تطبيق المالك): بوابة مالك + كود الطلب.
+// الترتيب مهم: نسخة احتياطية كاملة الأول في «نسخة احتياطية - طلبات»، وبعد ما تتكتب
+// فعلًا بنمسح صفوف الطلب كلها. لو النسخة فشلت، مفيش مسح خالص.
+function orderDelete(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var id = String(params.code || params.id || '').trim();
+  if (!id) return { ok: false, error: 'كود الطلب مطلوب.' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var tab = bookOf().getSheetByName('الطلبات');
+    if (!tab || tab.getLastRow() < 2) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
+    var cols = orderColumns(tab);
+    var width = Math.max(cols.width, 1);
+    var header = tab.getRange(1, 1, 1, width).getValues()[0].map(cellText);
+    var values = tab.getRange(2, 1, tab.getLastRow() - 1, width).getValues();
+    var rowsAt = [];
+    for (var r = 0; r < values.length; r += 1) {
+      if (String(values[r][cols.map.id] == null ? '' : values[r][cols.map.id]).trim() !== id) continue;
+      rowsAt.push(r + 2);
+    }
+    if (!rowsAt.length) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
+    var backup = orderBackupSheet_(header);
+    var stamp = new Date().toISOString();
+    var payload = rowsAt.map(function (rowNumber) {
+      return tab.getRange(rowNumber, 1, 1, width).getValues()[0].concat([stamp]);
+    });
+    backup.sheet.getRange(backup.sheet.getLastRow() + 1, 1, payload.length, payload[0].length).setValues(payload);
+    SpreadsheetApp.flush();
+    // المسح من تحت لفوق عشان أرقام الصفوف ما تتزحلقش.
+    for (var i = rowsAt.length - 1; i >= 0; i -= 1) tab.deleteRow(rowsAt[i]);
+    SpreadsheetApp.flush();
+    return { ok: true, code: id, rows: rowsAt.length, backup: backup.name, deletedAt: stamp };
+  } catch (err) {
+    return serviceError(err, 'مش قادرين نحذف الطلب دلوقتي. حاول تاني.');
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function isOwnerPhone(phone) {
