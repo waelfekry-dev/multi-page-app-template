@@ -1571,7 +1571,9 @@ var HEADER_ANIM_OUT = ['none', 'fade', 'slide_down', 'scale_down', 'blur_out', '
 var HEADER_ANIM_LOOP = ['none', 'marquee', 'wave', 'pulse', 'neon_flicker', 'shine', 'gradient', 'shake', 'zoom_loop'];
 var HEADER_PARTICLES = ['rain', 'snow', 'leaves', 'petals', 'fireworks', 'balloons', 'confetti', 'ramadan', 'stars'];
 var HEADER_PARTICLES_DENSITY = ['low', 'medium', 'high'];
-var HEADER_KEYS = ['header_line1', 'header_line2', 'header_line3', 'header_line4', 'header_line5', 'header_font', 'header_size',
+var HEADER_KEYS = ['header_line1', 'header_line2', 'header_line3', 'header_line4', 'header_line5',
+  // نصوص الهيدر الحرة: المالك بيضيف أي عدد، وكل نص بإعداداته (JSON string).
+  'header_texts', 'header_font', 'header_size',
   'header_size2', 'header_size3', 'header_size4', 'header_size5', 'header_v_offset',
   'header_line1_color', 'header_line2_color', 'header_line3_color', 'header_line4_color', 'header_line5_color',
   'header_line1_colors', 'header_line2_colors', 'header_line3_colors', 'header_line4_colors', 'header_line5_colors',
@@ -1877,7 +1879,9 @@ function headerValues_(params) {
     header_particles_density: headerEnum_(params.header_particles_density, HEADER_PARTICLES_DENSITY, 'medium'),
     header_particles_speed: String(headerNumber_(params.header_particles_speed, 1, 5, 3)),
     header_particles_size: String(headerNumber_(params.header_particles_size, 8, 24, 14)),
-    header_particles_color: headerHex_(params.header_particles_color, '')
+    header_particles_color: headerHex_(params.header_particles_color, ''),
+    // نصوص الهيدر الحرة: بنحفظ الـJSON زي ما هو لو سليم، ولو مش سليم بنرفضه برسالة عربية.
+    header_texts: headerTextsRaw_(params.header_texts)
   };
   // تحذيرات الحفظ (زي خط غير مدعوم): بترجع للمالك مع ok:true بدل ما تتجاهل بصمت.
   // قاعدة مهمة: أي حقل جاي فاضي يفضل فاضي في الشيت — مفيش تحويل لقيمة افتراضية.
@@ -2031,6 +2035,38 @@ function headerUploadImages_(params) {
     out[pairs[i][1]] = saved.url;
   }
   return out;
+}
+
+// نصوص الهيدر الحرة: مصفوفة JSON، كل عنصر فيه text وfont وsize وcolor وalign وanimation وeffect وorder وvisible.
+// أي حاجة مش سليمة بترجع فاضي (يعني «سيبه زي ما هو» مش «امسحه») عشان ما نضيّعش نصوص المالك.
+function headerTextsRaw_(value) {
+  if (value === undefined || value === null) return undefined;
+  var raw = String(value).trim();
+  if (!raw) return '';
+  var parsed;
+  try { parsed = JSON.parse(raw); } catch (err) { return undefined; }
+  if (!Array.isArray(parsed)) return undefined;
+  var out = [];
+  for (var i = 0; i < parsed.length && out.length < 20; i += 1) {
+    var row = parsed[i];
+    if (!row || typeof row !== 'object') continue;
+    var text = String(row.text == null ? '' : row.text).trim().slice(0, 120);
+    if (!text) continue;
+    var size = Number(row.size);
+    var order = Number(row.order);
+    out.push({
+      text: text,
+      font: String(row.font || 'cairo').trim().slice(0, 24),
+      size: isFinite(size) && size > 0 ? Math.min(72, Math.max(10, Math.round(size))) : 22,
+      color: /^#[0-9a-f]{3,8}$/i.test(String(row.color || '')) ? String(row.color) : '#ffd36a',
+      align: ['right', 'center', 'left'].indexOf(String(row.align || '')) >= 0 ? String(row.align) : 'center',
+      animation: String(row.animation || 'none').trim().slice(0, 20),
+      effect: String(row.effect || 'none').trim().slice(0, 20),
+      order: isFinite(order) ? order : i,
+      visible: row.visible === false || row.visible === 'false' || row.visible === 0 ? false : true,
+    });
+  }
+  return JSON.stringify(out);
 }
 
 /** حفظ إعدادات الهيدر: للمالك بس (توكن مالك أو رمز المالك). */

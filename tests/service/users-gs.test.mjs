@@ -1722,3 +1722,13 @@ test('طلب حد تاني ما ينفعش يتسلم من حسابي', () => {
   assert.equal(wrong.ok, false);
   assert.equal(wrong.code, 'notfound');
 });
+
+test('header_texts بيرجع من header.get زي ما المالك حفظه', () => {
+  const service = serviceWith();
+  const owner = tokenFor(service, OWNER, 'owner1234');
+  const payload = JSON.stringify([{ text: 'روز سويتس', font: 'cairo', size: 30, color: '#ffd36a', align: 'center', animation: 'wave', effect: 'glow', order: 1, visible: true }]);
+  const saved = service.run('headerSave', { token: owner, header_texts: payload });
+  assert.equal(saved.ok, true, saved.error);
+  const read = service.run('headerGet').header;
+  assert.equal(read.header_texts, payload);
+});
