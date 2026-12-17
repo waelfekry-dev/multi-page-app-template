@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>محرر هيدر المتجر</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+  html, body { margin: 0; padding: 0; background: #f3f4f6; font-family: -apple-system, "Segoe UI", Tahoma, sans-serif; overscroll-behavior: none; }
+  #wrap { max-width: 760px; margin: 0 auto; padding: 8px; }
+  #stage { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.12); position: relative; width: 100%; aspect-ratio: 3 / 1; direction: ltr; touch-action: none; }
+  #stage .canvas-container { position: absolute !important; top: 0; left: 0; transform-origin: top left; }
+  #stage canvas, #stage .upper-canvas { display: block; touch-action: none; -webkit-user-select: none; user-select: none; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  button { flex: 1 1 auto; min-width: 72px; padding: 11px 8px; font-size: 13px; border-radius: 10px; border: 1px solid #d1d5db; background: #fff; color: #111; font-weight: 700; }
+  button:active { background: #e5e7eb; }
+  button.red { color: #d92d20; border-color: #f5b5ae; background: #fef3f2; }
+  button.on { background: #1e6bff; border-color: #1e6bff; color: #fff; }
+  .grp { margin-top: 10px; font-size: 12px; color: #6b7280; font-weight: 700; }
+  .row { display: flex; gap: 6px; margin-top: 6px; }
+  .row button { flex: 1; }
+  #hint { font-size: 12px; color: #6b7280; margin: 8px 2px; line-height: 1.5; }
+  #msg { font-size: 12px; color: #059669; margin: 8px 2px; min-height: 16px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage"><canvas id="c"></canvas></div>
+  <div id="hint">دوس على الصورة تختارها، اسحبها بإصبع، كبّرها بإصبعين أو من المربعات اللي على الأطراف، ودوّرها بإصبعين أو من المربع اللي فوق.</div>
+
+  <div class="bar">
+    <button id="add">+ صورة</button>
+    <button id="dup">⧉ تكرار</button>
+    <button id="del" class="red">🗑 شيل</button>
+  </div>
+
+  <div class="grp">تعديل</div>
+  <div class="row">
+    <button id="rot">↻ تدوير ٩٠°</button>
+    <button id="fx">⇋ قلب أفقي</button>
+    <button id="fy">⇅ قلب رأسي</button>
+  </div>
+
+  <div class="grp">ترتيب الطبقة</div>
+  <div class="row">
+    <button id="up">▲ لفوق</button>
+    <button id="down">▼ لتحت</button>
+  </div>
+
+  <div class="grp">محاذاة</div>
+  <div class="row">
+    <button id="midh">وسط أفقي</button>
+    <button id="midv">وسط رأسي</button>
+    <button id="full">ملء العرض</button>
+  </div>
+
+  <div class="grp">الشفافية</div>
+  <div class="row">
+    <button id="opd">−</button>
+    <button id="op100">١٠٠٪</button>
+    <button id="opu">+</button>
+  </div>
+
+  <div class="row" style="margin-top:10px">
+    <button id="lock">🔓 قفل الحركة</button>
+    <button id="save" class="on">حفظ</button>
+  </div>
+  <input id="file" type="file" accept="image/*" style="display:none" />
+  <div id="msg"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/fabric@7.4.0/dist/index.min.js"></script>
+<script>
+/* ================== إعدادات ================== */
+var W = 1080, H = 360;                 // مقاس الكانفس المنطقي — نسبة ٣:١ زي هيدر المتجر (CANVAS_ASPECT=3)
+var API = 'https://script.google.com/macros/s/AKfycby93UxpyayDz17ykYzN3a6VRN8nj-2pi3AnBsqgd_ofhW5Gt5AXwdij_bkJIihSyiwx/exec';
+var cv = new fabric.Canvas('c', { width: W, height: H, backgroundColor: '#ffffff', preserveObjectStacking: true, selection: false });
+var seq = 0, bg = { kind: 'solid', color: '#ffffff', from: '#f7c6da', to: '#e07aa6', dir: 'v', url: '' };
+var flare = { on: false, color: '#ffffff', x: 0.72, y: 0.28, size: 0.5 };
+var originalLayers = [];   // نسخة الطبقات الأصلية زي ما جت من الخدمة
+var msgEl = document.getElementById('msg');
+function say(t) { msgEl.textContent = t || ''; }
+function uid() { seq += 1; return 'l' + Date.now().toString(36) + seq; }
+/* التوكن مش مكتوب في الصفحة أبدًا: تطبيق المالك بيحقنه وقت التشغيل عبر setToken()
+   (أو ?token= للتجربة المحلية بس). من غير توكن الصفحة بتقرا بس ومبتقدرش تحفظ. */
+var RUNTIME_TOKEN = '';
+function token() {
+  if (RUNTIME_TOKEN) return RUNTIME_TOKEN;
+  var m = /[?&]token=([^&]+)/.exec(location.search);
+  return (m && decodeURIComponent(m[1])) || localStorage.getItem('owner_token') || '';
+}
+
+/* ================== مقاس الشاشة ================== */
+function fitStage() {
+  var st = document.getElementById('stage');
+  var k = st.clientWidth / W;
+  var cc = st.querySelector('.canvas-container');
+  if (cc) cc.style.transform = 'scale(' + k + ')';
+}
+window.addEventListener('resize', fitStage);
+setTimeout(fitStage, 0); setTimeout(fitStage, 250);
+
+/* ================== إضافة صور ================== */
+function addImageUrl(url, opts) {
+  opts = opts || {};
+  var make = (fabric.FabricImage && fabric.FabricImage.fromURL)
+    ? fabric.FabricImage.fromURL(url, { crossOrigin: 'anonymous' })
+    : Promise.reject(new Error('no FabricImage'));
+  return make.then(function (img) {
+    var s = Math.min((W * 0.5) / img.width, (H * 0.8) / img.height, 1);
+    img.set({ left: opts.left == null ? W / 2 : opts.left, top: opts.top == null ? H / 2 : opts.top, originX: 'center', originY: 'center', scaleX: s, scaleY: s });
+    img.layerId = opts.id || uid();
+    img.kind = 'image';
+    img.srcUrl = url;
+    cv.add(img);
+    if (opts.silent !== true) { cv.setActiveObject(img); cv.requestRenderAll(); }
+    return img;
+  });
+}
+document.getElementById('add').onclick = function () { document.getElementById('file').click(); };
+document.getElementById('file').onchange = function (e) {
+  var f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  var fr = new FileReader();
+  fr.onload = function () { addImageUrl(String(fr.result)).then(function () { say('اتضافت صورة ✓'); }); };
+  fr.readAsDataURL(f);
+};
+
+/* ================== أدوات ================== */
+function act() { return cv.getActiveObject(); }
+function need() { var o = act(); if (!o) { say('اختار صورة الأول'); return null; } return o; }
+function done(t) { cv.requestRenderAll(); say(t); }
+document.getElementById('del').onclick = function () { var o = need(); if (!o) return; cv.remove(o); cv.discardActiveObject(); done('اتشالت ✓'); };
+document.getElementById('dup').onclick = function () {
+  var o = need(); if (!o) return;
+  o.clone().then(function (c) { c.set({ left: o.left + 24, top: o.top + 24, layerId: uid() }); cv.add(c); cv.setActiveObject(c); done('اتكررت ✓'); });
+};
+document.getElementById('rot').onclick = function () { var o = need(); if (!o) return; o.set('angle', ((Math.round(o.angle / 90) * 90 + 90) % 360)); done('اتدوّرت ' + o.angle + '°'); };
+document.getElementById('fx').onclick = function () { var o = need(); if (!o) return; o.set('flipX', !o.flipX); done(o.flipX ? 'قلب أفقي ✓' : 'رجع زي الأول'); };
+document.getElementById('fy').onclick = function () { var o = need(); if (!o) return; o.set('flipY', !o.flipY); done(o.flipY ? 'قلب رأسي ✓' : 'رجع زي الأول'); };
+document.getElementById('up').onclick = function () { var o = need(); if (!o) return; cv.bringObjectForward(o); done('طبقة لفوق'); };
+document.getElementById('down').onclick = function () { var o = need(); if (!o) return; cv.sendObjectBackwards(o); done('طبقة لتحت'); };
+document.getElementById('midh').onclick = function () { var o = need(); if (!o) return; o.set('left', W / 2); o.setCoords(); done('وسط أفقي ✓'); };
+document.getElementById('midv').onclick = function () { var o = need(); if (!o) return; o.set('top', H / 2); o.setCoords(); done('وسط رأسي ✓'); };
+document.getElementById('full').onclick = function () {
+  var o = need(); if (!o) return;
+  var s = (W * 0.96) / (o.width || 1);
+  o.set({ scaleX: s, scaleY: s, left: W / 2, top: H / 2 }); o.setCoords(); done('ملء العرض ✓');
+};
+document.getElementById('opu').onclick = function () { var o = need(); if (!o) return; o.set('opacity', Math.min(1, Math.round((o.opacity + 0.1) * 10) / 10)); done('شفافية ' + Math.round(o.opacity * 100) + '%'); };
+document.getElementById('opd').onclick = function () { var o = need(); if (!o) return; o.set('opacity', Math.max(0.1, Math.round((o.opacity - 0.1) * 10) / 10)); done('شفافية ' + Math.round(o.opacity * 100) + '%'); };
+document.getElementById('op100').onclick = function () { var o = need(); if (!o) return; o.set('opacity', 1); done('شفافية ١٠٠٪'); };
+document.getElementById('lock').onclick = function () {
+  var o = need(); if (!o) return;
+  var lk = !o.lockedMove;
+  o.lockedMove = lk;
+  o.set({ selectable: !lk, evented: !lk, lockMovementX: lk, lockMovementY: lk, lockScalingX: lk, lockScalingY: lk, lockRotation: lk, hasControls: !lk });
+  if (lk) cv.discardActiveObject();
+  document.getElementById('lock').textContent = lk ? '🔒 مقفولة — افتحها' : '🔓 قفل الحركة';
+  done(lk ? 'اتقفلت ✓' : 'اتفتحت ✓');
+};
+
+/* ================== بنتش بإصبعين (تكبير + تدوير + سحب) ==================
+   بيشتغل مع السحب بإصبع واحد من غير تعارض: بنعترض بس لما يبقى فيه إصبعين. */
+var pinch = null;
+function tdist(t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy) || 1; }
+function tang(t) { return Math.atan2(t[1].clientY - t[0].clientY, t[1].clientX - t[0].clientX) * 180 / Math.PI; }
+function tmid(t) { return { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 }; }
+function pxToCanvas() { var r = cv.upperCanvasEl.getBoundingClientRect(); return cv.getWidth() / (r.width || 1); }
+
+function pinchStart(e) {
+  var o = cv.getActiveObject();
+  if (!o || o.lockedMove) return;
+  var t = e.touches, m = tmid(t);
+  pinch = { o: o, d0: tdist(t), a0: tang(t), sx: o.scaleX, sy: o.scaleY, ang: o.angle || 0, left: o.left, top: o.top, mx: m.x, my: m.y };
+  cv.discardActiveObject();
+  cv.skipTargetFind = true;
+  cv.requestRenderAll();
+  e.preventDefault(); e.stopPropagation();
+}
+function pinchMove(e) {
+  if (!pinch) return;
+  var t = e.touches;
+  if (t.length < 2) return;
+  var o = pinch.o, ratio = tdist(t) / pinch.d0, m = tmid(t), k = pxToCanvas();
+  var sc = Math.max(0.02, Math.min(20, ratio));
+  o.set({
+    scaleX: pinch.sx * sc,
+    scaleY: pinch.sy * sc,
+    angle: Math.round(pinch.ang + (tang(t) - pinch.a0)),
+    left: pinch.left + (m.x - pinch.mx) * k,
+    top: pinch.top + (m.y - pinch.my) * k
+  });
+  o.setCoords();
+  cv.requestRenderAll();
+  e.preventDefault(); e.stopPropagation();
+}
+function pinchEnd(e) {
+  if (!pinch) return;
+  var o = pinch.o;
+  pinch = null;
+  cv.skipTargetFind = false;
+  if (o) { cv.setActiveObject(o); }
+  cv.requestRenderAll();
+  say('تكبير/تدوير ✓');
+}
+function bindPinch() {
+  var el = cv.upperCanvasEl;
+  el.addEventListener('touchstart', function (e) { if (e.touches.length >= 2) pinchStart(e); }, { passive: false, capture: true });
+  el.addEventListener('touchmove', function (e) { if (pinch) pinchMove(e); }, { passive: false, capture: true });
+  el.addEventListener('touchend', function (e) { if (pinch && e.touches.length < 2) pinchEnd(e); }, { passive: false, capture: true });
+  el.addEventListener('touchcancel', function (e) { if (pinch) pinchEnd(e); }, { passive: false, capture: true });
+}
+bindPinch();
+
+/* ================== صيغة الحفظ: نفس صيغة التطبيق (CanvasData v:1) ================== */
+/* الطبقات اللي الصفحة دي مش بتعدّلها (نصوص/أشكال) بتترجع زي ما هي بالحرف،
+   وطبقات الصور بتتحدّث مكانها أو تتضاف في الآخر — عشان الحفظ ما يمسحش شغل تاني. */
+function toAppFormat() {
+  var base = originalLayers.map(function (l) { return JSON.parse(JSON.stringify(l)); });
+  var maxZ = 0; base.forEach(function (l) { if ((l.z || 0) > maxZ) maxZ = l.z || 0; });
+  var byId = {};
+  base.forEach(function (l, i) { byId[String(l.id)] = i; });
+  cv.getObjects().forEach(function (o, i) {
+    var rec = {
+      id: o.layerId || ('l' + i),
+      kind: 'image',
+      x: Math.round((o.left / W) * 10000) / 10000,
+      y: Math.round((o.top / H) * 10000) / 10000,
+      w: Math.round(((o.width * o.scaleX) / W) * 10000) / 10000,
+      h: Math.round(((o.height * o.scaleY) / H) * 10000) / 10000,
+      rot: Math.round(o.angle) || 0,
+      url: o.srcUrl || '',
+      opacity: o.opacity == null ? 1 : Math.round(o.opacity * 100) / 100,
+      flipX: !!o.flipX,
+      flipY: !!o.flipY,
+      locked: !!o.lockedMove
+    };
+    if (byId[rec.id] != null) { rec.z = base[byId[rec.id]].z; base[byId[rec.id]] = rec; }
+    else { rec.z = maxZ + 1 + i; base.push(rec); }
+  });
+  base.sort(function (a, b) { return (a.z || 0) - (b.z || 0); });
+  return { v: 1, bg: bg, flare: flare, layers: base };
+}
+function fromAppFormat(d) {
+  if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return false; } }
+  if (!d || typeof d !== 'object') return false;
+  if (d.bg && typeof d.bg === 'object') bg = { kind: d.bg.kind || 'solid', color: d.bg.color || '#ffffff', from: d.bg.from || '#f7c6da', to: d.bg.to || '#e07aa6', dir: d.bg.dir || 'v', url: d.bg.url || '' };
+  if (d.flare && typeof d.flare === 'object') flare = { on: !!d.flare.on, color: d.flare.color || '#ffffff', x: +d.flare.x || 0.72, y: +d.flare.y || 0.28, size: +d.flare.size || 0.5 };
+  cv.clear(); cv.backgroundColor = bg.kind === 'solid' ? (bg.color || '#ffffff') : '#ffffff';
+  var ls = Array.isArray(d.layers) ? d.layers.slice() : [];
+  originalLayers = JSON.parse(JSON.stringify(ls));
+  ls.sort(function (a, b) { return (a.z || 0) - (b.z || 0); });
+  ls.forEach(function (l) {
+    if (l.kind !== 'image' || !l.url) return;      // النصوص والأشكال بتفضل في البيانات زي ما هي (الصفحة دي للصور)
+    addImageUrl(l.url, { left: l.x * W, top: l.y * H, id: l.id, silent: true }).then(function (img) {
+      var s = ((l.w || 0.3) * W) / img.width;
+      img.set({ scaleX: s, scaleY: s, angle: l.rot || 0, opacity: l.opacity == null ? 1 : l.opacity, flipX: !!l.flipX, flipY: !!l.flipY });
+      if (l.locked) { img.lockedMove = true; img.set({ selectable: false, evented: false, hasControls: false }); }
+      img.setCoords(); cv.requestRenderAll();
+    });
+  });
+  return true;
+}
+/* الجسر اللي التطبيق بينده عليه (WebView) */
+window.HEADER_EDITOR_API = {
+  setToken: function (t) { RUNTIME_TOKEN = String(t || ''); say(RUNTIME_TOKEN ? 'توكن المالك اتظبط ✓' : 'مفيش توكن — قراءة بس'); },
+  load: function (json) { return fromAppFormat(json); },
+  save: function () { return JSON.stringify(toAppFormat()); },
+  count: function () { return cv.getObjects().length; }
+};
+
+/* ================== الخدمة: قراءة وحفظ header_canvas ================== */
+function formEncode(f) { return Object.keys(f).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(f[k] == null ? '' : f[k]); }).join('&'); }
+function post(fields, ms) {
+  var ctl = new AbortController();
+  var t = setTimeout(function () { ctl.abort(); }, ms || 45000);
+  return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' }, body: formEncode(fields), signal: ctl.signal })
+    .then(function (r) { return r.text(); })
+    .then(function (txt) { clearTimeout(t); try { return JSON.parse(txt); } catch (e) { throw new Error('رد الخدمة مش JSON'); } });
+}
+function loadFromService() {
+  say('بجيب التصميم الحالي…');
+  return post({ action: 'header.get' }, 30000).then(function (j) {
+    if (!j || j.ok !== true) { say('مقدرتش أقرا الهيدر: ' + ((j && j.error) || 'خطأ')); return false; }
+    var h = j.header || {};
+    var ok = fromAppFormat(h.header_canvas || '');
+    say(ok ? 'التصميم الحالي اتقرأ ✓' : 'مفيش تصميم محفوظ');
+    return ok;
+  }).catch(function (e) { say('مشكلة شبكة: ' + (e.message || e)); return false; });
+}
+function saveToService() {
+  var tk = token();
+  if (!tk) { say('مفيش توكن مالك — مش هينفع أحفظ'); return Promise.resolve(false); }
+  var json = JSON.stringify(toAppFormat());
+  say('بنحفظ…');
+  return post({ action: 'header.save', token: tk, header_canvas: json }, 60000).then(function (j) {
+    if (!j || j.ok !== true) { say('الحفظ فشل: ' + ((j && j.error) || 'خطأ')); return false; }
+    say('اتحفظ ✓ (' + json.length + ' حرف)');
+    return true;
+  }).catch(function (e) { say('مشكلة شبكة في الحفظ: ' + (e.message || e)); return false; });
+}
+document.getElementById('save').onclick = function () {
+  if (/[?&]dry=1/.test(location.search)) { say('وضع تجربة: ' + JSON.stringify(toAppFormat()).length + ' حرف (مفيش حفظ)'); return; }
+  saveToService();
+};
+/* أول ما الصفحة تفتح: هات التصميم الحالي */
+if (!/[?&]dry=1/.test(location.search)) setTimeout(loadFromService, 400);
+window.__cv = cv;
+</script>
+</body>
+</html>
