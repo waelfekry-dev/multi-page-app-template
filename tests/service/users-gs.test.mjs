@@ -878,6 +878,33 @@ test('header.save بيقبل صورة خلفية Data URL، والفاضي بي�
   assert.equal(cleared.header.header_extra_image, '');
 });
 
+test('الجديد بيحذف القديم: صورة بتمسح الكانفس، وفيديو بيمسح الصورة والكانفس', () => {
+  const service = serviceWith();
+  const token = tokenFor(service, OWNER, 'owner1234');
+  const canvas = JSON.stringify({ v: 1, bg: { kind: 'gradient', from: '#f7c6da', to: '#e07aa6', dir: 'v' }, layers: [{ id: 't1', kind: 'text', text: 'روز', x: 0.5, y: 0.4, w: 0.6, h: 0.2 }] });
+  const withCanvas = service.run('headerSave', { token, header_line1: 'روز', header_canvas: canvas });
+  assert.equal(withCanvas.header.header_canvas, '', 'الكانفس مبقاش بيتحفظ خالص');
+
+  // رفع صورة والتطبيق لسه بيبعت الكانفس القديم معاه: الصورة تكسب والكانفس يتمسح.
+  const withImage = service.run('headerSave', { token, header_line1: 'روز', header_canvas: canvas, header_bg_image: pngDataUrl() });
+  assert.match(withImage.header.header_bg_image, /^https:\/\/drive\.google\.com/);
+  assert.equal(withImage.header.header_canvas, '', 'الصورة مسحت الكانفس');
+
+  // رفع فيديو بعد الصورة: الفيديو يمسح الصورة والكانفس.
+  const withVideo = service.run('headerSave', {
+    token, header_line1: 'روز', header_canvas: canvas,
+    header_bg_image: withImage.header.header_bg_image,
+    header_bg_media: 'https://drive.google.com/uc?export=download&id=abc123456789', header_bg_media_type: 'video',
+  });
+  assert.equal(withVideo.header.header_bg_media, 'https://drive.google.com/uc?export=download&id=abc123456789');
+  assert.equal(withVideo.header.header_bg_image, '', 'الفيديو مسح الصورة');
+  assert.equal(withVideo.header.header_canvas, '', 'الفيديو مسح الكانفس');
+
+  // حفظ نص لوحده مش بيلمس الوسائط.
+  const textOnly = service.run('headerSave', { token, header_line1: 'اسم جديد' });
+  assert.equal(textOnly.header.header_bg_media, 'https://drive.google.com/uc?export=download&id=abc123456789', 'تعديل النص مش بيمسح الفيديو');
+});
+
 test('صورة زيادة بايظة بترفض الحفظ برسالة عربية عن الصورة', () => {
   const service = serviceWith();
   const token = tokenFor(service, OWNER, 'owner1234');
@@ -1741,7 +1768,7 @@ test('طلب حد تاني ما ينفعش يتسلم من حسابي', () => {
   assert.equal(wrong.code, 'notfound');
 });
 
-test('header_canvas بيترجع زي ما اتحفظ بالحرف', () => {
+test('header_canvas اتقفل: الحفظ بيرفضه ويرجع فاضي (قرار وائل)', () => {
   const service = serviceWith();
   const owner = tokenFor(service, OWNER, 'owner1234');
   const payload = JSON.stringify({
@@ -1753,7 +1780,7 @@ test('header_canvas بيترجع زي ما اتحفظ بالحرف', () => {
   assert.equal(saved.ok, true, saved.error);
   assert.deepEqual(saved.changed || [], []);
   const read = service.run('headerGet').header;
-  assert.equal(read.header_canvas, payload);
+  assert.equal(read.header_canvas, '', 'الكانفس مبقاش بيتحفظ ولا بيترجع');
 });
 
 test('header_texts بيرجع من header.get زي ما المالك حفظه', () => {

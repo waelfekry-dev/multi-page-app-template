@@ -42,14 +42,37 @@ test('الكانفس: الخلفية والطبقات بترسم بترتيب z 
   assert.equal(img.style.opacity, '0.8');
 });
 
-test('الكانفس: المتجر بيرسمه من الإعدادات ويسيب القديم لو الحقل مش موجود', async () => {
+test('الكانفس: المتجر مبقاش بيرسمه خالص — بيرسم النص أو الصورة بس', async () => {
   const { document } = loadPage('index.html');
-  const withCanvas = normalizeHeader({ header_canvas: JSON.stringify(canvas) });
-  assert.equal(withCanvas.enabled, true);
+  const withCanvas = normalizeHeader({
+    header_canvas: JSON.stringify(canvas),
+    header_texts: JSON.stringify([{ text: 'روز سويتس', font: 'cairo', size: 30, color: '#ffd36a', align: 'center' }]),
+  });
   const card = renderHeaderCard(document, withCanvas);
-  assert.ok(card.className.includes('hdr-canvas'));
+  assert.ok(!card.className.includes('hdr-canvas'), 'الكانفس مبقاش بيتعرض في المتجر');
+  assert.ok(card.textContent.includes('روز سويتس'), 'المتجر بيرسم النص بدل الكانفس');
 
   const legacy = renderHeaderCard(document, normalizeHeader({ header_texts: JSON.stringify([{ text: 'روز سويتس', font: 'cairo', size: 30, color: '#ffd36a', align: 'center' }]) }));
   assert.ok(!legacy.className.includes('hdr-canvas'));
   assert.ok(legacy.textContent.includes('روز سويتس'));
+});
+
+test('الأولوية: صورة الخلفية أو الوسائط المرفوعة بتغلب الكانفس', async () => {
+  const { document } = loadPage('index.html');
+  const withBoth = normalizeHeader({
+    header_canvas: JSON.stringify(canvas),
+    header_bg_image: 'https://drive.google.com/thumbnail?id=1j3W46wtJ9WT7Bu9iHDfpK5mSZVesaS8O&sz=w1200',
+  });
+  const imageCard = renderHeaderCard(document, withBoth);
+  assert.ok(!imageCard.className.includes('hdr-canvas'), 'الكانفس ما يرسمش لو فيه صورة خلفية');
+  assert.ok(imageCard.className.includes('has-bg'), 'صورة الخلفية هي اللي تترسم');
+
+  const withVideo = normalizeHeader({
+    header_canvas: JSON.stringify(canvas),
+    header_bg_media: 'https://drive.google.com/uc?export=download&id=abc123456789',
+    header_bg_media_type: 'video',
+  });
+  const videoCard = renderHeaderCard(document, withVideo);
+  assert.ok(!videoCard.className.includes('hdr-canvas'), 'الكانفس ما يرسمش لو فيه فيديو مرفوع');
+  assert.ok(videoCard.className.includes('has-bg-video'), 'الفيديو هو اللي يترسم');
 });

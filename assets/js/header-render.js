@@ -401,10 +401,10 @@ function fitCardToBanner(doc, config, box) {
 // كارت الهيدر: السطر الأول (اسم المتجر) بكلمات ملوّنة، وتحته السطر التاني.
 export function renderHeaderCard(doc, rawConfig = {}) {
   const config = normalizeHeader(rawConfig);
-  // كانفس المحرر الحر أولًا: لو الحقل موجود وسليم هو اللي بيترسم، ولو مش سليم
-  // (أو المتجر لسه مش عارف حقل جديد) بنكمل بالطريقة القديمة زي ما هي.
-  const canvas = parseHeaderCanvas(config.canvas || rawConfig);
-  if (canvas) return renderCanvasCard(doc, canvas);
+  // الكانفس اتشال نهائيًا من المتجر (قرار وائل): المتجر بيرسم اللي المالك رفعه —
+  // صورة متحركة/فيديو (header_bg_media) أو صورة الخلفية (header_bg_image) — وبعدهم النص.
+  // لو مفيش صورة ولا وسائط، بيترسم النص بس. مفيش أي مسار بيرجّع الكانفس للشاشة.
+  // (دوال الكانفس لسه مصدّرة تحت عشان صفحة معاينة المحرر بتستخدمها.)
   const box = doc.createElement('div');
   box.id = 'store-line';
   box.className = 'store-line store-line--festive hdr';

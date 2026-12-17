@@ -2371,6 +2371,18 @@ function headerSheet_() {
 }
 
 // قراءة إعدادات الهيدر من الشيت زي ما هي (القيم الغايبة بترجع فاضية).
+// نوع الهيدر اللي الطلب ده غيّره فعليًا: media (فيديو/GIF) أو image أو canvas، أو '' لو مفيش تغيير.
+// المقارنة بالقيمة المحفوظة مش بمجرد وجود الحقل: تطبيق المالك بيبعت الصف كامل كل مرة،
+// فلو حسبنا «الحقل موجود» كل حفظ عادي كان بيمسح الأنواع التانية من غير ما المالك يقصد.
+function headerChangedKind_(params, values, existing) {
+  var has = function (key) { return Object.prototype.hasOwnProperty.call(params, key); };
+  var now = function (key) { return String(values[key] == null ? '' : values[key]).trim(); };
+  var was = function (key) { return String(existing[key] == null ? '' : existing[key]).trim(); };
+  if (has('header_bg_media') && now('header_bg_media') && now('header_bg_media') !== was('header_bg_media')) return 'media';
+  if (has('header_bg_image') && now('header_bg_image') && now('header_bg_image') !== was('header_bg_image')) return 'image';
+  return '';
+}
+
 function headerRead_() {
   var map = settingsMap();
   var out = {};
@@ -2953,6 +2965,9 @@ function headerSave(params) {
   var images = headerUploadImages_(params);
   if (images.error) return { ok: false, field: images.field, error: images.error };
   var values = headerValues_(params);
+  // الكانفس اتقفل نهائيًا (قرار وائل): بنكتبه فاضي مهما وصله، فما ينفعش يمسح صورة
+  // ولا يرجع يظهر في المتجر. الصف بيفضل في تبويب الإعدادات فاضي ومش بيتقرا.
+  values.header_canvas = '';
   if (images.bg) values.header_bg_image = images.bg;
   if (images.extra) values.header_extra_image = images.extra;
   if (images.stk1) values.header_sticker_custom = images.stk1;
@@ -2974,14 +2989,30 @@ function headerSave(params) {
     // اللي جاي في الطلب بس هو اللي بيتكتب: الحقل الغايب معناه «سيبه زي ما هو»،
     // مش «رجّعه فاضي». ده اللي كان بيخلي حفظ جزئي من التطبيق يمسح نص الهيدر.
     var clearList = String(params.header_clear == null ? '' : params.header_clear).split(',');
+    // الكانفس ميت: بنمسح خليته في كل حفظ عشان أي قيمة قديمة ما تفضلش في الشيت.
+    if (clearList.indexOf('header_canvas') < 0) clearList.push('header_canvas');
     var clearAll = clearList.indexOf('all') >= 0;
     var existing = headerRead_();
+    // قاعدة المالك: «الجديد يحذف القديم أوتوماتك» — مفتاح واحد فعّال في أي وقت.
+    // رفع صورة بيمسح الكانفس والفيديو، ورفع فيديو بيمسح الكانفس والصورة،
+    // وحفظ كانفس بيمسح الصورة والفيديو. التعديل في النصوص لوحده مش بيلمس أي وسائط.
+    var changedKind = headerChangedKind_(params, values, existing);
+    if (changedKind) {
+      var killByKind = {
+        media: ['header_canvas', 'header_bg_image'],
+        image: ['header_canvas', 'header_bg_media', 'header_bg_media_type'],
+          };
+      var killList = killByKind[changedKind] || [];
+      for (var q = 0; q < killList.length; q += 1) {
+        if (clearList.indexOf(killList[q]) < 0) clearList.push(killList[q]);
+      }
+    }
     for (var k = 0; k < HEADER_KEYS.length; k += 1) {
       var name = HEADER_KEYS[k];
       var inClear = clearAll || clearList.indexOf(name) >= 0;
       // الحقل بيتكتب لو جاي في الطلب أو لو مطلوب مسحه صريح؛ غير كده بيتساب زي ما هو.
       if (name !== 'header_updated' && !inClear && !Object.prototype.hasOwnProperty.call(params, name)) continue;
-      var value = name === 'header_updated' ? now : (Object.prototype.hasOwnProperty.call(params, name) ? values[name] : '');
+      var value = name === 'header_updated' ? now : (inClear ? '' : (Object.prototype.hasOwnProperty.call(params, name) ? values[name] : ''));
       if (value === undefined) continue;
       var row = at[name] || ++last;
       var range = tab.getRange(row, 1, 1, 2);
@@ -2999,6 +3030,8 @@ function headerSave(params) {
     for (var c = 0; c < HEADER_KEYS.length; c += 1) {
       var ck = HEADER_KEYS[c];
       if (ck === 'header_updated') continue;
+      // الكانفس متقفل بقرار من المالك، فالاختلاف فيه مش خطأ يستاهل إنذار في التطبيق.
+      if (ck === 'header_canvas') continue;
       if (!Object.prototype.hasOwnProperty.call(params, ck)) continue;
       var sentText = String(params[ck] == null ? '' : params[ck]);
       var savedText = String(saved.header[ck] == null ? '' : saved.header[ck]);

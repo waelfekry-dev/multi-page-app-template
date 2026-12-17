@@ -182,3 +182,20 @@ test('أول فتح بكاش فاضي وفيه أصناف معروضة: مفيش
   assert.equal(document.querySelector('#data-source-banner'), null, 'شريط التحذير ظاهر مع أصناف معروضة');
   restore();
 });
+
+test('الكتالوج: الطلب POST بجسم public.catalog (الخدمة بترفض GET)', async () => {
+  restore();
+  clearCache();
+  const seen = [];
+  const fetcher = async (url, init) => {
+    seen.push({ url: String(url), init: init || {} });
+    return { ok: true, json: async () => PAYLOAD };
+  };
+  await prepareData({ fetch: fetcher, seed: false, dataConfig: { catalog: CATALOG_URL, cacheMinutes: 0 } });
+  assert.equal(seen.length >= 1, true);
+  assert.equal(seen[0].init.method, 'POST', 'لازم POST لأن doGet بيرفض');
+  assert.equal(JSON.parse(seen[0].init.body).action, 'public.catalog');
+  assert.match(String(seen[0].init.headers['Content-Type']), /text\/plain/, 'text/plain عشان مفيش preflight');
+  assert.equal(ITEMS.length, 2, 'الأصناف وصلت من الخدمة');
+  restore();
+});

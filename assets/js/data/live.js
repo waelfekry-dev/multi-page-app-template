@@ -418,7 +418,14 @@ async function fetchCatalogPayload(config, env) {
   let lastError = null;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      const response = await fetchWithTimeout(fetcher, url, { method: 'GET' }, config.timeoutMs || NET_TIMEOUT_MS);
+      // الخدمة بتقرا الإجراء من جسم الطلب (doPost) — وGET بيرجع رسالة «اللينك للـAPI بس»،
+      // وده كان بيخلي المتجر يعرض نسخة الأصناف المحفوظة بدل الشيت.
+      // text/plain مقصود: الطلب يفضل «بسيط» من غير preflight (OPTIONS) الخدمة ما بتردش عليه.
+      const response = await fetchWithTimeout(fetcher, url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'public.catalog' }),
+      }, config.timeoutMs || NET_TIMEOUT_MS);
       const payload = await response.json();
       if (!payload || payload.ok !== true) {
         throw new SheetError('products', [(payload && payload.error) || 'رد غير مفهوم من كتالوج المتجر']);
