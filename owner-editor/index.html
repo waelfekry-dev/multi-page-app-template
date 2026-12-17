@@ -3,682 +3,137 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>محرر هيدر المتجر</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Tajawal:wght@400;700&family=Almarai:wght@400;700&family=Changa:wght@400;700&family=Reem+Kufi:wght@400;700&family=Lalezar&family=Amiri:wght@400;700&family=Poppins:wght@400;700&family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+<title>هيدر المتجر — صورة أو فيديو</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
-  html, body { margin: 0; padding: 0; height: 100%; background: #0f1115; font-family: -apple-system, "Segoe UI", Tahoma, sans-serif; overscroll-behavior: none; max-width: 100%; overflow: hidden; }
-  #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; position: relative; }
-  #topbar { height: 48px; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: #1E88E5; color: #fff; flex: 0 0 auto; }
-  #topbar button { background: transparent; border: 0; color: #fff; font-size: 18px; padding: 8px; min-width: 40px; }
-  #topbar .title { flex: 1; text-align: center; font-size: 14px; font-weight: 800; }
-  #stagewrap { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px; overflow: hidden; }
-  #stage { position: relative; width: 100%; max-height: 100%; aspect-ratio: 3 / 1; background: #fff; border-radius: 10px; overflow: hidden; direction: ltr; touch-action: none; flex: 0 0 auto; }
-  #stage .canvas-container { position: absolute !important; top: 0; left: 0; transform-origin: top left; }
-  #stage canvas, #stage .upper-canvas { display: block; touch-action: none; -webkit-user-select: none; user-select: none; }
-  #panel { flex: 0 0 auto; max-height: 42vh; overflow-y: auto; background: #fff; border-top: 1px solid #e3e6ea; padding: 8px 8px 12px; display: none; }
-  #panel.on { display: block; }
-  #panel h4 { margin: 8px 2px 6px; font-size: 12px; color: #6b7280; font-weight: 800; }
-  .row { display: flex; flex-wrap: wrap; gap: 6px; }
-  .row > button, .chip { flex: 0 0 auto; min-width: 54px; padding: 9px 10px; font-size: 13px; border-radius: 10px; border: 1px solid #d1d5db; background: #fff; color: #111; font-weight: 700; }
-  .chip.on { background: #1e6bff; border-color: #1e6bff; color: #fff; }
-  .fonts button { min-width: 96px; text-align: center; }
-  #bar { flex: 0 0 auto; display: flex; background: #ffffff; border-top: 1px solid #e3e6ea; padding: 4px 2px 6px; }
-  #bar button { flex: 1; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; color: #111; font-size: 11px; font-weight: 700; }
-  #bar button .ico { font-size: 18px; }
-  #bar button.on { color: #1e6bff; }
-  #msg { flex: 0 0 auto; font-size: 12px; color: #059669; padding: 0 10px 4px; min-height: 16px; background: #fff; }
-  input[type=range] { width: 100%; }
-  .sw { width: 34px; height: 34px; border-radius: 17px; border: 1px solid #d1d5db; flex: 0 0 auto; }
-  .hintline { font-size: 12px; color: #6b7280; padding: 4px 2px; }
+  html, body { margin: 0; padding: 0; height: 100%; background: #0f1115; font-family: -apple-system, "Segoe UI", Tahoma, sans-serif; }
+  #app { min-height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 14px; }
+  h1 { color: #fff; font-size: 17px; margin: 4px 2px 0; }
+  .card { background: #fff; border-radius: 14px; padding: 14px; }
+  .prev { width: 100%; aspect-ratio: 3 / 1; border-radius: 10px; background: #e5e7eb center/cover no-repeat; display: flex; align-items: center; justify-content: center; color: #6b7280; font-size: 13px; overflow: hidden; }
+  .prev video, .prev img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  button.big { width: 100%; padding: 16px; font-size: 16px; font-weight: 800; border-radius: 12px; border: 0; margin-top: 10px; }
+  #pickImg { background: #1e6bff; color: #fff; }
+  #pickVid { background: #111827; color: #fff; }
+  #saveBtn { background: #059669; color: #fff; }
+  #msg { font-size: 14px; font-weight: 800; padding: 10px 12px; border-radius: 10px; background: #f3f4f6; color: #374151; }
+  #msg.ok { background: #ecfdf5; color: #047857; }
+  #msg.err { background: #fef3f2; color: #b42318; }
+  #msg.busy { background: #eff6ff; color: #1e40af; }
+  .hint { font-size: 12px; color: #6b7280; margin-top: 6px; line-height: 1.5; }
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="topbar">
-    <button id="closeBtn">✕</button>
-    <button id="undoBtn">↺</button>
-    <button id="redoBtn">↻</button>
-    <div class="title">محرر الهيدر</div>
-    <button id="saveBtn" style="font-weight:800">✓</button>
-  </div>
-
-  <div id="stagewrap"><div id="stage"><canvas id="c"></canvas></div></div>
-
-  <div id="panel"></div>
-  <div id="msg"></div>
-
-  <div id="bar">
-    <button data-tool="font"><span class="ico">Aa</span>الخط</button>
-    <button data-tool="color"><span class="ico">◐</span>اللون</button>
-    <button data-tool="highlight"><span class="ico">▭</span>تمييز</button>
-    <button data-tool="shadow"><span class="ico">◑</span>تطليل</button>
-    <button data-tool="more"><span class="ico">⋯</span>المزيد</button>
+  <h1>هيدر المتجر</h1>
+  <div class="card">
+    <div class="prev" id="prev">مفيش حاجة مختارة</div>
+    <div class="hint" id="hint">اختار صورة أو مقطع فيديو قصير، وبعدها دوس «حفظ على المتجر».</div>
+    <button class="big" id="pickImg">🖼 إضافة صورة</button>
+    <button class="big" id="pickVid">🎬 إضافة فيديو</button>
+    <button class="big" id="saveBtn">✓ حفظ على المتجر</button>
+    <div id="msg">جاهز</div>
   </div>
 </div>
-
-<script src="https://cdn.jsdelivr.net/npm/fabric@7.4.0/dist/index.min.js"></script>
 <script>
-/* ================= الأساسيات ================= */
-var W = 1080, H = 360, REF_W = 390;
 var API = 'https://script.google.com/macros/s/AKfycby93UxpyayDz17ykYzN3a6VRN8nj-2pi3AnBsqgd_ofhW5Gt5AXwdij_bkJIihSyiwx/exec';
-var cv = new fabric.Canvas('c', { width: W, height: H, backgroundColor: '#ffffff', preserveObjectStacking: true, selection: false });
-var bg = { kind: 'solid', color: '#ffffff', from: '#f7c6da', to: '#e07aa6', dir: 'v', url: '' };
-var flare = { on: false, color: '#ffffff', x: 0.72, y: 0.28, size: 0.5 };
-var originalLayers = [];
-var seq = 0;
 var msgEl = document.getElementById('msg');
-function say(t) { msgEl.textContent = t || ''; }
-function uid() { seq += 1; return 'l' + Date.now().toString(36) + seq; }
-function px(v) { return (Number(v) || 0) * (W / REF_W); }
-var RUNTIME_TOKEN = '';
+var prev = document.getElementById('prev');
+var pending = null;   // { field, value, kind, objectUrl }
+function say(t, kind) { msgEl.textContent = t || ''; msgEl.className = kind || ''; }
 function token() {
-  if (RUNTIME_TOKEN) return RUNTIME_TOKEN;
+  if (window.__TOK) return window.__TOK;
   var m = /[?&]token=([^&]+)/.exec(location.search);
   return (m && decodeURIComponent(m[1])) || localStorage.getItem('owner_token') || '';
 }
-
-var FONTS = [
-  { key: 'cairo', label: 'القاهرة', family: 'Cairo', ar: true },
-  { key: 'tajawal', label: 'تجوال', family: 'Tajawal', ar: true },
-  { key: 'almarai', label: 'المراعي', family: 'Almarai', ar: true },
-  { key: 'changa', label: 'تشانجا', family: 'Changa', ar: true },
-  { key: 'reemkufi', label: 'ريم كوفي', family: 'Reem Kufi', ar: true },
-  { key: 'lalezar', label: 'لالزار', family: 'Lalezar', ar: true },
-  { key: 'amiri', label: 'أميري', family: 'Amiri', ar: true },
-  { key: 'poppins', label: 'Poppins', family: 'Poppins', ar: false },
-  { key: 'montserrat', label: 'Montserrat', family: 'Montserrat', ar: false }
-];
-function familyOf(key) { for (var i = 0; i < FONTS.length; i++) if (FONTS[i].key === key) return FONTS[i].family; return 'Cairo'; }
-function keyOf(family) { for (var i = 0; i < FONTS.length; i++) if (FONTS[i].family === family) return FONTS[i].key; return 'cairo'; }
-
-/* ================= المقاس ================= */
-function fitStage() {
-  var wrap = document.getElementById('stagewrap');
-  var st = document.getElementById('stage');
-  if (!wrap || !st) return;
-  var availW = wrap.clientWidth - 16;
-  var availH = wrap.clientHeight - 16;
-  if (availW <= 0 || availH <= 0) return;
-  var w = Math.min(availW, availH * (W / H));
-  st.style.width = Math.round(w) + 'px';
-  st.style.height = Math.round(w * H / W) + 'px';
-  var k = Math.round(w) / W;
-  var cc = st.querySelector('.canvas-container');
-  if (cc) cc.style.transform = 'scale(' + k + ')';
-}
-window.addEventListener('resize', fitStage);
-setTimeout(fitStage, 0); setTimeout(fitStage, 250);
-
-/* ================= خلفية + لمع ================= */
-function applyBg() {
-  if (bg.kind === 'gradient') {
-    var co = bg.dir === 'h' ? { x1: 0, y1: 0, x2: W, y2: 0 } : bg.dir === 'd' ? { x1: 0, y1: 0, x2: W, y2: H } : { x1: 0, y1: 0, x2: 0, y2: H };
-    cv.backgroundColor = new fabric.Gradient({ type: 'linear', coords: co, colorStops: [{ offset: 0, color: bg.from || '#f7c6da' }, { offset: 1, color: bg.to || '#e07aa6' }] });
-  } else if (bg.kind === 'image' && bg.url) {
-    cv.backgroundColor = '#ffffff';
-    if (fabric.FabricImage && fabric.FabricImage.fromURL) {
-      fabric.FabricImage.fromURL(bg.url, { crossOrigin: 'anonymous' }).then(function (im) {
-        im.set({ originX: 'left', originY: 'top', scaleX: W / im.width, scaleY: H / im.height, selectable: false, evented: false });
-        cv.backgroundImage = im; cv.requestRenderAll();
-      }).catch(function () {});
-    }
-  } else {
-    cv.backgroundColor = bg.color || '#ffffff';
-  }
-  drawFlare();
-}
-function drawFlare() {
-  cv.getObjects().filter(function (o) { return o.isFlare; }).forEach(function (o) { cv.remove(o); });
-  if (!flare.on) { cv.requestRenderAll(); return; }
-  var r = Math.max(20, flare.size * W * 0.35);
-  var c = new fabric.Circle({
-    left: flare.x * W, top: flare.y * H, originX: 'center', originY: 'center', radius: r,
-    selectable: true, evented: true, hasControls: false, hasBorders: false, isFlare: true,
-    fill: new fabric.RadialGradient({ type: 'radial', coords: { r1: 0, r2: r, x1: r, y1: r, x2: r, y2: r }, colorStops: [{ offset: 0, color: flare.color }, { offset: 0.45, color: flare.color + '66' }, { offset: 1, color: 'rgba(255,255,255,0)' }] })
-  });
-  cv.add(c); cv.requestRenderAll();
-}
-
-/* ================= نص ================= */
-function makeText(l) {
-  var o = new fabric.Textbox(String(l.text || 'نص'), {
-    left: (l.x == null ? 0.5 : l.x) * W,
-    top: (l.y == null ? 0.5 : l.y) * H,
-    width: Math.max(40, (l.w == null ? 0.8 : l.w) * W),
-    splitByGrapheme: false,
-    fontSize: Math.max(8, px(l.size || 32)),
-    fontFamily: familyOf(l.font || 'cairo'),
-    fontWeight: l.bold === false ? '400' : '700',
-    fontStyle: l.italic ? 'italic' : 'normal',
-    underline: !!l.underline,
-    linethrough: !!l.strike,
-    charSpacing: (Number(l.letterSpacing) || 0) * 10,
-    textAlign: l.align === 'right' ? 'right' : l.align === 'left' ? 'left' : 'center',
-    fill: l.color || '#ffd36a',
-    angle: Number(l.rot) || 0,
-    opacity: l.opacity == null ? 1 : Number(l.opacity),
-    originX: 'center', originY: 'center',
-    stroke: l.outline ? (l.outlineColor || '#000000') : null,
-    strokeWidth: l.outline ? Math.max(0.5, px(l.outlineWidth || 2) / 2) : 0,
-    backgroundColor: l.bg || '',
-    editable: true
-  });
-  if (l.shadow) o.set('shadow', new fabric.Shadow({ color: l.shadowColor || '#000000', blur: 0, offsetX: px(l.shadowDist || 4), offsetY: px(l.shadowDist || 4) }));
-  if (l.glow) { o.glowOn = true; o.glowColor = l.glowColor || l.color || '#39ff14'; o.set('shadow', new fabric.Shadow({ color: o.glowColor, blur: px(18) / 2, offsetX: 0, offsetY: 0 })); }
-  o.layerId = l.id; o.kind = 'text';
-  return o;
-}
-/* أي نص لازم يفضل جوه حدود الكانفس: توسيط رأسي، وتصغير تلقائي لو لسه أطول من الكانفس */
-var _mctx = document.createElement('canvas').getContext('2d');
-function _fontOf(o) {
-  return (o.fontStyle === 'italic' ? 'italic ' : '') + (o.fontWeight || '700') + ' ' + Math.round(o.fontSize) + 'px "' + o.fontFamily + '"';
-}
-function _widestWordPx(o) {
-  var words = String(o.text || '').split(/\s+/).filter(Boolean);
-  if (!words.length) return 0;
-  _mctx.font = _fontOf(o);
-  var max = 0;
-  for (var i = 0; i < words.length; i++) max = Math.max(max, _mctx.measureText(words[i]).width);
-  return max;
-}
-/* كل نص لازم يفضل جوه الكانفس: لف على المسافات بس، تصغير تلقائي حسب الارتفاع وأطول كلمة، وبعدها توسيط */
-function fitInside(o) {
-  if (!o || o.kind !== 'text') return;
-  o.set({ splitByGrapheme: false });
-  var maxW = W * 0.94, maxH = H * 0.92;
-  if (o.width > maxW) o.set('width', maxW);
-  var guard = 0;
-  function over() {
-    o.setCoords();
-    var r = o.getBoundingRect();
-    return r.height > maxH || _widestWordPx(o) > maxW || r.width > W * 0.98;
-  }
-  while (over() && guard < 120 && o.fontSize > px(7)) {
-    o.set('fontSize', o.fontSize * 0.93);
-    if (o.width > maxW) o.set('width', maxW);
-    guard += 1;
-  }
-  o.setCoords();
-  var r2 = o.getBoundingRect();
-  if (r2.top < 2) o.set('top', o.top + (2 - r2.top));
-  if (r2.top + r2.height > H - 2) o.set('top', o.top - ((r2.top + r2.height) - (H - 2)));
-  if (r2.left < 2) o.set('left', o.left + (2 - r2.left));
-  if (r2.left + r2.width > W - 2) o.set('left', o.left - ((r2.left + r2.width) - (W - 2)));
-  o.setCoords();
-}
-function addText() {
-  var o = makeText({ id: uid(), text: 'نص جديد', x: 0.5, y: 0.5, size: 40, color: '#ffffff', rot: 0 });
-  cv.add(o); cv.setActiveObject(o); cv.requestRenderAll();
-  startEdit(o);
-  return o;
-}
-function startEdit(o) {
-  try { o.enterEditing(); o.selectAll(); cv.requestRenderAll(); } catch (e) {}
-  say('اكتب على الكيبورد — النص بيتغير لايف');
-}
-
-/* ================= الحفظ بصيغة المتجر ================= */
-function toAppFormat() {
-  var base = originalLayers.map(function (l) { return JSON.parse(JSON.stringify(l)); });
-  var maxZ = 0; base.forEach(function (l) { if ((l.z || 0) > maxZ) maxZ = l.z || 0; });
-  var byId = {}; base.forEach(function (l, i) { byId[String(l.id)] = i; });
-  cv.getObjects().forEach(function (o, i) {
-    if (o.isFlare) return;
-    if (o.kind === 'text') {
-      var keepW = byId[String(o.layerId)] != null ? base[byId[String(o.layerId)]].w : null;
-      var tr = {
-        x: o.left / W, y: o.top / H, rot: Math.round(o.angle) || 0,
-        w: keepW != null ? keepW * (o.scaleX || 1) : (o.width * o.scaleX) / W,
-        text: String(o.text || '').slice(0, 120),
-        size: Math.round((o.fontSize || px(32)) * (REF_W / W)),
-        color: typeof o.fill === 'string' ? o.fill : '#ffd36a',
-        align: o.textAlign === 'right' ? 'right' : o.textAlign === 'left' ? 'left' : 'center',
-        bold: !(o.fontWeight === '400' || o.fontWeight === 'normal'),
-        italic: o.fontStyle === 'italic',
-        underline: !!o.underline,
-        strike: !!o.linethrough,
-        font: o.fontKey || keyOf(o.fontFamily),
-        opacity: o.opacity == null ? 1 : o.opacity,
-        bg: o.backgroundColor || '',
-        outline: !!o.stroke && o.strokeWidth > 0,
-        shadow: !!o.shadow
-      };
-      if (o.shadow) {
-        if (o.glowOn) { tr.glow = true; tr.glowColor = o.glowColor || o.shadow.color || '#39ff14'; tr.shadow = false; }
-        else { tr.shadowColor = o.shadow.color || '#000000'; tr.shadowDist = Math.round((o.shadow.offsetY || 0) * (REF_W / W)); }
-      }
-      if (tr.outline) { tr.outlineColor = String(o.stroke); tr.outlineWidth = Math.round((o.strokeWidth || 0) * 2 * (REF_W / W)); }
-      if (byId[String(o.layerId)] != null) {
-        var keep = base[byId[String(o.layerId)]];
-        if (!o.dirty) return;   // المستخدم ما لمسهاش: بنرجّع أرقامها الأصلية بالحرف
-        base[byId[String(o.layerId)]] = Object.assign({}, keep, tr, { kind: 'text', id: keep.id, z: keep.z });
-      } else {
-        base.push(Object.assign({ id: o.layerId || ('l' + i), kind: 'text' }, tr, { z: maxZ + 1 + i }));
-      }
-      return;
-    }
-    if (o.kind === 'shape') {
-      var sr = { x: o.left / W, y: o.top / H, w: (o.width * o.scaleX) / W, h: (o.height * o.scaleY) / H, rot: Math.round(o.angle) || 0, color: typeof o.fill === 'string' ? o.fill : '#ffd36a', shape: o.shapeKey || 'rect' };
-      if (byId[String(o.layerId)] != null) { var k2 = base[byId[String(o.layerId)]]; base[byId[String(o.layerId)]] = Object.assign({}, k2, sr, { kind: 'shape', id: k2.id, z: k2.z }); }
-      else base.push(Object.assign({ id: o.layerId, kind: 'shape' }, sr, { z: maxZ + 1 + i }));
-      return;
-    }
-    if (o.kind === 'image') {
-      var ir = { x: o.left / W, y: o.top / H, w: (o.width * o.scaleX) / W, h: (o.height * o.scaleY) / H, rot: Math.round(o.angle) || 0, url: o.srcUrl || '', opacity: o.opacity == null ? 1 : o.opacity, flipX: !!o.flipX, flipY: !!o.flipY };
-      if (byId[String(o.layerId)] != null) { var k3 = base[byId[String(o.layerId)]]; base[byId[String(o.layerId)]] = Object.assign({}, k3, ir, { kind: 'image', id: k3.id, z: k3.z }); }
-      else base.push(Object.assign({ id: o.layerId, kind: 'image' }, ir, { z: maxZ + 1 + i }));
-    }
-  });
-  base.sort(function (a, b) { return (a.z || 0) - (b.z || 0); });
-  return { v: 1, bg: bg, flare: flare, layers: base };
-}
-function fromAppFormat(d) {
-  if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return false; } }
-  if (!d || typeof d !== 'object') return false;
-  if (d.bg && typeof d.bg === 'object') bg = { kind: d.bg.kind || 'solid', color: d.bg.color || '#ffffff', from: d.bg.from || '#f7c6da', to: d.bg.to || '#e07aa6', dir: d.bg.dir || 'v', url: d.bg.url || '' };
-  if (d.flare && typeof d.flare === 'object') flare = { on: !!d.flare.on, color: d.flare.color || '#ffffff', x: +d.flare.x || 0.72, y: +d.flare.y || 0.28, size: +d.flare.size || 0.5 };
-  var ls = Array.isArray(d.layers) ? d.layers.slice() : [];
-  originalLayers = JSON.parse(JSON.stringify(ls));
-  cv.clear(); cv.backgroundImage = null; applyBg();
-  ls.sort(function (a, b) { return (a.z || 0) - (b.z || 0); }).forEach(function (l) {
-    if (l.kind === 'text') { var t = makeText(l); cv.add(t); fitInside(t); return; }
-    if (l.kind === 'shape') { var s = makeShape(l.shape || 'rect', l); cv.add(s); return; }
-    if (l.kind === 'image' && l.url) {
-      if (fabric.FabricImage && fabric.FabricImage.fromURL) {
-        fabric.FabricImage.fromURL(l.url, { crossOrigin: 'anonymous' }).then(function (img) {
-          var sc = ((l.w || 0.3) * W) / img.width;
-          img.set({ left: l.x * W, top: l.y * H, originX: 'center', originY: 'center', scaleX: sc, scaleY: sc, angle: l.rot || 0, opacity: l.opacity == null ? 1 : l.opacity, flipX: !!l.flipX, flipY: !!l.flipY });
-          img.layerId = l.id; img.kind = 'image'; img.srcUrl = l.url;
-          cv.add(img); cv.requestRenderAll();
-        }).catch(function () {});
-      }
-    }
-  });
-  cv.requestRenderAll();
-  return true;
-}
-function makeShape(kind, l) {
-  var w = (l.w == null ? 0.3 : l.w) * W, h = (l.h == null ? 0.2 : l.h) * H, fill = l.color || '#ffd36a';
-  var common = { left: (l.x == null ? 0.5 : l.x) * W, top: (l.y == null ? 0.5 : l.y) * H, originX: 'center', originY: 'center', fill: fill, angle: Number(l.rot) || 0, opacity: l.opacity == null ? 1 : Number(l.opacity) };
-  var o;
-  if (kind === 'circle') o = new fabric.Circle(Object.assign({ radius: Math.min(w, h) / 2 }, common));
-  else if (kind === 'triangle') o = new fabric.Triangle(Object.assign({ width: w, height: h }, common));
-  else if (kind === 'line') o = new fabric.Rect(Object.assign({ width: w, height: Math.max(3, h / 6) }, common));
-  else if (kind === 'round') o = new fabric.Rect(Object.assign({ width: w, height: h, rx: Math.min(w, h) / 4, ry: Math.min(w, h) / 4 }, common));
-  else o = new fabric.Rect(Object.assign({ width: w, height: h }, common));
-  o.layerId = l.id; o.kind = 'shape'; o.shapeKey = kind;
-  return o;
-}
-
-/* ================= الخدمة ================= */
-function formEncode(f) { return Object.keys(f).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(f[k] == null ? '' : f[k]); }).join('&'); }
 function post(fields, ms) {
   var ctl = new AbortController();
-  var t = setTimeout(function () { ctl.abort(); }, ms || 45000);
-  return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' }, body: formEncode(fields), signal: ctl.signal })
+  var t = setTimeout(function () { ctl.abort(); }, ms || 90000);
+  return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' }, body: Object.keys(fields).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(fields[k] == null ? '' : fields[k]); }).join('&'), signal: ctl.signal })
     .then(function (r) { return r.text(); })
-    .then(function (txt) { clearTimeout(t); try { return JSON.parse(txt); } catch (e) { throw new Error('رد الخدمة مش JSON'); } });
+    .then(function (txt) { clearTimeout(t); try { return JSON.parse(txt); } catch (e) { throw new Error('رد الخدمة مش مفهوم'); } });
 }
-function loadFromService() {
-  say('بجيب التصميم الحالي…');
-  return post({ action: 'header.get' }, 30000).then(function (j) {
-    if (!j || j.ok !== true) { say('مقدرتش أقرا الهيدر: ' + ((j && j.error) || 'خطأ')); return false; }
-    var ok = fromAppFormat((j.header || {}).header_canvas || '');
-    hist = []; hi = -1; snapshot(true);
-    say(ok ? 'التصميم الحالي اتقرأ ✓' : 'مفيش تصميم محفوظ');
-    return ok;
-  }).catch(function (e) { say('مشكلة شبكة: ' + (e.message || e)); return false; });
-}
-function saveToService() {
-  var tk = token();
-  if (!tk) { say('مفيش توكن مالك — مش هينفع أحفظ'); return Promise.resolve(false); }
-  var json = JSON.stringify(toAppFormat());
-  say('بنحفظ…');
-  return post({ action: 'header.save', token: tk, header_canvas: json }, 60000).then(function (j) {
-    if (!j || !j.ok) { say('الحفظ فشل: ' + ((j && j.error) || 'خطأ')); return false; }
-    say('اتحفظ ✓');
-    return true;
-  }).catch(function (e) { say('مشكلة شبكة في الحفظ: ' + (e.message || e)); return false; });
-}
-
-/* ================= شريط الأدوات واللوحة ================= */
-var panel = document.getElementById('panel');
-var activeTool = '';
-function sel() { return cv.getActiveObject(); }
-function selText() { var o = sel(); return o && o.kind === 'text' ? o : null; }
-function needText() { var o = selText(); if (!o) { say('دوس على نص في التصميم الأول'); return null; } return o; }
-function live(t) {
-  var o = sel();
-  if (o) { o.dirty = true; if (o.kind === 'text') fitInside(o); }
-  cv.requestRenderAll(); say(t || '');
-}
-
-function openTool(tool) {
-  activeTool = (activeTool === tool) ? '' : tool;
-  document.querySelectorAll('#bar button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tool') === activeTool); });
-  renderPanel();
-}
-function renderPanel() {
-  if (!activeTool) { panel.className = ''; panel.innerHTML = ''; setTimeout(fitStage, 0); return; }
-  panel.className = 'on'; setTimeout(fitStage, 0);
-  if (activeTool === 'font') return panelFont();
-  if (activeTool === 'color') return panelColor();
-  if (activeTool === 'highlight') return panelHighlight();
-  if (activeTool === 'shadow') return panelShadow();
-  return panelMore();
-}
-function h(tag, attrs, text) {
-  var e = document.createElement(tag);
-  Object.keys(attrs || {}).forEach(function (k) { if (k === 'style') e.style.cssText = attrs[k]; else if (k.indexOf('on') === 0) e[k] = attrs[k]; else e.setAttribute(k, attrs[k]); });
-  if (text != null) e.textContent = text;
-  return e;
-}
-function row() { var d = h('div', { class: 'row' }); for (var i = 0; i < arguments.length; i++) if (arguments[i]) d.appendChild(arguments[i]); return d; }
-
-function panelFont() {
-  panel.innerHTML = '';
-  var o = selText();
-  panel.appendChild(h('h4', {}, 'الخط — كل خط بمعاينة حقيقية'));
-  var box = h('div', { class: 'row fonts' });
-  FONTS.forEach(function (f) {
-    var b = h('button', { class: (o && keyOf(o.fontFamily) === f.key) ? 'chip on' : 'chip' }, f.label);
-    b.style.fontFamily = f.family;
-    b.onclick = function () {
-      var t = needText(); if (!t) return;
-      t.set('fontFamily', f.family); t.fontKey = f.key;
-      live('الخط: ' + f.label); panelFont();
-    };
-    box.appendChild(b);
-  });
-  panel.appendChild(box);
-  panel.appendChild(h('h4', {}, 'الحجم'));
-  var sizeVal = h('button', { class: 'chip' }, String(o ? Math.round((o.fontSize || 0) * (REF_W / W)) : 40));
-  var minus = h('button', { class: 'chip' }, '−');
-  var plus = h('button', { class: 'chip' }, '+');
-  minus.onclick = function () { var t = needText(); if (!t) return; t.set('fontSize', Math.max(px(8), (t.fontSize || px(40)) - px(2))); live('صغّرت'); sizeVal.textContent = String(Math.round(t.fontSize * (REF_W / W))); };
-  plus.onclick = function () { var t = needText(); if (!t) return; t.set('fontSize', Math.min(px(160), (t.fontSize || px(40)) + px(2))); live('كبّرت'); sizeVal.textContent = String(Math.round(t.fontSize * (REF_W / W))); };
-  panel.appendChild(row(minus, sizeVal, plus));
-  var bold = h('button', { class: (o && !(o.fontWeight === '400')) ? 'chip on' : 'chip' }, 'عريض');
-  bold.onclick = function () { var t = needText(); if (!t) return; var on = !(t.fontWeight === '400'); t.set('fontWeight', on ? '400' : '700'); live('عريض'); panelFont(); };
-  var ital = h('button', { class: (o && o.fontStyle === 'italic') ? 'chip on' : 'chip' }, 'مائل');
-  ital.onclick = function () { var t = needText(); if (!t) return; t.set('fontStyle', t.fontStyle === 'italic' ? 'normal' : 'italic'); live('مائل'); panelFont(); };
-  var und = h('button', { class: (o && o.underline) ? 'chip on' : 'chip' }, 'تحته خط');
-  und.onclick = function () { var t = needText(); if (!t) return; t.set('underline', !t.underline); live('تحته خط'); panelFont(); };
-  panel.appendChild(h('h4', {}, 'تنسيق'));
-  panel.appendChild(row(bold, ital, und));
-  var al = h('div', { class: 'row' });
-  [['right', 'يمين'], ['center', 'وسط'], ['left', 'شمال']].forEach(function (p) {
-    var b = h('button', { class: (o && o.textAlign === p[0]) ? 'chip on' : 'chip' }, p[1]);
-    b.onclick = function () { var t = needText(); if (!t) return; t.set('textAlign', p[0]); live('المحاذاة: ' + p[1]); panelFont(); };
-    al.appendChild(b);
-  });
-  panel.appendChild(h('h4', {}, 'المحاذاة'));
-  panel.appendChild(al);
-}
-var SWATCHES = ['#ffffff', '#ffd36a', '#111111', '#E91E63', '#1e6bff', '#0fb9b1', '#39ff14', '#ff7a00', '#8e44ad'];
-function hsl2hex(hh, ss, ll) {
-  var c = (1 - Math.abs(2 * ll - 1)) * ss, x = c * (1 - Math.abs(((hh / 60) % 2) - 1)), m = ll - c / 2;
-  var r = 0, g = 0, b = 0;
-  if (hh < 60) { r = c; g = x; } else if (hh < 120) { r = x; g = c; } else if (hh < 180) { g = c; b = x; }
-  else if (hh < 240) { g = x; b = c; } else if (hh < 300) { r = x; b = c; } else { r = c; b = x; }
-  function h2(v) { var n = Math.round((v + m) * 255); return ('0' + Math.max(0, Math.min(255, n)).toString(16)).slice(-2); }
-  return '#' + h2(r) + h2(g) + h2(b);
-}
-function panelColor() {
-  panel.innerHTML = '';
-  var o = selText();
-  panel.appendChild(h('h4', {}, 'عجلة الألوان — دوس في أي مكان'));
-  var wheel = h('div', {});
-  wheel.style.cssText = 'position:relative;width:150px;height:150px;border-radius:75px;margin:2px auto;background:conic-gradient(#ff0000,#ffff00,#00ff00,#00ffff,#0000ff,#ff00ff,#ff0000);touch-action:none';
-  var inner = h('div', {});
-  inner.style.cssText = 'position:absolute;inset:0;border-radius:75px;background:radial-gradient(circle,#fff 0%,rgba(255,255,255,0.85) 35%,rgba(255,255,255,0) 72%)';
-  var dot = h('div', {});
-  dot.style.cssText = 'position:absolute;width:18px;height:18px;border-radius:9px;border:2px solid #fff;box-shadow:0 0 3px #000;transform:translate(-9px,-9px);pointer-events:none;left:75px;top:75px';
-  wheel.appendChild(inner); wheel.appendChild(dot);
-  var light = h('input', { type: 'range', min: '10', max: '95', value: '55' });
-  var lightVal = h('span', { class: 'hintline' }, 'إضاءة ' + light.value + '%');
-  function pick(ev) {
-    var r = wheel.getBoundingClientRect();
-    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    var dx = ev.clientX - cx, dy = ev.clientY - cy;
-    var rad = Math.min(1, Math.sqrt(dx * dx + dy * dy) / (r.width / 2));
-    var ang = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
-    var hex = hsl2hex(ang, rad, Number(light.value) / 100);
-    dot.style.left = (75 + dx) + 'px'; dot.style.top = (75 + dy) + 'px'; dot.style.background = hex;
-    var t = needText(); if (!t) return;
-    t.set('fill', hex); live('اللون \u202A' + hex + '\u202C');
-  }
-  wheel.addEventListener('pointerdown', function (ev) { pick(ev); wheel.setPointerCapture(ev.pointerId); });
-  wheel.addEventListener('pointermove', function (ev) { if (ev.buttons) pick(ev); });
-  panel.appendChild(wheel);
-  light.oninput = function () { lightVal.textContent = 'إضاءة ' + light.value + '%'; };
-  panel.appendChild(light); panel.appendChild(lightVal);
-
-  panel.appendChild(h('h4', {}, 'ألوان جاهزة'));
-  var sw = h('div', { class: 'row' });
-  SWATCHES.forEach(function (c) {
-    var b = h('div', { class: 'sw' }); b.style.background = c;
-    b.onclick = function () { var t = needText(); if (!t) return; t.set('fill', c); live('اللون \u202A' + c + '\u202C'); };
-    sw.appendChild(b);
-  });
-  panel.appendChild(sw);
-
-  var op = h('input', { type: 'range', min: '5', max: '100', value: String(Math.round((o ? (o.opacity == null ? 1 : o.opacity) : 1) * 100)) });
-  var opv = h('span', { class: 'hintline' }, 'شفافية ' + op.value + '%');
-  op.oninput = function () { var t = needText(); if (!t) return; t.set('opacity', Number(op.value) / 100); opv.textContent = 'شفافية ' + op.value + '%'; live('شفافية ' + op.value + '%'); };
-  panel.appendChild(h('h4', {}, 'الشفافية'));
-  panel.appendChild(op); panel.appendChild(opv);
-
-  var g1 = h('input', { type: 'color', value: '#ffd36a' }); g1.style.cssText = 'width:44px;height:34px;border:0';
-  var g2 = h('input', { type: 'color', value: '#E91E63' }); g2.style.cssText = 'width:44px;height:34px;border:0';
-  var apply = h('button', { class: 'chip' }, 'طبّق التدرج');
-  apply.onclick = function () {
-    var t = needText(); if (!t) return;
-    t.set('fill', new fabric.Gradient({ type: 'linear', coords: { x1: 0, y1: 0, x2: t.width, y2: 0 }, colorStops: [{ offset: 0, color: g1.value }, { offset: 1, color: g2.value }] }));
-    live('تدرج على النص');
+function pickFile(accept, kind) {
+  var inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = accept;
+  inp.onchange = function () {
+    var f = inp.files && inp.files[0];
+    if (!f) return;
+    if (kind === 'video' && f.size > 25 * 1024 * 1024) { say('الفيديو أكبر من ٢٥ ميجا. قصّره وجرّب تاني.', 'err'); return; }
+    var objUrl = URL.createObjectURL(f);
+    prev.innerHTML = '';
+    var el = document.createElement(kind === 'video' ? 'video' : 'img');
+    el.src = objUrl; el.muted = true; el.autoplay = true; el.loop = true; el.playsInline = true;
+    prev.appendChild(el);
+    pending = { kind: kind, file: f, objectUrl: objUrl };
+    say(kind === 'video' ? 'الفيديو جاهز — دوس حفظ' : 'الصورة جاهزة — دوس حفظ');
   };
-  panel.appendChild(h('h4', {}, 'تدرج لونين'));
-  panel.appendChild(row(g1, g2, apply));
+  inp.click();
 }
-function panelHighlight() {
-  panel.innerHTML = '';
-  var o = selText();
-  panel.appendChild(h('h4', {}, 'تمييز النص بخلفية'));
-  var box = h('div', { class: 'row' });
-  ['', '#ffffff', '#ffd36a', '#E91E63', '#1e6bff', '#111111'].forEach(function (c) {
-    var b = h('button', { class: (o && (o.backgroundColor || '') === c) ? 'chip on' : 'chip' }, c ? ' ' : 'بدون');
-    if (c) { b.style.background = c; b.style.color = (c === '#ffffff' || c === '#ffd36a') ? '#111' : '#fff'; }
-    b.onclick = function () { var t = needText(); if (!t) return; t.set('backgroundColor', c); live(c ? 'اتعمل تمييز' : 'اتشال التمييز'); panelHighlight(); };
-    box.appendChild(b);
-  });
-  panel.appendChild(box);
-}
-function panelShadow() {
-  panel.innerHTML = '';
-  var o = selText();
-  panel.appendChild(h('h4', {}, 'الظل'));
-  var col = h('input', { type: 'color', value: (o && o.shadow && o.shadow.color) ? o.shadow.color : '#000000' });
-  col.style.cssText = 'width:48px;height:36px;border:0';
-  var dist = h('input', { type: 'range', min: '0', max: '20', value: '4' });
-  function applyShadow() {
-    var t = needText(); if (!t) return;
-    t.set('shadow', new fabric.Shadow({ color: col.value, blur: 0, offsetX: px(Number(dist.value)), offsetY: px(Number(dist.value)) }));
-    t.glowOn = false;
-    live('الظل اتظبط');
-  }
-  col.oninput = applyShadow; dist.oninput = applyShadow;
-  var offS = h('button', { class: 'chip' }, 'بدون ظل');
-  offS.onclick = function () { var t = needText(); if (!t) return; t.set('shadow', null); t.glowOn = false; live('اتشال الظل'); };
-  panel.appendChild(row(col, offS));
-  panel.appendChild(dist);
+document.getElementById('pickImg').onclick = function () { pickFile('image/*', 'image'); };
+document.getElementById('pickVid').onclick = function () { pickFile('video/mp4,video/*', 'video'); };
 
-  panel.appendChild(h('h4', {}, 'حدود الحروف'));
-  var ocol = h('input', { type: 'color', value: (o && o.stroke) ? String(o.stroke) : '#000000' });
-  ocol.style.cssText = 'width:48px;height:36px;border:0';
-  var ow = h('input', { type: 'range', min: '0', max: '10', value: String(o && o.strokeWidth ? Math.round(o.strokeWidth * 2 * (REF_W / W)) : 2) });
-  function applyOutline() {
-    var t = needText(); if (!t) return;
-    var v = Number(ow.value);
-    if (v <= 0) { t.set({ stroke: null, strokeWidth: 0 }); }
-    else { t.set({ stroke: ocol.value, strokeWidth: Math.max(0.4, px(v) / 2) }); }
-    live('حدود ' + v);
-  }
-  ocol.oninput = applyOutline; ow.oninput = applyOutline;
-  panel.appendChild(row(ocol));
-  panel.appendChild(ow);
-
-  panel.appendChild(h('h4', {}, 'توهج (نيون)'));
-  var gcol = h('input', { type: 'color', value: (o && o.glowColor) ? o.glowColor : '#39ff14' });
-  gcol.style.cssText = 'width:48px;height:36px;border:0';
-  var gb = h('input', { type: 'range', min: '0', max: '40', value: '18' });
-  function applyGlow() {
-    var t = needText(); if (!t) return;
-    t.set('shadow', new fabric.Shadow({ color: gcol.value, blur: px(Number(gb.value)) / 2, offsetX: 0, offsetY: 0 }));
-    t.glowOn = true; t.glowColor = gcol.value;
-    live('توهج');
-  }
-  gcol.oninput = applyGlow; gb.oninput = applyGlow;
-  var offG = h('button', { class: 'chip' }, 'بدون توهج');
-  offG.onclick = function () { var t = needText(); if (!t) return; t.set('shadow', null); t.glowOn = false; live('اتشال التوهج'); };
-  panel.appendChild(row(gcol, offG));
-  panel.appendChild(gb);
-}
-function panelMore() {
-  panel.innerHTML = '';
-  panel.appendChild(h('h4', {}, 'إضافة'));
-  var addT = h('button', { class: 'chip' }, '+ نص');
-  addT.onclick = function () { addText(); panelMore(); };
-  var editT = h('button', { class: 'chip' }, '✎ اكتب / عدّل');
-  editT.onclick = function () { var t = needText(); if (!t) return; startEdit(t); };
-  panel.appendChild(row(addT, editT));
-
-  panel.appendChild(h('h4', {}, 'أشكال'));
-  var shRow = h('div', { class: 'row' });
-  [['rect', 'مستطيل'], ['round', 'مدور'], ['circle', 'دايرة'], ['line', 'خط'], ['triangle', 'مثلث']].forEach(function (k) {
-    var b = h('button', { class: 'chip' }, k[1]);
-    b.onclick = function () {
-      var o = makeShape(k[0], { id: uid(), x: 0.5, y: 0.5, w: 0.3, h: 0.2, color: '#ffd36a', rot: 0 });
-      cv.add(o); cv.setActiveObject(o); live('اتضاف شكل'); panelMore();
+function fileToDataUrl(file, maxPx, quality) {
+  return new Promise(function (resolve, reject) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      if (file.type.indexOf('video') === 0) return resolve(String(fr.result));
+      var img = new Image();
+      img.onload = function () {
+        var sc = Math.min(1, (maxPx || 1400) / Math.max(img.width, img.height));
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', quality || 0.9));
+      };
+      img.onerror = reject;
+      img.src = String(fr.result);
     };
-    shRow.appendChild(b);
+    fr.onerror = reject;
+    fr.readAsDataURL(file);
   });
-  panel.appendChild(shRow);
-
-  panel.appendChild(h('h4', {}, 'ملصقات'));
-  var stRow = h('div', { class: 'row' });
-  ['\u2B50', '\u2764\uFE0F', '\u2728', '\uD83C\uDF80', '\uD83C\uDF38', '\uD83C\uDF70', '\u2615', '\uD83C\uDF89', '\uD83D\uDC51', '\uD83D\uDD25', '\uD83C\uDF39', '\uD83C\uDF81'].forEach(function (em) {
-    var b = h('button', { class: 'chip' }, em);
-    b.style.fontSize = '19px';
-    b.onclick = function () {
-      var o = makeText({ id: uid(), text: em, x: 0.5, y: 0.5, w: 0.18, size: 54, color: '#ffffff', rot: 0 });
-      cv.add(o); cv.setActiveObject(o); fitInside(o); live('اتضاف ملصق'); panelMore();
-    };
-    stRow.appendChild(b);
-  });
-  panel.appendChild(stRow);
-
-  panel.appendChild(h('h4', {}, 'الطبقات (من فوق لتحت)'));
-  var list = h('div', { style: 'display:flex;flex-direction:column;gap:6px;margin-top:4px' });
-  cv.getObjects().slice().reverse().forEach(function (o) {
-    if (o.isFlare) return;
-    var r = h('div', { style: 'display:flex;gap:6px;align-items:center' });
-    var lbl = o.kind === 'text' ? ('نص: ' + String(o.text || '').slice(0, 12)) : (o.kind === 'image' ? 'صورة' : 'شكل');
-    var selBtn = h('button', { class: 'chip', style: 'flex:1;text-align:right' }, lbl);
-    selBtn.onclick = function () { cv.setActiveObject(o); live('اختارت: ' + lbl); };
-    var up = h('button', { class: 'chip' }, '▲'); up.style.minWidth = '44px';
-    up.onclick = function () { cv.bringObjectForward(o); live('فوق'); panelMore(); };
-    var dn = h('button', { class: 'chip' }, '▼'); dn.style.minWidth = '44px';
-    dn.onclick = function () { cv.sendObjectBackwards(o); live('تحت'); panelMore(); };
-    var del = h('button', { class: 'chip' }, '🗑'); del.style.minWidth = '44px'; del.style.color = '#d92d20';
-    del.onclick = function () { cv.remove(o); cv.discardActiveObject(); live('اتشال'); panelMore(); };
-    r.appendChild(selBtn); r.appendChild(up); r.appendChild(dn); r.appendChild(del);
-    list.appendChild(r);
-  });
-  if (!cv.getObjects().filter(function (o) { return !o.isFlare; }).length) list.appendChild(h('div', { class: 'hintline' }, 'مفيش طبقات'));
-  panel.appendChild(list);
-
-  var o2 = sel();
-  if (o2 && o2.kind === 'text') {
-    panel.appendChild(h('h4', {}, 'النص المحدد'));
-    var dup = h('button', { class: 'chip' }, '⧉ تكرار');
-    dup.onclick = function () { var t = needText(); if (!t) return; t.clone().then(function (c) { c.set({ left: t.left + 20, top: t.top + 20, layerId: uid() }); cv.add(c); cv.setActiveObject(c); live('اتكرر'); panelMore(); }); };
-    var lock = h('button', { class: 'chip' }, '🔒 قفل');
-    lock.onclick = function () { var t = needText(); if (!t) return; var lk = !t.lockedMove; t.lockedMove = lk; t.set({ selectable: !lk, evented: !lk, hasControls: !lk }); if (lk) cv.discardActiveObject(); live(lk ? 'اتقفل' : 'اتفتح'); };
-    panel.appendChild(row(dup, lock));
-  }
 }
 
-/* ================= أحداث ================= */
-document.querySelectorAll('#bar button').forEach(function (b) { b.onclick = function () { openTool(b.getAttribute('data-tool')); }; });
 document.getElementById('saveBtn').onclick = function () {
-  if (/[?&]dry=1/.test(location.search)) { say('وضع تجربة: ' + JSON.stringify(toAppFormat()).length + ' حرف (مفيش حفظ)'); return; }
-  saveToService();
+  var tk = token();
+  if (!tk) { say('مش هينفع أحفظ: مفيش توكن مالك. افتح الصفحة من التطبيق.', 'err'); return; }
+  if (!pending) { say('اختار صورة أو فيديو الأول.', 'err'); return; }
+  var isVideo = pending.kind === 'video';
+  say(isVideo ? 'بنرفع الفيديو… (ممكن ياخد دقيقة)' : 'بنرفع الصورة…', 'busy');
+  document.getElementById('saveBtn').textContent = '…';
+  fileToDataUrl(pending.file, 1600, 0.9).then(function (dataUrl) {
+    var action = isVideo ? 'header.video.save' : 'header.image.save';
+    var body = isVideo ? { action: action, token: tk, video: dataUrl } : { action: action, token: tk, image: dataUrl };
+    return post(body, 180000);
+  }).then(function (j) {
+    if (!j || !j.ok) throw new Error((j && j.error) || 'الرفع فشل');
+    var url = String(((isVideo ? j.video : j.image) || {}).url || '');
+    if (!url) throw new Error('الخدمة مرجعتش لينك الملف');
+    var fields = { action: 'header.save', token: tk };
+    if (isVideo) { fields.header_bg_media = url; fields.header_bg_media_type = 'video'; }
+    else { fields.header_bg_image = url; }
+    return post(fields, 90000).then(function (s) {
+      if (!s || !s.ok) throw new Error((s && s.error) || 'الحفظ فشل');
+      return post({ action: 'header.get' }, 30000).then(function (g) {
+        var h = (g && g.header) || {};
+        var stored = isVideo ? String(h.header_bg_media || '') : String(h.header_bg_image || '');
+        if (stored !== url) throw new Error('الحفظ رجع لينك مختلف — جرّب تاني');
+        say('اتحفظ على المتجر ✓ — افتح المتجر وحدّث الصفحة', 'ok');
+        document.getElementById('saveBtn').textContent = '✓ حفظ على المتجر';
+        return url;
+      });
+    });
+  }).catch(function (e) {
+    say('فشل: ' + (e.message || e), 'err');
+    document.getElementById('saveBtn').textContent = '✓ حفظ على المتجر';
+  });
 };
-document.getElementById('closeBtn').onclick = function () {
-  if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'close' }));
-  else history.back();
-};
-/* ===== تراجع/إعادة ===== */
-var hist = [], hi = -1, snapTimer = null;
-function snapshot(now) {
-  if (!now) { clearTimeout(snapTimer); snapTimer = setTimeout(function () { snapshot(true); }, 700); return; }
-  var j = JSON.stringify(toAppFormat());
-  if (hist[hi] === j) return;
-  hist = hist.slice(0, hi + 1); hist.push(j);
-  if (hist.length > 40) hist.shift();
-  hi = hist.length - 1;
-}
-function jump(d) {
-  var n = hi + d;
-  if (n < 0 || n >= hist.length) { say(d < 0 ? 'مفيش تراجع' : 'مفيش إعادة'); return; }
-  hi = n;
-  fromAppFormat(hist[hi]);
-  say(d < 0 ? 'اتعمل تراجع' : 'اتعملت إعادة');
-}
-document.getElementById('undoBtn').onclick = function () { jump(-1); };
-document.getElementById('redoBtn').onclick = function () { jump(1); };
-cv.on('object:modified', function () { snapshot(); });
-cv.on('object:added', function () { snapshot(); });
-cv.on('object:removed', function () { snapshot(); });
-cv.on('text:changed', function () { snapshot(); });
 
-cv.on('selection:created', function () { if (activeTool) renderPanel(); });
-cv.on('selection:updated', function () { if (activeTool) renderPanel(); });
-cv.on('text:changed', function (e) {
-  var o = e.target; if (o) { o.dirty = true; fitInside(o); }
-  cv.requestRenderAll();
-});
-cv.on('mouse:dblclick', function (e) { if (e.target && e.target.kind === 'text') startEdit(e.target); });
-var _lastSel = '';
-cv.on('mouse:down', function (e) {
-  var t = e.target;
-  if (!t || t.kind !== 'text') return;
-  if (_lastSel && _lastSel === t.layerId && !t.isEditing) {
-    setTimeout(function () { if (t === cv.getActiveObject() && !t.isEditing) startEdit(t); }, 140);
-  }
-});
-function _markSel(e) {
-  var o = e.selected && e.selected[0];
-  setTimeout(function () { _lastSel = o && o.layerId ? o.layerId : ''; }, 400);
-}
-cv.on('selection:created', _markSel);
-cv.on('selection:updated', _markSel);
-cv.on('selection:cleared', function () { _lastSel = ''; });
-cv.on('object:modified', function (e) { var t = e.target; if (t && t.isFlare) { flare.x = t.left / W; flare.y = t.top / H; return; } if (t) { t.dirty = true; if (t.kind === 'text') fitInside(t); } });
-
-/* ================= الجسر ================= */
 window.HEADER_EDITOR_API = {
-  setToken: function (t) { RUNTIME_TOKEN = String(t || ''); say(RUNTIME_TOKEN ? 'توكن المالك اتظبط ✓' : 'مفيش توكن — قراءة بس'); },
-  load: function (json) { return fromAppFormat(json); },
-  save: function () { return JSON.stringify(toAppFormat()); },
-  count: function () { return cv.getObjects().length; },
-  addText: function () { return addText(); }
+  setToken: function (t) { window.__TOK = String(t || ''); say(window.__TOK ? 'توكن المالك اتظبط ✓' : 'مفيش توكن', window.__TOK ? 'ok' : 'err'); },
+  save: function () { document.getElementById('saveBtn').click(); }
 };
-window.__cv = cv;
-
-if (!/[?&]dry=1/.test(location.search)) setTimeout(loadFromService, 300);
+say('جاهز — اختار صورة أو فيديو');
 </script>
 </body>
 </html>
