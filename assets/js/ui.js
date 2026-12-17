@@ -393,7 +393,7 @@ export function renderRail(doc, pageId, activeCategoryId = '') {
   const tile = (href, page, label, art, active, count = 0) => `
     <a href="${escapeHtml(href)}" data-nav data-page="${escapeHtml(page)}"${active ? ' class="is-active" aria-current="page"' : ''}>
       ${art.photo !== false && art.id ? railIconHtml(art) : `<span class="rail-ico" style="${escapeHtml(thumbStyle(art))}">${icon(art.icon)}</span>`}
-      <span>${escapeHtml(label)}</span>${count > 0 ? `<i class="rail-count">${count}</i>` : ''}
+      <span>${escapeHtml(label)}</span>${count > 0 ? `<i class="rail-count">${toArabicDigits(count)}</i>` : ''}
     </a>`;
   const homeArt = { a: '#ffe9c2', b: '#ffd18a', icon: 'home' };
   const favArt = { a: '#ffd9e6', b: '#ffb7d0', icon: 'heart' };

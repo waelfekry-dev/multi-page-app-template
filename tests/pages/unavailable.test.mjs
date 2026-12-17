@@ -85,7 +85,7 @@ test('غير متوفر: الشريط الجانبي فيه بلاطة «غير 
   const unAt = tiles.findIndex((a) => /غير متوفر/.test(a.textContent));
   assert.ok(favAt > -1 && unAt === favAt + 1, 'البلاطة بعد المفضلة على طول');
   assert.equal(tiles[unAt].getAttribute('href'), 'unavailable.html');
-  assert.equal(tiles[unAt].querySelector('.rail-count').textContent, '1');
+  assert.equal(tiles[unAt].querySelector('.rail-count').textContent, '١');
 });
 
 // تهيئة صفحة العناصر لبناء الشريط الجانبي
