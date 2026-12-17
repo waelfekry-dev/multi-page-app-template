@@ -8,8 +8,7 @@ import { dataSourceState, isDemoItem, onSettingsApplied, prepareData, renderData
 import { refreshOutboxView } from './pages/outbox-view.js';
 import { refreshNow, wirePullToRefresh } from './refresh.js';
 import { celebrate } from './fx.js';
-import { headerConfig, readHeaderCache, refreshHeader, writeHeaderCache } from './data/header.js';
-import { normalizeHeader } from './header-config.js';
+import { headerConfig, refreshHeader } from './data/header.js';
 import { ensureHeaderFont, renderHeaderCard } from './header-render.js';
 
 // صفحات مش بتقرا الكتالوج بنفسها: ريلها بيتصلح بعد ما الكتالوج يتحمّل.
@@ -517,18 +516,7 @@ export function refreshStoreHeader(doc = lastRenderedDoc, storage = lastStorage)
   const view = doc && doc.defaultView;
   if (!view || typeof view.fetch !== 'function') return null;
   const before = JSON.stringify(headerConfig(storage));
-  // مفيش كاش على الجهاز (أول زيارة أو بعد مسح الكاش): بنرسم من نسخة النشر المحفوظة
-  // اللي في نفس الموقع (رد فوري)، وبعدها بنسأل الخدمة ونحدّث. من غير كده على نت ضعيف
-  // الهيدر بيرجع للكارت القديم لحد ما الطلب ينجح.
-  const seed = readHeaderCache(storage) ? Promise.resolve(null) : seedHeader(view, storage)
-    .then((values) => {
-      if (!values) return null;
-      try { renderStoreHeader(doc, storage); } catch (error) { /* الرسم القديم كفاية */ }
-      return values;
-    })
-    .catch(() => null);
-  const run = Promise.resolve(seed)
-    .then(() => refreshHeader({ storage, fetchImpl: view.fetch.bind(view) }))
+  const run = refreshHeader({ storage, fetchImpl: view.fetch.bind(view) })
     .then((result) => {
       if (!result || !result.ok || result.cached) return result;
       if (JSON.stringify(result.config) === before) return result;
@@ -537,24 +525,6 @@ export function refreshStoreHeader(doc = lastRenderedDoc, storage = lastStorage)
     })
     .catch(() => null);
   return run;
-}
-
-// نسخة الهيدر المحفوظة مع النشر (نفس فكرة catalog-seed): بتتقرا من الموقع نفسه،
-// فبتوصل في أجزاء من الثانية وبتخلي البانر يظهر قبل أي اتصال بالخدمة.
-async function seedHeader(view, storage) {
-  try {
-    const response = await view.fetch('assets/data/header-seed.json', { cache: 'force-cache' });
-    if (!response || !response.ok) return null;
-    const payload = await response.json();
-    const values = payload && payload.header && typeof payload.header === 'object' ? payload.header : payload;
-    if (!values || typeof values !== 'object') return null;
-    const config = normalizeHeader(values);
-    if (!config.enabled) return null;
-    writeHeaderCache(storage, values, Date.now());
-    return values;
-  } catch (error) {
-    return null;
-  }
 }
 
 export function wireSocial(doc) {
