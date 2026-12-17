@@ -262,5 +262,13 @@ export async function writeVersionFile() {
     notes: Array.isArray(APP.releaseNotes) ? APP.releaseNotes : [],
   };
   await writeFile(VERSION_FILE, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  // رقم الـAPK بيتبع نفس رقم الويب تلقائيًا: مفيش رقم إصدار مكتوب بإيد.
+  // الـAPK غلاف WebView بيفتح الموقع الحي، فمحتواه دايمًا محدّث — الرقم بس اللي لازم يتحرك.
+  try {
+    const apkFile = path.join(ROOT, 'android/version.json');
+    const apk = JSON.parse(await readFile(apkFile, 'utf8'));
+    const next = { ...apk, versionName: APP.version, versionCode: APP.versionCode };
+    await writeFile(apkFile, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+  } catch { /* مفيش ملف APK */ }
   return payload;
 }

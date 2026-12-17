@@ -13,7 +13,7 @@ export function runSearch(env = {}) {
   grid.innerHTML = '';
   const cards = renderItemGrid(doc, grid, results, CATEGORIES, storage);
   if (cards === 0) {
-    grid.appendChild(emptyState(doc, { ico: 'search', title: 'لا نتائج', text: 'جرّب كلمة أخرى أو تصفح التصنيفات.' }));
+    grid.appendChild(emptyState(doc, { ico: 'search', title: 'مفيش نتائج بالكود أو الاسم ده', text: 'جرّب كود الصنف أو جزء من اسمه، أو تصفح التصنيفات.' }));
   }
   const counter = doc.querySelector('#results-count');
   if (counter) counter.textContent = String(cards);

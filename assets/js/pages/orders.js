@@ -45,7 +45,10 @@ export function renderOrders(env = {}) {
     }
     return { session: session.phone, orders: 0, failed: true };
   }
-  const orders = Array.isArray(env.orders) ? env.orders : readOrders(storage);
+  const all = Array.isArray(env.orders) ? env.orders : readOrders(storage);
+  // الطلب اللي اتسلّم بيختفي خالص من «طلباتي» — ده اللي وائل طلبه بالحرف.
+  const orders = all.filter((order) => String((order && order.status) || '') !== 'delivered');
+  const deliveredOnly = all.length > 0 && orders.length === 0;
   list.innerHTML = '';
   list.hidden = false;
   if (orders.length === 0) {
@@ -53,8 +56,8 @@ export function renderOrders(env = {}) {
     empty.innerHTML = '';
     empty.appendChild(emptyState(doc, {
       ico: 'box',
-      title: 'لا توجد طلبات بعد',
-      text: 'أول طلب هيظهر هنا.',
+      title: deliveredOnly ? 'مفيش طلبات شغالة' : 'لا توجد طلبات بعد',
+      text: deliveredOnly ? 'الطلبات اللي اتسلمت اتشالت من هنا.' : 'أول طلب هيظهر هنا.',
       actionLabel: 'تصفح العناصر',
       actionHref: 'items.html',
       actionPage: 'items',

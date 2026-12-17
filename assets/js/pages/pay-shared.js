@@ -326,6 +326,12 @@ async function submitOrderOnce(env, method) {
     if (sent.code) order.code = String(sent.code);
     if (sent.subtotal !== undefined && sent.subtotal !== null) order.subtotal = Number(sent.subtotal);
     if (sent.total !== undefined && sent.total !== null) order.total = Number(sent.total);
+    // الخدمة ما رجعتش إجمالي والطلب على منطقة توصيل: بنقول «عند التأكيد»
+    // بدل ما نعرض مجموع الأصناف كأنه الإجمالي (رقم أقل من الحقيقة).
+    if ((sent.total === undefined || sent.total === null) && order.area) {
+      order.total = null;
+      order.priceOnConfirm = true;
+    }
   }
 
   try {

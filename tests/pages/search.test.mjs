@@ -32,5 +32,5 @@ test('البحث: لا نتائج يعرض حالة فارغة', async () => {
   input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
 
   assert.equal(document.querySelector('#results-count').textContent, '0');
-  assert.match(document.querySelector('#results').textContent, /لا نتائج/);
+  assert.match(document.querySelector('#results').textContent, /مفيش نتائج بالكود أو الاسم/);
 });

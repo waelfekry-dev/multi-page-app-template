@@ -2289,7 +2289,10 @@ function normalizeStatus(value) {
     'new': 'new', 'جديد': 'new', 'تم استلام الطلب': 'new',
     'preparing': 'preparing', 'قيد التجهيز': 'preparing', 'جاري التجهيز': 'preparing', 'تحت التجهيز': 'preparing',
     'ready': 'ready', 'جاهز': 'ready', 'تم التجهيز': 'ready', 'جاهز للاستلام': 'ready', 'جاهز للاستلم': 'ready',
-    'delivering': 'delivering', 'في الطريق': 'delivering', 'خرج للتوصيل': 'delivering', 'مع المندوب': 'delivering', 'تم التسليم للمندوب': 'delivering',
+    // تطبيق المالك بيكتب 'out' والحالة الرسمية في الخدمة 'delivering' — لازم يتقبلوا الاتنين.
+    'delivering': 'delivering', 'out': 'delivering', 'في الطريق': 'delivering', 'خرج للتوصيل': 'delivering', 'مع المندوب': 'delivering', 'تم التسليم للمندوب': 'delivering',
+    'confirmed': 'preparing', 'تم تأكيد الطلب': 'preparing', 'مؤكد': 'preparing',
+    'cancelled': 'cancelled', 'canceled': 'cancelled', 'ملغي': 'cancelled', 'ملغى': 'cancelled', 'اتلغى': 'cancelled',
     'delivered': 'delivered', 'تم التسليم': 'delivered', 'تم التوصيل': 'delivered', 'تم التسليم للعميل': 'delivered'
   };
   return map[raw] || raw;

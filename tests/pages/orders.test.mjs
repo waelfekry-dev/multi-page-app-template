@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPage, noLoad } from '../helpers/dom.mjs';
 import { addOrder, signIn } from '../../assets/js/store.js';
-import { init } from '../../assets/js/pages/orders.js';
+import { init, renderOrders } from '../../assets/js/pages/orders.js';
 
 const ORDER = {
   id: 'DEMO-1001', createdAt: '2026-01-01T10:00:00.000Z',
@@ -38,4 +38,23 @@ test('طلباتي: دخول بدون طلبات يعرض حالة فارغة', 
   const result = await init({ document, storage, load: noLoad });
   assert.equal(result.orders, 0);
   assert.match(document.querySelector('#orders-empty').textContent, /لا توجد طلبات/);
+});
+
+test('«طلباتي»: الطلب اللي اتسلّم بيختفي خالص', async () => {
+  const { document, storage } = loadPage('orders.html');
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
+  renderOrders({ document, storage, orders: [
+    { id: 'R-A', code: 'ROS#0001', status: 'delivering', items: [{ id: 'p', qty: 1 }], total: 40 },
+    { id: 'R-B', code: 'ROS#0002', status: 'delivered', items: [{ id: 'p', qty: 1 }], total: 40 },
+  ] });
+  const text = document.querySelector('#orders-list').textContent;
+  assert.match(text, /ROS#0001/);
+  assert.doesNotMatch(text, /ROS#0002/);
+});
+
+test('«طلباتي»: لو كل الطلبات اتسلّمت تظهر رسالة واضحة', async () => {
+  const { document, storage } = loadPage('orders.html');
+  signIn(storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
+  renderOrders({ document, storage, orders: [{ id: 'R-B', code: 'ROS#0002', status: 'delivered', items: [{ id: 'p', qty: 1 }], total: 40 }] });
+  assert.match(document.querySelector('#orders-empty').textContent, /اتسلمت/);
 });

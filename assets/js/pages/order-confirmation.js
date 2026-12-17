@@ -29,6 +29,10 @@ export function renderConfirmation(env = {}) {
   box.dataset.state = 'done';
   // عدد الأصناف مش مجموع الكميات (نص كيلو صنف واحد).
   const count = order.items.length;
+  // الإجمالي من الخادم بس. لو الطلب على منطقة توصيل والإجمالي لسه مش معروف،
+  // ممنوع نعرض مجموع الأصناف كأنه الإجمالي — ده بيطلع رقم أقل من الحقيقة.
+  const totalKnown = Number(order.total) > 0;
+  const subtotalOnly = !totalKnown && Number(order.subtotal) > 0 && !order.area;
   box.innerHTML = [
     '<div class="banner ok">',
     `<span>${icon('check')}</span>`,
@@ -41,8 +45,8 @@ export function renderConfirmation(env = {}) {
     `<div class="line"><span>العنوان</span><span>${escapeHtml(order.address.address)}</span></div>`,
     // الأرقام من الخادم: الإجمالي لو معروف، وإلا مجموع الأصناف اللي الخادم سجله
     // بدل ما نقول «عند التأكيد» من غير أي رقم.
-    `<div class="total"><span>${Number(order.total) > 0 ? 'الإجمالي' : 'مجموع الأصناف'}</span><span>${Number(order.total) > 0 ? price(order.total) : (Number(order.subtotal) > 0 ? price(order.subtotal) : 'عند التأكيد')}</span></div>`,
-    (Number(order.total) > 0 || !(Number(order.subtotal) > 0) ? '' : '<div class="muted small">التوصيل يتحدد بالتليفون قبل التحضير.</div>'),
+    `<div class="total"><span>${totalKnown ? 'الإجمالي' : (subtotalOnly ? 'مجموع الأصناف' : 'الإجمالي')}</span><span>${totalKnown ? price(order.total) : (subtotalOnly ? price(order.subtotal) : 'عند التأكيد')}</span></div>`,
+    (totalKnown || subtotalOnly ? '' : '<div class="muted small">التوصيل بيتحسب مع المحل — الإجمالي النهائي هيوصلك مع الطلب.</div>'),
     '</div>',
     '<div class="row" style="margin-top:16px">',
     `<a class="btn btn-primary btn-block" href="order.html?id=${order.id}" data-nav data-page="order">تفاصيل الطلب</a>`,

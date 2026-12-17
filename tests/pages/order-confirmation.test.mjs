@@ -35,3 +35,18 @@ test('تأكيد الطلب: رقم غير موجود يعرض حالة واضح
   assert.equal(document.querySelector('#confirmation').dataset.state, 'missing');
   assert.match(document.querySelector('#confirmation').textContent, /لا يوجد طلب/);
 });
+
+test('التأكيد: طلب على منطقة توصيل من غير إجمالي من الخادم ما يعرضش رقم أقل', async () => {
+  const { document, storage } = loadPage('order-confirmation.html');
+  const order = {
+    id: 'R-CONF1', code: 'ROS#0099', status: 'new', payment: 'cod',
+    items: [{ id: 'p', name: 'تورتة', price: 9, qty: 1 }],
+    subtotal: 19.5, total: null, area: 'الطويله',
+    address: { name: 'عميل', phone: '01000000000', city: 'الطويله', address: 'شارع' },
+  };
+  addOrder(storage, order);
+  await init({ document, storage, load: noLoad, search: '?order=R-CONF1' });
+  const text = document.body.textContent;
+  assert.match(text, /عند التأكيد/);
+  assert.doesNotMatch(text, /19\.5/);
+});
