@@ -1,6 +1,6 @@
 {
-  "versionCode": 53,
-  "versionName": "2.0.46",
+  "versionCode": 54,
+  "versionName": "2.0.47",
   "apkUrl": "https://waelfekry-dev.github.io/multi-page-app-template/android/app.apk",
   "notes": "أيقونة التطبيق بقت لوجو المحل زي ما هو (تكيفية لكل الكثافات + دائرية)، والشريط الأصفر بقى بيتحرك حركة ناعمة مستمرة، وبانرات الإعلانات بتتقلب لوحدها كل شوية وتقف لما تلمسها.",
   "sha256": "de1e51e92fc926c86bdca026790a6552d0aaf13d13bbbd446be6a1931bd5d744"

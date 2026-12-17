@@ -281,15 +281,15 @@ test('صنف بلا سعر يُقرأ عادي ويظهر «السعر عند ا
   assert.equal(items.length, 1);
   assert.equal(items[0].price, null);
   assert.equal(price(items[0].price), 'السعر عند الطلب');
-  assert.equal(price(0), '0 ج.م');
-  assert.equal(price(320), '320 ج.م');
+  assert.equal(price(0), '٠ ج.م');
+  assert.equal(price(320), '٣٢٠ ج.م');
 });
 
 test('بلا تقييم: لا نجمة ولا صفر، والرئيسية بلا كلام تجريبي', () => {
   assert.equal(stars(0), '');
   assert.equal(stars(null), '');
   assert.equal(stars(''), '');
-  assert.match(stars(4.6), /4\.6/);
+  assert.match(stars(4.6), /٤\.٦/);
   const home = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(!home.includes('تجريب'), 'الرئيسية لسه فيها كلام تجريبي');
   assert.ok(home.includes('توصيل للمنازل'), 'الرئيسية بلا نص التوصيل');
@@ -312,7 +312,7 @@ test('نص كيلو في السلة: صيغة الكمية وخطوة نصف ك�
   assert.equal(qtyLabel(0.5, 'كيلو'), 'نص كيلو');
   assert.equal(qtyLabel(1, 'كيلو'), 'كيلو');
   assert.equal(qtyLabel(1.5, 'كيلو'), 'كيلو ونصف'.replace('ونصف','ونص'));
-  assert.equal(qtyLabel(2, 'قطعة'), '2');
+  assert.equal(qtyLabel(2, 'قطعة'), '٢');
 });
 
 test('رابط الصورة: يقبل Drive ويحوّله لصورة مباشرة، وأي رابط مباشر كما هو', () => {

@@ -48,6 +48,6 @@ test('العروض: التاريخ بيتحسب بتوقيت القاهرة', ()
 test('عدد الأصناف بالعربي: عنصر واحد، عنصرين، عناصر، عنصرًا', () => {
   assert.equal(itemsCountLabel(1), 'عنصر واحد');
   assert.equal(itemsCountLabel(2), 'عنصرين');
-  assert.equal(itemsCountLabel(5), '5 عناصر');
-  assert.equal(itemsCountLabel(12), '12 عنصرًا');
+  assert.equal(itemsCountLabel(5), '٥ عناصر');
+  assert.equal(itemsCountLabel(12), '١٢ عنصرًا');
 });

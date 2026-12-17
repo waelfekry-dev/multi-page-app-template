@@ -100,13 +100,22 @@ export function safeImageUrl(value) {
   return imageHostAllowed(host) ? url : '';
 }
 
+// أرقام عربية هندية في الواجهة (٠١٢٣٤٥٦٧٨٩) — دالة تنسيق واحدة بيستخدمها كل مكان
+// بيعرض رقم للعميل: السعر، الكمية، العدّادات. الأرقام اللاتينية بتفضل في
+// الأماكن التقنية (كود الطلب، الروابط، الحقول اللي بتتبعت للسيرفر).
+const ARABIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+
+export function toArabicDigits(value) {
+  return String(value == null ? '' : value).replace(/[0-9]/g, (digit) => ARABIC_DIGITS[Number(digit)]);
+}
+
 export function price(value) {
   if (value === null || value === undefined || value === '') return 'السعر عند الطلب';
   const number = Number(value);
   if (!Number.isFinite(number)) return 'السعر عند الطلب';
   // صيغة واحدة في التطبيق كله: 100 ج.م · 12.50 ج.م (من غير أصفار زيادة).
   const text = Number.isInteger(number) ? String(number) : number.toFixed(2);
-  return `${text} ج.م`;
+  return `${toArabicDigits(text)} ج.م`;
 }
 
 // تأخير الرسم الصناعي: صفر في المتصفح عشان التنقل يبقى فوري (الاختبارات بتحدد قيمتها بنفسها).
@@ -271,17 +280,17 @@ export function itemsCountLabel(count) {
   const value = Number(count) || 0;
   if (value === 1) return 'عنصر واحد';
   if (value === 2) return 'عنصرين';
-  if (value >= 3 && value <= 10) return `${value} عناصر`;
-  return `${value} عنصرًا`;
+  if (value >= 3 && value <= 10) return `${toArabicDigits(value)} عناصر`;
+  return `${toArabicDigits(value)} عنصرًا`;
 }
 
 export function qtyLabel(qty, unit) {
   const value = Number(qty);
-  if (unit !== 'كيلو') return String(value);
+  if (unit !== 'كيلو') return toArabicDigits(value);
   if (value === 0.5) return 'نص كيلو';
   if (value === 1) return 'كيلو';
   if (value === 1.5) return 'كيلو ونص';
-  return `${value} كيلو`;
+  return `${toArabicDigits(value)} كيلو`;
 }
 
 
@@ -298,14 +307,14 @@ export function discountBadge(item) {
   if (!item || !item.oldPrice || !item.price || Number(item.oldPrice) <= Number(item.price)) return '';
   const percent = Math.round((1 - Number(item.price) / Number(item.oldPrice)) * 100);
   if (!Number.isFinite(percent) || percent <= 0) return '';
-  return `<span class="badge-off">خصم ${percent}%</span>`;
+  return `<span class="badge-off">خصم ${toArabicDigits(percent)}%</span>`;
 }
 
 export function stars(rating) {
   const value = Number(rating);
   // بلا تقييم: لا نجمة ولا صفر — البطاقة تفضل نضيفة.
   if (rating === null || rating === undefined || rating === '' || !Number.isFinite(value) || value <= 0) return '';
-  return `<span class="rating"><span class="star">★</span>${value.toFixed(1)}</span>`;
+  return `<span class="rating"><span class="star">★</span>${toArabicDigits(value.toFixed(1))}</span>`;
 }
 
 export function emptyState(doc, { ico = 'box', title, text, actionLabel, actionHref, actionPage }) {
