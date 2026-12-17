@@ -1,7 +1,7 @@
 import { EGYPT_PHONE, readSession, readDelivery, writeDelivery } from '../store.js';
 import { boot, emptyState, escapeHtml, loadDelay, price, qtyLabel, renderBadges, showSkeleton, hideSkeleton, toast } from '../ui.js';
 import { prepareData } from '../data/live.js';
-import { cartLines, totals, deliveryFee, summaryText } from './cart.js';
+import { cartLines, totals, deliveryFee, summaryText, renderAreaPicker } from './cart.js';
 import { PAY_METHODS, PAYMENT_STORAGE_KEY, payMethodFrom, rememberPayment } from './pay-shared.js';
 
 export const PAYMENT_LABELS = { cod: 'الدفع عند الاستلام', vodafone: 'فودافون كاش', instapay: 'انستا باي', card: 'بطاقة', wallet: 'محفظة إلكترونية' };
@@ -82,6 +82,7 @@ export function renderCheckout(env = {}) {
   if (itemsBox) {
     itemsBox.innerHTML = lines.map((line) => `<div class="row-between"><span>${escapeHtml(line.item.name)} × ${line.item.unit === 'كيلو' ? qtyLabel(line.qty, 'كيلو') : line.qty}</span><span>${line.priced ? price(line.total) : 'السعر عند الطلب'}</span></div>`).join('');
   }
+  renderAreaPicker(doc, storage, () => renderCheckout({ document: doc, storage }));
   const money = totals(storage);
   const texts = summaryText(money);
   const set = (id, value) => { const el = doc.querySelector(id); if (el) el.textContent = value; };

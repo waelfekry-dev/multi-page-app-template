@@ -42,7 +42,7 @@ export function renderConfirmation(env = {}) {
     // الأرقام من الخادم: الإجمالي لو معروف، وإلا مجموع الأصناف اللي الخادم سجله
     // بدل ما نقول «عند التأكيد» من غير أي رقم.
     `<div class="total"><span>${Number(order.total) > 0 ? 'الإجمالي' : 'مجموع الأصناف'}</span><span>${Number(order.total) > 0 ? price(order.total) : (Number(order.subtotal) > 0 ? price(order.subtotal) : 'عند التأكيد')}</span></div>`,
-    (Number(order.total) > 0 || !(Number(order.subtotal) > 0) ? '' : '<div class="muted small">التوصيل بيتحدد مع المحل ويتبعتلك قبل التحضير.</div>'),
+    (Number(order.total) > 0 || !(Number(order.subtotal) > 0) ? '' : '<div class="muted small">التوصيل يتحدد بالتليفون قبل التحضير.</div>'),
     '</div>',
     '<div class="row" style="margin-top:16px">',
     `<a class="btn btn-primary btn-block" href="order.html?id=${order.id}" data-nav data-page="order">تفاصيل الطلب</a>`,

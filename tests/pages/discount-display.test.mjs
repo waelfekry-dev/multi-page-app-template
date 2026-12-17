@@ -78,6 +78,6 @@ test('summaryText: الإجمالي رقم لما التوصيل معروف', ()
   assert.equal(texts.total, '43 ج.م');
   // التوصيل مش متظبط: بنعرض مجموع الأصناف + كلمة التوصيل، مش «عند التأكيد».
   const unknown = summaryText({ subtotal: 18, before: 20, discount: 2, delivery: 0, deliveryKnown: false, unpriced: 0, itemsKnown: true, known: false, total: 18 });
-  assert.equal(unknown.delivery, 'بيتحدد مع المحل');
+  assert.equal(unknown.delivery, 'التوصيل يتحدد بالتليفون');
   assert.equal(unknown.total, '18 ج.م + التوصيل');
 });

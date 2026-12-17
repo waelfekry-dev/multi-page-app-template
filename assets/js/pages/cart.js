@@ -2,14 +2,44 @@ import { CATEGORIES, findCategory } from '../data/categories.js';
 import { findItem } from '../data/items.js';
 import { readCart, removeFromCart, readSession, setLineQty } from '../store.js';
 import { boot, escapeHtml, icon, loadDelay, price, qtyLabel, renderBadges, safeImageUrl, showSkeleton, hideSkeleton, thumbStyle, toast, emptyState } from '../ui.js';
-import { prepareData, storeInfo } from '../data/live.js';
+import { deliveryAreas, prepareData, storeInfo } from '../data/live.js';
+import { chooseArea, deliveryFor, readChosenArea } from '../data/areas.js';
 
 // الاحتياطي لو «سعر التوصيل» مش متظبط في الإعدادات.
 export const DELIVERY = 25;
 
-export function deliveryFee() {
+export function deliveryFee(storage) {
+  // مناطق التوصيل هي المصدر الأول: السعر من المنطقة اللي العميل اختارها.
+  const areas = deliveryAreas();
+  if (areas.length) {
+    const picked = deliveryFor(areas, storage);
+    return picked.known ? picked.price : null;
+  }
+  // مفيش مناطق: بنرجع للسعر القديم من الإعدادات (فاضي عند وائل) وإلا مفيش رقم خالص.
   const fee = Number(storeInfo().delivery);
   return Number.isFinite(fee) && fee > 0 ? fee : null;
+}
+
+// اختيار منطقة التوصيل: بيظهر بس لما يكون فيه مناطق مفعّلة من الخدمة.
+export function renderAreaPicker(doc, storage, onChange) {
+  const block = doc.querySelector('#area-block');
+  const select = doc.querySelector('#area-select');
+  if (!block || !select) return false;
+  const areas = deliveryAreas();
+  block.hidden = areas.length === 0;
+  if (!areas.length) { select.innerHTML = ''; return false; }
+  const chosen = readChosenArea(storage);
+  select.innerHTML = ['<option value="">اختار منطقتك</option>']
+    .concat(areas.map((row) => `<option value="${escapeHtml(row.name)}"${chosen && chosen.name === row.name ? ' selected' : ''}>${escapeHtml(row.name)} — ${price(row.price)}</option>`))
+    .join('');
+  if (!select.dataset.wired) {
+    select.dataset.wired = '1';
+    select.addEventListener('change', () => {
+      chooseArea(storage, select.value);
+      if (typeof onChange === 'function') onChange();
+    });
+  }
+  return true;
 }
 
 // أصناف بقت «غير متوفر حاليًا» بعد ما كانت في السلة: مش بتتحسب ومش بتتطلب.
@@ -46,7 +76,7 @@ export function totals(storage) {
   const offerNames = [...new Set(lines
     .filter((line) => line.priced && line.item.offer && line.item.offer.name)
     .map((line) => String(line.item.offer.name).trim()))];
-  const fee = deliveryFee();
+  const fee = deliveryFee(storage);
   const deliveryKnown = fee !== null;
   const delivery = lines.length && deliveryKnown ? fee : 0;
   return {
@@ -73,7 +103,8 @@ export function summaryText(sums) {
   return {
     subtotal: sums.itemsKnown ? money(sums.before) : 'بيتحدد عند التأكيد',
     discount: sums.discount > 0 ? `- ${money(sums.discount)}` : '',
-    delivery: sums.deliveryKnown ? money(sums.delivery) : 'بيتحدد مع المحل',
+    // مفيش مناطق توصيل مفعّلة أو العميل ما اختارش: مفيش رقم، والكلام واضح.
+    delivery: sums.deliveryKnown ? money(sums.delivery) : 'التوصيل يتحدد بالتليفون',
     total: sums.known
       ? money(sums.total)
       : (sums.itemsKnown ? `${money(sums.subtotal)} + التوصيل` : 'عند التأكيد'),
@@ -153,6 +184,7 @@ export function renderCart(env = {}) {
     list.appendChild(row);
   });
 
+  renderAreaPicker(doc, storage, () => renderCart({ document: doc, storage }));
   const sums = totals(storage);
   const texts = summaryText(sums);
   // سطر الخصم: بيظهر لو فيه عرض ساري على أصناف السلة، وبيقول اسم العرض.

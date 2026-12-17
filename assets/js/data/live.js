@@ -13,6 +13,7 @@ function escapeHtml(value) {
 
 // مفتاح كاش جديد بإصدار: أي كاش قديم من نسخة بيانات القالب ما بيتقريش خالص.
 import { applyOffers } from './offers.js';
+import { normalizeAreas } from './areas.js';
 import { clearHeaderCache } from './header.js';
 
 const CACHE_KEY = 'demo-app:catalog-cache:v2';
@@ -60,6 +61,7 @@ const state = {
   refreshing: false,
   refreshPromise: null,
   offers: [],
+  areas: [],
   ads: [],
   settings: {},
   status: 'demo',
@@ -74,6 +76,10 @@ const state = {
 
 export function dataSourceState() {
   return { ...state };
+}
+
+export function deliveryAreas() {
+  return Array.isArray(state.areas) ? state.areas.slice() : [];
 }
 
 export function liveSettings() {
@@ -189,6 +195,8 @@ export function applySheetData(data) {
   }
   state.orders = Array.isArray(data.orders) ? data.orders : [];
   state.offers = Array.isArray(data.offers) ? data.offers : [];
+  // مناطق التوصيل: الليستة اللي العميل بيختار منها، والسعر بيتحسب منها على الخادم.
+  state.areas = normalizeAreas(data.areas || (data.settings && data.settings.areas));
   // أسعار العروض بتتحسب في الواجهة بنفس قواعد الخدمة، عشان السلة والتأكيد
   // يعرضوا نفس الرقم اللي بيتسجل في الطلب.
   if (state.offers.length && Array.isArray(data.items) && data.items.length > 0) {
