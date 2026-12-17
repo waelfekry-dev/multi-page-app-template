@@ -915,7 +915,7 @@ html, body { overscroll-behavior-y: contain; }
 /* صفحات الدفع: الزرار الأخير مايتغطاش بالشريط السفلي */
 body[data-page="vodafone-cash"] main,
 body[data-page="instapay"] main,
-body[data-page="cod"] main { padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 120px); }
+body[data-page="cod"] main { padding-bottom: calc(var(--nav-h) + var(--nav-offset) + 168px + env(safe-area-inset-bottom, 0px)); }
 /* صفحات الدفع والطلب: مساحة سفلية زيادة عشان الشريط ما يغطيش خانة الإيصال ولا زرار التأكيد */
 body[data-page="checkout"] main,
 body[data-page="place-order"] main,
@@ -954,7 +954,7 @@ body[data-page="instapay"] main { padding-bottom: calc(var(--nav-h) + var(--nav-
 
 /* الكيبورد: مساحة كافية تحت الفورم والزرار الأخير يبان */
 .form .field { scroll-margin-bottom: 160px; }
-.form { padding-bottom: 120px; }
+.form { padding-bottom: calc(152px + env(safe-area-inset-bottom, 0px)); }
 @media (max-height: 720px) { .form { padding-bottom: 160px; } }
 
 
