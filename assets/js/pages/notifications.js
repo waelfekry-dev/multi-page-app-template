@@ -68,7 +68,7 @@ export async function init(env = {}) {
   // آخر نسخة محفوظة بتترسم فورًا، والخدمة بتحدّثها بعد كده في الخلفية.
   const account = currentAccount(storage);
   const cached = readStale('notifications', account, storage);
-  if (Array.isArray(cached) && cached.length) {
+  if (Array.isArray(cached)) {
     hideSkeleton(skeleton);
     doc.__notifications = cached;
     renderNotifications({ document: doc, storage, notifications: cached });

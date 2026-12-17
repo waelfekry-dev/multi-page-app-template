@@ -96,7 +96,7 @@ export async function init(env = {}) {
   // آخر نسخة محفوظة من طلبات الحساب بتترسم فورًا، والتحديث بييجي في الخلفية.
   const account = currentAccount(storage);
   const cached = readStale('orders', account, storage);
-  if (Array.isArray(cached) && cached.length) {
+  if (Array.isArray(cached)) {
     hideSkeleton(skeleton);
     renderOrders({ document: doc, storage, orders: cached });
   } else {
