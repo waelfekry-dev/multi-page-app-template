@@ -68,14 +68,14 @@ test('الشيك أوت بيعرض نفس أرقام السلة مش «عند ا
   assert.match(row.textContent, /١ ج\.م/);
   // الإجمالي رقم نهائي (٩ بعد الخصم + التوصيل)، مش «عند التأكيد».
   assert.notEqual(document.querySelector('#sum-total').textContent, 'عند التأكيد');
-  assert.match(document.querySelector('#sum-total').textContent, /34 ج\.م/);
+  assert.match(document.querySelector('#sum-total').textContent, /٣٤ ج\.م/);
 });
 
 test('summaryText: الإجمالي رقم لما التوصيل معروف', () => {
   const texts = summaryText({ subtotal: 18, before: 20, discount: 2, delivery: 25, deliveryKnown: true, unpriced: 0, itemsKnown: true, known: true, total: 43 });
   assert.equal(texts.subtotal, '٢٠ ج.م');
   assert.equal(texts.discount, '- ٢ ج.م');
-  assert.equal(texts.delivery, '25 ج.م');
+  assert.equal(texts.delivery, '٢٥ ج.م');
   assert.equal(texts.total, '43 ج.م');
   // التوصيل مش متظبط: بنعرض مجموع الأصناف + كلمة التوصيل، مش «عند التأكيد».
   const unknown = summaryText({ subtotal: 18, before: 20, discount: 2, delivery: 0, deliveryKnown: false, unpriced: 0, itemsKnown: true, known: false, total: 18 });

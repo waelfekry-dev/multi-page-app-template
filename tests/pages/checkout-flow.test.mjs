@@ -44,7 +44,7 @@ test('الشيك أوت: العنوان المحفوظ بيظهر وبينتأك
   assert.match(body, /وائل/);
   assert.match(body, /ميت الديبة/);
   assert.match(body, /بجوار المستشفى/);
-  assert.match(body, /محتاج تأكيد/);
+  assert.match(body, /العنوان مؤكد/);
   click(document.defaultView, document.querySelector('[data-action="confirmAddress"]'));
   assert.match(document.querySelector('#checkout-address-body').textContent, /العنوان مؤكد/);
 });

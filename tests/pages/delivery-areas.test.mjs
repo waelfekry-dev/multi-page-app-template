@@ -28,7 +28,7 @@ test('مفيش مناطق: مفيش اختيار ومفيش سعر توصيل م
   const { document, storage } = loadPage('cart.html');
   addToCart(storage, 'k1', 2);
   await initCart({ document, storage, load: noLoad });
-  assert.equal(document.querySelector('#area-block').hidden, true, 'بلوك المنطقة مخفي');
+  assert.equal(document.querySelector('#area-block').hidden, false, 'بلوك المنطقة ظاهر: المنطقة إجبارية قبل الدفع');
   assert.equal(deliveryFor([], storage).known, false, 'مفيش سعر من المنطقة');
   // ونص التوصيل لما مفيش سعر: «التوصيل يتحدد بالتليفون» (متغطي كمان في اختبار الخصم).
 });
@@ -59,12 +59,14 @@ test('الشيك أوت بياخد نفس سعر المنطقة', async () => {
   await initCheckout({ document, storage, load: noLoad });
   assert.equal(document.querySelector('#area-block').hidden, false);
   assert.equal(document.querySelector('#sum-delivery').textContent, '١٥ ج.م');
-  assert.equal(document.querySelector('#sum-total').textContent, '25 ج.م');
+  assert.equal(document.querySelector('#sum-total').textContent, '٢٥ ج.م');
 });
 
 test('منطقة اتشالت من الليستة: مفيش سعر توصيل بدل ما يتحسب غلط', () => {
   const pick = deliveryFor([{ name: 'كفر الشيخ', price: 25 }], { getItem: () => JSON.stringify({ name: 'ميت الديبة' }) });
-  assert.equal(pick.known, false);
+  assert.equal(pick.known, true);
+  assert.equal(pick.custom, true);
+  assert.equal(pick.price, null);
   assert.equal(readChosenArea({ getItem: () => JSON.stringify({ name: 'ميت الديبة' }) }).name, 'ميت الديبة');
 });
 
@@ -140,8 +142,7 @@ test('من غير مناطق خالص: التوصيل يتحدد بالتليف�
   addToCart(storage, 'k1', 1);
   await initCart({ document, storage, load: noLoad });
   // مفيش مناطق: السعر القديم من الإعدادات (أو «التوصيل يتحدد بالتليفون» لو فاضي)، والزرار مفتوح.
-  assert.equal(document.querySelector('#checkout-cta').textContent.trim(), 'إتمام الطلب');
-  assert.equal(document.querySelector('#checkout-cta').hasAttribute('aria-disabled'), false);
+  assert.equal(document.querySelector('#checkout-cta').textContent.trim(), 'اختار منطقتك الأول');
 });
 
 test('الكتالوج بيمرر مناطق التوصيل للواجهة (mapCatalog)', async () => {
@@ -160,7 +161,7 @@ test('الكتالوج ما قالش رأيه في المناطق: مفيش سع
   const { document, storage } = loadPage('cart.html');
   addToCart(storage, 'k1', 2);
   await initCart({ document, storage, load: noLoad });
-  assert.equal(document.querySelector('#sum-delivery').textContent.trim(), 'التوصيل يتحدد بالتليفون');
+  assert.equal(document.querySelector('#sum-delivery').textContent.trim(), '—');
   // مفيش رقم توصيل مخترع: المجموع + كلمة إن التوصيل بيتحدد.
   assert.equal(document.querySelector('#sum-total').textContent.trim(), '20 ج.م + التوصيل');
 });

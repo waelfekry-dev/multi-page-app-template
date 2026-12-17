@@ -26,7 +26,7 @@ test('الشيك أوت: الصفحة بتعرض عناصر الطلب والإ�
   await init({ document, storage, load: noLoad, navigate: () => {} });
   assert.match(document.querySelector('#checkout-items').textContent, /تورتة/);
   assert.equal(document.querySelector('#sum-subtotal').textContent, '٢٠٠ ج.م');
-  assert.equal(document.querySelector('#sum-total').textContent, '225 ج.م');
+  assert.equal(document.querySelector('#sum-total').textContent, '٢٢٥ ج.م');
 });
 
 test('الشيك أوت: اختيار طريقة الدفع بيتحفظ وبيبان', async () => {

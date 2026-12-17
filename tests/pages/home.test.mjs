@@ -85,7 +85,7 @@ test('الرئيسية: بانرات العروض بالصورة والاسم و
   assert.equal(slides[2].getAttribute('href'), 'items.html', 'عرض كل المتجر بلا منتج مطابق يروح للتشكيلة');
   assert.match(slides[0].textContent, /اطلب دلوقتي/);
   assert.equal(document.querySelectorAll('#home-dots i').length, 3);
-  assert.deepEqual([...document.querySelectorAll('#home-dots i')].map((dot) => dot.dataset.index), ['0', '١', '2'], 'الدوتس قابلة للضغط');
+  assert.deepEqual([...document.querySelectorAll('#home-dots i')].map((dot) => dot.dataset.index), ['0', '1', '2'], 'الدوتس قابلة للضغط');
 });
 
 test('الرئيسية: العرض المنتهي مش بيظهر كبانر', async () => {
