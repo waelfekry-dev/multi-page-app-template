@@ -81,3 +81,22 @@ test('summaryText: الإجمالي رقم لما التوصيل معروف', ()
   assert.equal(unknown.delivery, 'التوصيل يتحدد بالتليفون');
   assert.equal(unknown.total, '18 ج.م + التوصيل');
 });
+
+/* ===== عرض مرتبط بصنف أو قسم: لازم يتطابق مع الكتالوج المحوّل (id مش code) ===== */
+
+test('عرض على صنف: بيتطبق لما الكتالوج محوّل (id) زي ما بيتطبق على صف الخدمة (code)', () => {
+  const mappedItem = { id: '31', name: 'كنافة مكسرات', category: '3', price: 10 };
+  const itemOffer = { id: '2', name: 'كنافه', kind: 'percent', value: 10, scope: 'صنف', target: '31', status: 'مفعّل' };
+  const result = unitPriceWithOffer(mappedItem, [itemOffer], [{ id: '3', name: 'قسم الكنافة' }], new Date('2026-12-17T10:00:00Z'));
+  assert.equal(result.price, 9);
+  assert.equal(result.oldPrice, 10);
+  assert.equal(result.offer.name, 'كنافه');
+});
+
+test('عرض على قسم: بيتطبق بالقسم المحوّل (id) كمان', () => {
+  const mappedItem = { id: '40', name: 'تورتة', category: '3', price: 100 };
+  const catOffer = { id: '5', name: 'خصم القسم', kind: 'percent', value: 10, scope: 'قسم', target: '3', status: 'مفعّل' };
+  const result = unitPriceWithOffer(mappedItem, [catOffer], [{ id: '3', name: 'قسم الكنافة' }], new Date('2026-12-17T10:00:00Z'));
+  assert.equal(result.price, 90);
+  assert.equal(result.oldPrice, 100);
+});

@@ -50,8 +50,17 @@ export function offerScope(offer) {
 
 const isAllTarget = (target) => !target || /الكل|كل المتجر|all/i.test(target);
 
+// الكتالوج بيوصل بشكلين: صفوف الخدمة (code) والأصناف المحوّلة في الواجهة (id).
+// من غير قراءة الاتنين، العروض المرتبطة بصنف أو قسم ما كانتش بتتطبق خالص.
+const idOf = (row) => String(row?.code ?? row?.id ?? '');
+const nameOf = (row) => String(row?.name ?? '');
+
 export function offerForItem(item, offers = [], categories = [], now = new Date()) {
-  const category = categories.find((row) => String(row?.code ?? '') === String(item?.category ?? '')) || null;
+  const itemId = idOf(item);
+  const itemName = nameOf(item);
+  const category = categories.find((row) => idOf(row) === String(item?.category ?? '')) || null;
+  const categoryId = category ? idOf(category) : '';
+  const categoryName = category ? nameOf(category) : '';
   let best = null;
   let bestRank = 99;
   offers.forEach((offer) => {
@@ -62,11 +71,11 @@ export function offerForItem(item, offers = [], categories = [], now = new Date(
     const target = scope.target;
     let matches = false;
     if (scope.kind === 'all') matches = true;
-    else if (scope.kind === 'item') matches = isAllTarget(target) || target === String(item?.code) || target === String(item?.name || '');
-    else if (scope.kind === 'category') matches = Boolean(category) && (isAllTarget(target) || target === String(category.code) || target === String(category.name || ''));
+    else if (scope.kind === 'item') matches = isAllTarget(target) || target === itemId || target === itemName;
+    else if (scope.kind === 'category') matches = Boolean(category) && (isAllTarget(target) || target === categoryId || target === categoryName);
     else {
-      matches = target === String(item?.code) || target === String(item?.name || '')
-        || (Boolean(category) && (target === String(category.code) || target === String(category.name || '')));
+      matches = target === itemId || target === itemName
+        || (Boolean(category) && (target === categoryId || target === categoryName));
     }
     if (!matches) return;
     const rank = scope.kind === 'item' ? 0 : (scope.kind === 'category' || scope.kind === 'target') ? 1 : 2;
