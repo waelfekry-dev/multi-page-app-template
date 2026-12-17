@@ -1256,9 +1256,13 @@ function listOrders(params) {
   var width = Math.max(tab.getLastColumn(), ORDER_HEADERS.length);
   var header = tab.getRange(1, 1, 1, width).getValues()[0].map(function (cell) { return String(cell || '').trim(); });
   var values = tab.getRange(2, 1, last - 1, width).getValues();
+  // عمود «كود الطلب» (ROS#0006): بيتقرا مرة واحدة ونحطه في كل طلب باسم newCode
+  // جنب «الكود» القديم اللي بيفضل زي ما هو.
+  var codeAt = columnIndex(header, ['كود الطلب', 'order_code']);
   var orders = values.map(function (row) {
     var obj = {};
     header.forEach(function (name, index) { if (name) obj[name] = row[index]; });
+    obj.newCode = codeAt >= 0 ? String(row[codeAt] == null ? '' : row[codeAt]).trim() : '';
     return obj;
   });
   return { ok: true, orders: orders };
@@ -2318,6 +2322,8 @@ function myOrders(params) {
         // المنطقة وسعر التوصيل والإجمالي اللي اتسجلوا مع الطلب وقت إنشائه.
         area: map.area >= 0 ? String(row[map.area] || '').trim() : '',
         code: map.orderCode >= 0 ? String(row[map.orderCode] || '').trim() : '',
+        // نفس الكود الجديد باسم واضح: تطبيق المالك بيدوّر على newCode الأول.
+        newCode: map.orderCode >= 0 ? String(row[map.orderCode] || '').trim() : '',
         storedDelivery: map.delivery >= 0 ? parseMoney(row[map.delivery]) : null,
         storedTotal: map.total >= 0 ? parseMoney(row[map.total]) : null,
         payment: String(row[map.payment] || 'cash'),
