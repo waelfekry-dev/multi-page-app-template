@@ -219,6 +219,7 @@ export function gateCheckout(doc, sums) {
   const needed = Boolean(sums && sums.areaNeeded);
   if (needed) {
     cta.setAttribute('aria-disabled', 'true');
+    cta.classList.add('is-locked');
     cta.dataset.areaNeeded = '1';
     if (!cta.dataset.label) cta.dataset.label = cta.textContent || '';
     cta.textContent = 'اختار منطقتك الأول';
@@ -227,6 +228,7 @@ export function gateCheckout(doc, sums) {
   }
   if (cta.dataset.areaNeeded) {
     cta.removeAttribute('aria-disabled');
+    cta.classList.remove('is-locked');
     delete cta.dataset.areaNeeded;
     cta.textContent = cta.dataset.label || 'إتمام الطلب';
     cta.setAttribute('href', 'checkout.html');

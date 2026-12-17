@@ -1312,3 +1312,12 @@ html.viewer-open body {
 @keyframes hdrPtRise { 0% { transform: translateY(140px) scale(.8); opacity: 0; } 20% { opacity: .9; } 100% { transform: translateY(-30px) scale(1.05); opacity: 0; } }
 @keyframes hdrPtBurst { 0% { transform: scale(.2); opacity: 1; } 70% { opacity: .8; } 100% { transform: scale(2.2); opacity: 0; } }
 @keyframes hdrPtTwinkle { 0%, 100% { transform: scale(.6); opacity: .3; } 50% { transform: scale(1.1); opacity: 1; } }
+
+/* زرار إتمام الطلب قبل اختيار منطقة التوصيل: مقفول وشكله مقفول. */
+.btn.is-locked,
+.btn[aria-disabled="true"] {
+  opacity: .55;
+  filter: grayscale(.35);
+  pointer-events: none;
+  cursor: not-allowed;
+}
