@@ -91,6 +91,28 @@
       <button id="tleft">شمال</button>
     </div>
   </div>
+  <div class="grp">أشكال</div>
+  <div class="row">
+    <button id="shrect">مستطيل</button>
+    <button id="shround">مدور</button>
+    <button id="shcircle">دايرة</button>
+    <button id="shline">خط</button>
+    <button id="shtri">مثلث</button>
+  </div>
+  <div class="row" id="shcolors"></div>
+  <div class="grp">الخلفية</div>
+  <div class="row">
+    <button id="bgsolid">لون</button>
+    <button id="bggrad">تدرج</button>
+  </div>
+  <div class="row" id="bgcolors"></div>
+  <div class="row">
+    <button id="bgv">فوق/تحت</button>
+    <button id="bgh">يمين/شمال</button>
+    <button id="bgd">قطري</button>
+  </div>
+  <div class="grp">الطبقات (من فوق لتحت)</div>
+  <div id="layerlist" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
   <input id="file" type="file" accept="image/*" style="display:none" />
   <div id="msg"></div>
 </div>
@@ -228,6 +250,101 @@ document.getElementById('lock').onclick = function () {
   done(lk ? 'اتقفلت ✓' : 'اتفتحت ✓');
 };
 
+/* ================== الأشكال ================== */
+var SH_COLOR = '#ffd36a';
+function makeShape(kind, l) {
+  var w = (l.w == null ? 0.3 : l.w) * W;
+  var h = (l.h == null ? 0.2 : l.h) * H;
+  var fill = l.color || SH_COLOR;
+  var common = {
+    left: (l.x == null ? 0.5 : l.x) * W, top: (l.y == null ? 0.5 : l.y) * H,
+    originX: 'center', originY: 'center', fill: fill, angle: Number(l.rot) || 0,
+    opacity: l.opacity == null ? 1 : Number(l.opacity)
+  };
+  var o;
+  if (kind === 'circle') o = new fabric.Circle(Object.assign({ radius: Math.min(w, h) / 2 }, common));
+  else if (kind === 'triangle') o = new fabric.Triangle(Object.assign({ width: w, height: h }, common));
+  else if (kind === 'line') o = new fabric.Rect(Object.assign({ width: w, height: Math.max(3, h / 6) }, common));
+  else if (kind === 'round') o = new fabric.Rect(Object.assign({ width: w, height: h, rx: Math.min(w, h) / 4, ry: Math.min(w, h) / 4 }, common));
+  else o = new fabric.Rect(Object.assign({ width: w, height: h }, common));
+  o.layerId = l.id; o.kind = 'shape'; o.shapeKey = kind;
+  return o;
+}
+function addShape(kind) {
+  var o = makeShape(kind, { id: uid(), x: 0.5, y: 0.5, w: 0.3, h: 0.2, color: SH_COLOR, rot: 0 });
+  cv.add(o); cv.setActiveObject(o); cv.requestRenderAll(); say('اتضاف شكل');
+  return o;
+}
+['rect', 'round', 'circle', 'line', 'tri'].forEach(function (k) {
+  var id = 'sh' + k;
+  document.getElementById(id).onclick = function () { addShape(k === 'tri' ? 'triangle' : k); };
+});
+(function () {
+  var cw = document.getElementById('shcolors');
+  var SH_COLORS = ['#ffd36a', '#ffffff', '#111111', '#E91E63', '#1e6bff', '#0fb9b1', '#39ff14', '#ff7a00'];
+  SH_COLORS.forEach(function (c) {
+    var b = document.createElement('button');
+    b.style.background = c; b.style.height = '34px'; b.style.minWidth = '34px'; b.style.borderRadius = '17px';
+    b.onclick = function () {
+      var o = cv.getActiveObject();
+      if (!o || o.kind !== 'shape') { SH_COLOR = c; say('اختار شكل الأول، أو هيتلوّن بيه الشكل الجديد'); return; }
+      o.set('fill', c); cv.requestRenderAll(); say('لون الشكل اتغيّر');
+    };
+    cw.appendChild(b);
+  });
+})();
+
+/* ================== الخلفية ================== */
+var BGCOLORS = ['#ffffff', '#0b1f3a', '#f7c6da', '#e07aa6', '#ffd36a', '#111111', '#1e6bff', '#0fb9b1'];
+var bgPick = 'solid';
+(function () {
+  var cw = document.getElementById('bgcolors');
+  BGCOLORS.forEach(function (c) {
+    var b = document.createElement('button');
+    b.style.background = c; b.style.height = '34px'; b.style.minWidth = '34px'; b.style.borderRadius = '17px';
+    b.onclick = function () {
+      if (bgPick === 'solid') { bg.kind = 'solid'; bg.color = c; }
+      else if (bgPick === 'gradFrom') { bg.kind = 'gradient'; bg.from = c; }
+      else { bg.kind = 'gradient'; bg.to = c; }
+      applyBg(); cv.requestRenderAll(); say('الخلفية اتغيّرت');
+    };
+    cw.appendChild(b);
+  });
+})();
+document.getElementById('bgsolid').onclick = function () { bgPick = 'solid'; say('اختار لون للخلفية'); };
+document.getElementById('bggrad').onclick = function () { bgPick = 'gradFrom'; bg.kind = 'gradient'; applyBg(); cv.requestRenderAll(); say('اختار لون البداية'); };
+document.getElementById('bgv').onclick = function () { bg.dir = 'v'; applyBg(); cv.requestRenderAll(); };
+document.getElementById('bgh').onclick = function () { bg.dir = 'h'; applyBg(); cv.requestRenderAll(); };
+document.getElementById('bgd').onclick = function () { bg.dir = 'd'; applyBg(); cv.requestRenderAll(); };
+
+/* ================== قايمة الطبقات ================== */
+function labelOf(o) {
+  if (o.kind === 'text') return 'نص: ' + String(o.text || '').slice(0, 14);
+  if (o.kind === 'image') return 'صورة';
+  return 'شكل: ' + String(o.shapeKey || 'rect');
+}
+function renderLayers() {
+  var box = document.getElementById('layerlist');
+  if (!box) return;
+  box.innerHTML = '';
+  cv.getObjects().slice().reverse().forEach(function (o) {
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:6px;align-items:center';
+    var b = document.createElement('button');
+    b.textContent = labelOf(o); b.style.flex = '1';
+    b.onclick = function () { cv.setActiveObject(o); cv.requestRenderAll(); refreshTextPanel(); say('اختارت: ' + labelOf(o)); };
+    var up = document.createElement('button'); up.textContent = '▲'; up.style.minWidth = '46px';
+    up.onclick = function () { cv.bringObjectForward(o); renderLayers(); cv.requestRenderAll(); };
+    var dn = document.createElement('button'); dn.textContent = '▼'; dn.style.minWidth = '46px';
+    dn.onclick = function () { cv.sendObjectBackwards(o); renderLayers(); cv.requestRenderAll(); };
+    var del = document.createElement('button'); del.textContent = '🗑'; del.style.minWidth = '46px'; del.style.color = '#d92d20';
+    del.onclick = function () { cv.remove(o); cv.discardActiveObject(); renderLayers(); cv.requestRenderAll(); say('اتشالت'); };
+    row.appendChild(b); row.appendChild(up); row.appendChild(dn); row.appendChild(del);
+    box.appendChild(row);
+  });
+  if (!cv.getObjects().length) { var t = document.createElement('div'); t.style.cssText = 'color:#6b7280;font-size:12px'; t.textContent = 'مفيش طبقات لسه'; box.appendChild(t); }
+}
+['object:added', 'object:removed', 'object:modified'].forEach(function (ev) { cv.on(ev, renderLayers); });
 /* ================== لوحة النص ================== */
 var TP = document.getElementById('textpanel');
 var TCOLORS = ['#ffffff', '#ffd36a', '#111111', '#E91E63', '#1e6bff', '#0fb9b1', '#39ff14', '#ff7a00'];
@@ -366,6 +483,20 @@ function toAppFormat() {
   var byId = {};
   base.forEach(function (l, i) { byId[String(l.id)] = i; });
   cv.getObjects().forEach(function (o, i) {
+    if (o.kind === 'shape') {
+      var sr = { x: o.left / W, y: o.top / H,
+                 w: (o.width * o.scaleX) / W, h: (o.height * o.scaleY) / H,
+                 rot: Math.round(o.angle) || 0,
+                 color: typeof o.fill === 'string' ? o.fill : SH_COLOR,
+                 shape: o.shapeKey || 'rect' };
+      if (byId[String(o.layerId)] != null) {
+        var keepS = base[byId[String(o.layerId)]];
+        base[byId[String(o.layerId)]] = Object.assign({}, keepS, sr, { kind: 'shape', id: keepS.id, z: keepS.z });
+      } else {
+        base.push(Object.assign({ id: o.layerId, kind: 'shape' }, sr, { z: maxZ + 1 + i }));
+      }
+      return;
+    }
     if (o.kind === 'text') {
       var tr = { x: o.left / W, y: o.top / H,
                  w: (o.width * o.scaleX) / W, rot: Math.round(o.angle) || 0,
@@ -413,6 +544,12 @@ function fromAppFormat(d) {
   originalLayers = JSON.parse(JSON.stringify(ls));
   ls.sort(function (a, b) { return (a.z || 0) - (b.z || 0); });
   ls.forEach(function (l) {
+    if (l.kind === 'shape') {
+      var sh = makeShape(l.shape || 'rect', l);
+      cv.add(sh);
+      if (l.locked) { sh.lockedMove = true; sh.set({ selectable: false, evented: false, hasControls: false }); }
+      return;
+    }
     if (l.kind === 'text') {
       var t = makeText(l);
       cv.add(t);
@@ -474,6 +611,7 @@ document.getElementById('save').onclick = function () {
 /* أول ما الصفحة تفتح: هات التصميم الحالي */
 if (!/[?&]dry=1/.test(location.search)) setTimeout(loadFromService, 400);
 window.__cv = cv;
+setTimeout(renderLayers, 50);
 </script>
 </body>
 </html>
