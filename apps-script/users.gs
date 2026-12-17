@@ -153,6 +153,8 @@ function handle(e, params) {
     else if (action === 'header.video.save' || action === 'header.video') result = headerVideoSave(params);
     else if (action === 'myOrders') result = myOrders(params);
     else if (action === 'order.get' || action === 'order') result = orderGet(params);
+    // الزبون بيدوس «تم التسليم» بنفسه بعد ما المالك يحوّلها «في الطريق».
+    else if (action === 'order.deliver' || action === 'order.delivered' || action === 'deliverOrder') result = orderDeliver(params);
     else if (action === 'myNotifications') result = myNotifications(params);
     else if (action === 'createOrder') result = createOrder(params);
     else if (action === 'createFeedback') result = createFeedback(params);
@@ -2337,6 +2339,52 @@ function orderGet(params) {
   if (!result.ok) return result;
   if (!result.orders.length) return { ok: false, code: 'notfound', error: 'الطلب مش موجود في حسابك.' };
   return { ok: true, order: result.orders[0] };
+}
+
+// «تم التسليم» من الزبون: مسموح بس لو الطلب «في الطريق» (المالك حوّله)،
+// وبعد كده الحالة «تم التسليم» وتطبيق المالك بينقلها سلة المهملات.
+// إعادة الضغط بعد ما الحالة اتسجلت بترجع نفس النتيجة من غير أي تغيير.
+function orderDeliver(params) {
+  var phone = phoneFromToken(params.token);
+  if (!phone) return sessionExpired();
+  var id = String(params.id || '').trim();
+  if (!id) return { ok: false, error: 'كود الطلب مطلوب.' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var tab = bookOf().getSheetByName('الطلبات');
+    if (!tab || tab.getLastRow() < 2) return { ok: false, code: 'notfound', error: 'الطلب مش موجود في حسابك.' };
+    var cols = orderColumns(tab);
+    var map = cols.map;
+    if (map.id < 0 || map.status < 0) return { ok: false, error: 'تبويب الطلبات فيه عمود ناقص.' };
+    var values = tab.getRange(2, 1, tab.getLastRow() - 1, cols.width).getValues();
+    var rowsAt = [];
+    var current = '';
+    var orderCode = '';
+    for (var r = 0; r < values.length; r += 1) {
+      var rowId = String(values[r][map.id] == null ? '' : values[r][map.id]).trim();
+      if (rowId !== id) continue;
+      var rowAccount = map.account >= 0 ? normalizePhone(values[r][map.account]) : '';
+      var rowPhone = map.phone >= 0 ? normalizePhone(values[r][map.phone]) : '';
+      var mine = rowAccount ? rowAccount === phone : rowPhone === phone;
+      if (!mine) continue;
+      rowsAt.push(r + 2);
+      if (!current) current = normalizeStatus(values[r][map.status]);
+      if (!orderCode && map.orderCode >= 0) orderCode = String(values[r][map.orderCode] == null ? '' : values[r][map.orderCode]).trim();
+    }
+    if (!rowsAt.length) return { ok: false, code: 'notfound', error: 'الطلب مش موجود في حسابك.' };
+    if (current === 'delivered') return { ok: true, id: id, code: orderCode || id, status: 'delivered', already: true };
+    if (current !== 'delivering') {
+      return { ok: false, code: 'not_on_the_way', error: 'الطلب لسه ما خرجش للتوصيل. استنى لما المحل يحوّله «في الطريق».' };
+    }
+    for (var i = 0; i < rowsAt.length; i += 1) tab.getRange(rowsAt[i], map.status + 1).setValue('تم التسليم');
+    SpreadsheetApp.flush();
+    return { ok: true, id: id, code: orderCode || id, status: 'delivered' };
+  } catch (err) {
+    return serviceError(err, 'مش قادرين نسجل التسليم دلوقتي. حاول تاني.');
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function myNotifications(params) {

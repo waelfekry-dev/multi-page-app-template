@@ -1,4 +1,5 @@
-import { findOrder, loadCustomerOrder, readSession, signOut, writeSessionToken } from '../store.js';
+import { findOrder, loadCustomerOrder, readSession, readSessionToken, signOut, updateOrder, writeSessionToken } from '../store.js';
+import { deliverOrderRequest } from '../data/users-api.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton, qtyLabel } from '../ui.js';
 import { prepareData } from '../data/live.js';
 import { PAYMENT_LABELS } from './checkout.js';
@@ -84,12 +85,70 @@ export function renderOrder(env = {}) {
       '</div>',
       '</div>',
     ].join('') : '',
+    // زرار «تم التسليم»: بيتفتح بس لما المالك يحوّل الطلب «في الطريق».
+    status.key === 'cancelled' ? '' : (() => {
+      const done = status.key === 'delivered';
+      // «في الطريق» مفتاحها out في خطوات التتبع (وبتقبل delivering من الشيت).
+      const open = status.key === 'out';
+      return [
+        '<div class="summary" id="order-deliver-block" style="margin-top:14px">',
+        `<button class="btn btn-primary btn-block${open || done ? '' : ' is-locked'}" type="button" id="order-deliver"`,
+        ` data-order-id="${escapeHtml(order.id)}"${open ? '' : ' aria-disabled="true"'}>${done ? 'تم التسليم ✓' : 'تم التسليم'}</button>`,
+        `<div class="muted small" id="order-deliver-note" style="margin-top:8px">${done
+          ? 'سجلت إن الطلب وصل. شكرًا لك.'
+          : (open ? 'دوس لما طلبك يوصلك.' : 'هيتفتح لما المحل يحوّل الطلب «في الطريق».')}</div>`,
+        '</div>',
+      ].join('');
+    })(),
     '<div class="row" style="margin-top:18px">',
     '<a class="btn btn-block" href="orders.html" data-nav data-page="orders">كل الطلبات</a>',
     '<a class="btn btn-ghost btn-block" href="index.html" data-nav data-page="home">الرئيسية</a>',
     '</div>',
   ].join('');
   return order;
+}
+
+// ضغط «تم التسليم»: بنسجّلها في الخدمة الأول، وبعد ما تتأكد بنقول للعميل.
+export async function confirmDelivered(env = {}) {
+  const doc = env.document ?? globalThis.document;
+  const storage = env.storage ?? globalThis.localStorage;
+  const button = doc.querySelector('#order-deliver');
+  const note = doc.querySelector('#order-deliver-note');
+  if (!button || button.dataset.busy === '1') return { ok: false };
+  if (button.getAttribute('aria-disabled') === 'true') return { ok: false, locked: true };
+  const id = button.dataset.orderId || '';
+  const token = readSessionToken(storage);
+  const say = (text) => { if (note) note.textContent = text; };
+  if (!token) { say('لازم تسجّل الدخول الأول.'); return { ok: false, auth: true }; }
+  button.dataset.busy = '1';
+  button.classList.add('is-locked');
+  say('بنسجل التسليم…');
+  let result = null;
+  try {
+    const request = env.deliverRequest || deliverOrderRequest;
+    result = await request({ token, id }, { fetchImpl: env.fetchImpl });
+  } catch (error) {
+    result = { ok: false, code: 'network' };
+  }
+  delete button.dataset.busy;
+  if (result && result.ok) {
+    try { updateOrder(storage, id, { status: 'delivered' }); } catch (error) { /* التحديث المحلي اختياري */ }
+    button.textContent = 'تم التسليم ✓';
+    button.classList.add('is-locked');
+    button.setAttribute('aria-disabled', 'true');
+    say('سجلت إن الطلب وصل. شكرًا لك.');
+    const pill = doc.querySelector('#order .pill');
+    if (pill) { pill.className = 'pill ok'; pill.textContent = 'تم التسليم'; }
+    return { ok: true, status: 'delivered' };
+  }
+  if (result && result.code === 'not_on_the_way') {
+    say('الطلب لسه ما خرجش للتوصيل. استنى لما المحل يحوّله «في الطريق».');
+    return { ok: false, code: 'not_on_the_way' };
+  }
+  if (result && result.sessionExpired) { say('انتهت جلستك. سجّل الدخول تاني.'); return { ok: false, auth: true }; }
+  say('مش قادرين نسجل التسليم دلوقتي — جرّب تاني.');
+  button.classList.remove('is-locked');
+  return { ok: false, code: (result && result.code) || 'failed' };
 }
 
 export async function init(env = {}) {
@@ -120,6 +179,12 @@ export async function init(env = {}) {
     order: remote && remote.ok ? remote.order : undefined,
     serverSays: Boolean(remote && (remote.notFound || remote.ok)),
   });
+  if (order) {
+    const button = doc.querySelector('#order-deliver');
+    if (button && typeof button.addEventListener === 'function') {
+      button.addEventListener('click', () => { confirmDelivered({ document: doc, storage, fetchImpl: env.fetchImpl, deliverRequest: env.deliverRequest }); });
+    }
+  }
   return order ? order.id : null;
 }
 

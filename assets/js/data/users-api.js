@@ -78,6 +78,11 @@ export function orderGetRequest({ token, id }, options) {
   return callUsers('order.get', { token, id }, options);
 }
 
+// «تم التسليم» من الزبون: الخدمة بترفض لو الطلب لسه ما خرجش للتوصيل.
+export function deliverOrderRequest({ token, id }, options) {
+  return callUsers('order.deliver', { token, id }, options);
+}
+
 export function myOrdersRequest({ token }, options) {
   return callUsers('myOrders', { token }, options);
 }

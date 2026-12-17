@@ -101,3 +101,62 @@ test('كل حالات الطلب بتظهر صح في «طلباتي» والت�
     if (status === 'cancelled') assert.equal(detail.document.querySelector('#order-courier'), null);
   }
 });
+
+/* ===== زرار «تم التسليم» ===== */
+
+import { confirmDelivered } from '../../assets/js/pages/order.js';
+import { readOrders, writeOrders, writeSessionToken } from '../../assets/js/store.js';
+
+function seedDeliverOrder(storage, status) {
+  signIn(storage, { phone: '01000000001', name: 'عميل', role: 'customer' });
+  writeOrders(storage, [{
+    id: 'R-DLV00001',
+    code: 'ROS#0007',
+    status,
+    items: [{ id: '1', name: 'تورتة', price: 10, qty: 1 }],
+    subtotal: 10,
+    delivery: 15,
+    total: 25,
+    payment: 'cod',
+    address: { name: 'عميل', phone: '01000000001', city: 'كفر الشيخ', address: 'شارع' },
+  }]);
+}
+
+test('الزرار مقفول قبل «في الطريق»', async () => {
+  const { document, storage } = loadPage('order.html');
+  seedDeliverOrder(storage, 'new');
+  writeSessionToken(storage, 'tok-test-0123456789abcdef');
+  let calls = 0;
+  const order = await init({ document, storage, load: noLoad, search: '?id=R-DLV00001', token: 'tok', loadOrder: async () => null, deliverRequest: async () => { calls += 1; return { ok: true }; } });
+  assert.ok(order);
+  const button = document.querySelector('#order-deliver');
+  assert.ok(button, 'الزرار موجود');
+  assert.equal(button.getAttribute('aria-disabled'), 'true');
+  const result = await confirmDelivered({ document, storage, deliverRequest: async () => { calls += 1; return { ok: true }; } });
+  assert.equal(result.locked, true);
+  assert.equal(calls, 0, 'مفيش أي نداء للخدمة والزرار مقفول');
+});
+
+test('الزرار بيسجل التسليم لما الحالة «في الطريق» والطلب بيتحول «تم التسليم»', async () => {
+  const { document, storage } = loadPage('order.html');
+  seedDeliverOrder(storage, 'delivering');
+  writeSessionToken(storage, 'tok-test-0123456789abcdef');
+  await init({ document, storage, load: noLoad, search: '?id=R-DLV00001', token: 'tok', loadOrder: async () => null, deliverRequest: async () => ({ ok: true }) });
+  const button = document.querySelector('#order-deliver');
+  assert.equal(button.getAttribute('aria-disabled'), null, 'الزرار مفتوح');
+  const result = await confirmDelivered({ document, storage, deliverRequest: async () => ({ ok: true, status: 'delivered' }) });
+  assert.equal(result.ok, true);
+  assert.match(button.textContent, /تم التسليم/);
+  assert.equal(readOrders(storage)[0].status, 'delivered', 'الحالة اتحفظت محليًا');
+});
+
+test('لو الخدمة رفضت أو النت قطع: رسالة عربية والحالة ما بتتغيرش', async () => {
+  const { document, storage } = loadPage('order.html');
+  seedDeliverOrder(storage, 'delivering');
+  writeSessionToken(storage, 'tok-test-0123456789abcdef');
+  await init({ document, storage, load: noLoad, search: '?id=R-DLV00001', token: 'tok', loadOrder: async () => null, deliverRequest: async () => ({ ok: true }) });
+  const result = await confirmDelivered({ document, storage, deliverRequest: async () => { throw new Error('offline'); } });
+  assert.equal(result.ok, false);
+  assert.match(document.querySelector('#order-deliver-note').textContent, /جرّب تاني/);
+  assert.equal(readOrders(storage)[0].status, 'delivering', 'الحالة زي ما هي');
+});

@@ -1677,3 +1677,48 @@ test('myOrders بيرجّع كود الطلب المقروء', () => {
   assert.equal(mine.orders[0].code, 'ROS#0001');
   assert.equal(mine.orders[0].id, 'R-CODE0005', 'الكود الداخلي زي ما هو');
 });
+
+/* ===== «تم التسليم» من الزبون ===== */
+
+function setOrderStatus(service, id, status) {
+  const sheet = service.book.getSheetByName('الطلبات');
+  const header = sheet.data[0];
+  const at = header.indexOf('الحالة');
+  sheet.data.slice(1).forEach((row) => { if (row && row[0] === id) row[at] = status; });
+}
+
+test('تم التسليم مرفوض قبل «في الطريق»', () => {
+  const service = serviceWith();
+  const token = tokenFor(service);
+  service.run('createOrder', { id: 'R-DLV00001', token, items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  const early = service.run('orderDeliver', { token, id: 'R-DLV00001' });
+  assert.equal(early.ok, false);
+  assert.equal(early.code, 'not_on_the_way');
+  assert.match(early.error, /في الطريق/);
+});
+
+test('تم التسليم بيشتغل لما الحالة «في الطريق» ومرة واحدة بس', () => {
+  const service = serviceWith();
+  const token = tokenFor(service);
+  service.run('createOrder', { id: 'R-DLV00002', token, items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  setOrderStatus(service, 'R-DLV00002', 'في الطريق');
+  const done = service.run('orderDeliver', { token, id: 'R-DLV00002' });
+  assert.equal(done.ok, true, done.error);
+  assert.equal(done.status, 'delivered');
+  const [row] = ordersRows(service);
+  assert.equal(row['الحالة'], 'تم التسليم');
+  const again = service.run('orderDeliver', { token, id: 'R-DLV00002' });
+  assert.equal(again.ok, true);
+  assert.equal(again.already, true);
+});
+
+test('طلب حد تاني ما ينفعش يتسلم من حسابي', () => {
+  const service = serviceWith();
+  const mine = tokenFor(service);
+  const other = tokenFor(service, OTHER, 'other1234');
+  service.run('createOrder', { id: 'R-DLV00003', token: mine, items: JSON.stringify([{ id: '1', qty: 1 }]) });
+  setOrderStatus(service, 'R-DLV00003', 'في الطريق');
+  const wrong = service.run('orderDeliver', { token: other, id: 'R-DLV00003' });
+  assert.equal(wrong.ok, false);
+  assert.equal(wrong.code, 'notfound');
+});

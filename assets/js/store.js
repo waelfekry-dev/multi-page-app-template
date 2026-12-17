@@ -407,6 +407,16 @@ export function addOrder(storage, order) {
   return order;
 }
 
+// تعديل طلب محفوظ على الجهاز (زي تحويل حالته لـ«تم التسليم» بعد ما العميل يدوس).
+export function updateOrder(storage, id, patch = {}) {
+  const orders = readOrders(storage);
+  const at = orders.findIndex((order) => order.id === id);
+  if (at < 0) return null;
+  orders[at] = { ...orders[at], ...patch };
+  writeJson(storage, KEYS.orders, orders);
+  return orders[at];
+}
+
 export function findOrder(storage, id) {
   return readOrders(storage).find((order) => order.id === id) || null;
 }
