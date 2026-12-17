@@ -532,8 +532,9 @@ export function orderFingerprint(order = {}) {
   const address = order && order.address ? order.address : {};
   const where = [address.city, address.address].map((part) => String(part || '').trim()).join('|');
   const pay = String((order && order.payment) || '');
-  const total = order && order.total !== null && order.total !== undefined ? Number(order.total) : '?';
-  return `${items}#${pay}#${where}#${total}`;
+  // البصمة على الأصناف والكميات والدفع والعنوان بس. السعر مش جزء منها:
+  // لو اتغيّر السعر بين المحاولتين ماينفعش يتعمل طلب تاني بنفس الضغطة.
+  return `${items}#${pay}#${where}`;
 }
 
 function randomKey() {

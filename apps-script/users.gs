@@ -895,7 +895,9 @@ function bytesToHex(bytes) {
 // ملاحظة مهمة: Utilities.computeHmacSha256Signature في Apps Script بياخد نصوص بس
 // (بيرفض مصفوفات البايتات)، فالتكرار بيمشي على نصوص hex — نفس فكرة PBKDF2
 // (ملح فريد + آلاف اللفات) بس بتفاصيل تنفيذ تسمح بيها المنصة.
-var SLOW_ROUNDS = 600;
+// عدد لفات الهاش. ٦٠٠ كانت خفيفة أوي؛ رفعناها لـ٥٠٠٠ مع ترقية شفافة:
+// الهاش القديم بيتحقق بعدد لفاتاته المخزّنة، وبعد أول دخول ناجح بيتكتب بالعدد الجديد.
+var SLOW_ROUNDS = 5000;
 
 function xorHex(a, b) {
   var out = '';
@@ -934,7 +936,7 @@ function verifyPassword(password, user) {
     var rounds = Number(parts[1]) || 0;
     var wanted = String(parts[2] || '');
     if (rounds <= 0 || !wanted) return { ok: false, legacy: false };
-    return { ok: safeEqual(slowHashHex(password, salt, rounds), wanted), legacy: false };
+    return { ok: safeEqual(slowHashHex(password, salt, rounds), wanted), legacy: false, rounds: rounds };
   }
   // الشكل القديم: SHA-256 مع الملح. لو صح بنرقّيه لـPBKDF2 في نفس اللحظة.
   return { ok: safeEqual(hash(password, salt), stored), legacy: true };
@@ -1067,7 +1069,8 @@ function login(params) {
     var user = findUser(phone);
     if (wantsOwner && !isOwnerPhone(phone)) {
       var ownerPhone = ownerPhoneNumber();
-      return { ok: false, field: 'phone', error: 'الرقم ده مش حساب المالك. ادخل برقم المحل' + (ownerPhone ? ': ' + ownerPhone : '.') };
+      // ممنوع نطبع رقم المالك في أي رسالة — الرسالة عامة وواضحة.
+      return { ok: false, field: 'phone', error: 'الرقم ده مش حساب المالك. ادخل برقم حساب المحل.' };
     }
     if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
     if (user.status !== 'active') return { ok: false, field: 'phone', error: 'الحساب موقوف. كلّم صاحب المحل.' };
@@ -1091,8 +1094,8 @@ function login(params) {
       return { ok: false, field: 'password', error: user.lockUntil ? 'محاولات كثيرة. الحساب مقفول ربع ساعة وبعدها بيرجع لوحده.' : 'كلمة السر غير صحيحة.' };
     }
     // ترقية تدريجية: أول دخول ناجح بكلمة سر قديمة بيخزنها بـPBKDF2.
-    if (check.legacy || user.attempts || user.lockUntil) {
-      if (check.legacy) {
+    if (check.legacy || user.attempts || user.lockUntil || (check.rounds && check.rounds < SLOW_ROUNDS)) {
+      if (check.legacy || (check.rounds && check.rounds < SLOW_ROUNDS)) {
         var upgraded = newPasswordHash(password);
         user.hash = upgraded.hash;
         user.salt = upgraded.salt;
@@ -1737,13 +1740,18 @@ function orderSetDriver(params) {
     var found = orderRowsFor_(tab, id);
     if (!found.rows.length) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
     var map = found.cols.map;
+    var driverCode = String(params.driverCode || params.courierCode || params.driver_code || '').trim();
+    // عمود «كود المندوب» مش موجود في تبويب الطلبات، فالكود بيتحط جنب الاسم في «اسم المندوب».
+    var codeAt = columnIndex(found.cols.header, ['كود المندوب', 'driver_code', 'courier_code']);
+    var nameText = driverCode ? (name ? name + ' (' + driverCode + ')' : '(' + driverCode + ')') : name;
     found.rows.forEach(function (entry) {
       // عمود «هاتف المندوب» = map.driver، وعمود «اسم المندوب» = map.courier.
       if (map.driver >= 0) tab.getRange(entry.at, map.driver + 1).setValue(phone);
-      if (map.courier >= 0) tab.getRange(entry.at, map.courier + 1).setValue(name);
+      if (codeAt >= 0) tab.getRange(entry.at, codeAt + 1).setValue(driverCode);
+      if (map.courier >= 0) tab.getRange(entry.at, map.courier + 1).setValue(nameText);
     });
     SpreadsheetApp.flush();
-    return { ok: true, code: id, driverPhone: phone, driverName: name, rows: found.rows.length };
+    return { ok: true, code: id, driverPhone: phone, driverName: nameText, driverCode: driverCode, rows: found.rows.length };
   } catch (err) {
     return serviceError(err, 'مش قادرين نعيّن المندوب دلوقتي. حاول تاني.');
   } finally { lock.releaseLock(); }
