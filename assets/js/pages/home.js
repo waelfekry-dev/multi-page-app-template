@@ -1,5 +1,5 @@
 import { CATEGORIES, ITEMS, findItem } from '../data/catalog.js';
-import { boot, emptyState, escapeHtml, icon, loadDelay, railIconHtml, renderItemGrid, safeHttpUrl, showSkeleton, hideSkeleton, wireCardActions } from '../ui.js';
+import { boot, emptyState, escapeHtml, icon, loadDelay, railIconHtml, renderItemGrid, safeHttpUrl, showSkeleton, hideSkeleton, toArabicDigits, wireCardActions } from '../ui.js';
 import { liveAds, liveOffers, liveSettings, prepareData } from '../data/live.js';
 import { isActiveRow, offerScope } from '../data/sheet.js';
 
@@ -97,7 +97,11 @@ export function renderOfferSlides(doc, track, offers, categories = [], today = n
     slide.href = href;
     slide.dataset.nav = '';
     slide.dataset.page = page;
-    const badge = offer.kind === 'percent' ? `خصم ${offer.value}%` : `${offer.value} ج.م`;
+    // الشارة بأرقام عربية-هندية زي باقي الموقع، وبعلامة النسبة العربية «٪»
+    // عشان تظهر على يمين الرقم مش مقلوبة في نص عربي.
+    const badge = offer.kind === 'percent'
+      ? `خصم ${toArabicDigits(offer.value)}٪`
+      : `${toArabicDigits(offer.value)} ج.م`;
     slide.innerHTML = [
       offer.photo
         ? `<img class="slide-photo" src="${escapeHtml(offer.photo)}" alt="" loading="eager" referrerpolicy="no-referrer">`

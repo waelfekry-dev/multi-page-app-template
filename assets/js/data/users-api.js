@@ -70,8 +70,32 @@ export function updateProfileRequest({ token, name, phone, city, address }, opti
   return callUsers('updateProfile', { token, name, phone, city, address }, options);
 }
 
-export function createOrderRequest(payload, options) {
-  return callUsers('createOrder', payload, options);
+// صورة التحويل بتروح للخدمة الأول (media.upload) والطلب بياخد لينك قصير بس.
+// السبب: base64 الصورة بيخمّ خلية الشيت ويخلي الملف يكبر مع كل طلب.
+// لو الرفع فشل بنرجّع «شبكة» عشان الطلب يفضل في الطابور ومعاه الصورة على الجهاز،
+// ويتعاد إرساله بعدين — ممنوع نرسل صورة base64 للشيت في أي حال.
+export async function uploadReceiptPhoto(dataUrl, options = {}) {
+  const photo = String(dataUrl || '');
+  if (!photo) return { ok: false, code: 'empty', error: 'مفيش صورة تحويل مرفقة.' };
+  // أصلًا لينك قصير (طلب اتخزن قبل كده): مفيش رفع تاني.
+  if (!photo.startsWith('data:')) return { ok: true, url: photo, id: '', alreadyLink: true };
+  const result = await callUsers('media.upload', { purpose: 'receipt', token: options.token || '', data: photo }, options);
+  if (!result || result.ok !== true || !result.url) {
+    return {
+      ok: false,
+      code: 'network',
+      error: (result && result.error) || 'مش قادر أرفع صورة التحويل دلوقتي. جرّب تبع الطلب تاني بعد لحظة.',
+    };
+  }
+  return { ok: true, url: String(result.url), id: String(result.id || '') };
+}
+
+export async function createOrderRequest(payload, options) {
+  const receipt = String((payload && payload.receipt_data) || '');
+  if (!receipt.startsWith('data:')) return callUsers('createOrder', payload, options);
+  const uploaded = await uploadReceiptPhoto(receipt, { ...(options || {}), token: (payload && payload.token) || (options && options.token) || '' });
+  if (!uploaded.ok) return { ok: false, code: 'network', error: uploaded.error };
+  return callUsers('createOrder', { ...payload, receipt_data: uploaded.url }, options);
 }
 
 export function orderGetRequest({ token, id }, options) {

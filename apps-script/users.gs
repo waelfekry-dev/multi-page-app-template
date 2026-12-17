@@ -547,7 +547,8 @@ function createOrder(params) {
       cells[cols.map.city] = cellText(city);
       cells[cols.map.address] = cellText(addressText);
       cells[cols.map.payment] = cellText(params.payment || 'cod');
-      cells[cols.map.status] = 'new';
+      // قيمة واحدة ثابتة عربي في الشيت: «جديد». القراءة بتفهم new/جديد وكل المرادفات.
+      cells[cols.map.status] = 'جديد';
       cells[cols.map.itemId] = cellText(line.id);
       cells[cols.map.itemName] = cellText(line.name);
       cells[cols.map.itemPrice] = line.price;
@@ -1931,6 +1932,11 @@ function mediaFolder_() {
 }
 
 function mediaUpload(params) {
+  // صورتين مختلفتين تمامًا بيدخلوا من نفس الإجراء:
+  //  • purpose=receipt: صورة تحويل من عميل مسجّل (مش المالك) — بتتحفظ في مجلد «وصلات الدفع».
+  //  • غير كده: صورة هيدر من المالك بس.
+  var purpose = String(params.purpose == null ? '' : params.purpose).trim().toLowerCase();
+  if (purpose === 'receipt') return receiptUpload(params);
   var gate = ownerGate(params);
   if (!gate.ok) return { ok: false, error: gate.error };
   var raw = String(params.data == null ? '' : params.data);
@@ -1945,6 +1951,60 @@ function mediaUpload(params) {
   var blob = Utilities.newBlob(bytes, mime, 'header-' + Date.now() + '.' + mime.split('/')[1]);
   var file = mediaFolder_().createFile(blob);
   return { ok: true, id: file.getId(), mime: mime, size: bytes.length };
+}
+
+// ===== صورة تحويل العميل =====
+// العميل بيعمل رفع لصورة التحويل قبل ما الطلب يتبعت، والطلب بياخد لينك قصير بس.
+// الحماية: لازم توكن جلسة صالح (عميل مسجّل)، نوع صورة مسموح، سقف ١.٥ ميجا،
+// وحد أقصى ٢٠ رفع في الساعة من نفس الرقم عشان مفيش حد يخم درايف المحل.
+var RECEIPT_FOLDER = 'وصلات الدفع';
+var RECEIPT_UPLOAD_MAX_BYTES = 1500 * 1024;
+var RECEIPT_MAX_PER_HOUR = 20;
+
+function receiptFolder_() {
+  var it = DriveApp.getFoldersByName(RECEIPT_FOLDER);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(RECEIPT_FOLDER);
+}
+
+function receiptUpload(params) {
+  var token = String(params.token == null ? '' : params.token).trim();
+  if (!token) return { ok: false, code: 'session', error: 'لازم تسجّل الدخول الأول عشان ترفع صورة التحويل.' };
+  var phone = normalizePhone(phoneFromToken(token) || '');
+  if (!validPhone(phone)) return { ok: false, code: 'session', error: 'انتهت جلستك. سجّل الدخول تاني وجرّب.' };
+  var cache = CacheService.getScriptCache();
+  var key = 'rcpt-' + phone;
+  var used = Number(cache.get(key) || 0);
+  if (used >= RECEIPT_MAX_PER_HOUR) {
+    return { ok: false, error: 'رفعت صور كتير في وقت قصير. استنى شوية وجرّب تاني.' };
+  }
+  var raw = String(params.data == null ? '' : params.data);
+  var match = raw.match(/^data:(image\/[a-z0-9.+/-]+);base64,(.+)$/i);
+  if (!match) return { ok: false, error: 'الصورة مش مقروءة. جرّب صورة تانية.' };
+  var mime = match[1].toLowerCase();
+  if (['image/png', 'image/jpeg', 'image/webp', 'image/gif'].indexOf(mime) < 0) {
+    return { ok: false, error: 'نوع الصورة مش مدعوم. استخدم PNG أو JPG أو WEBP.' };
+  }
+  var bytes;
+  try {
+    bytes = Utilities.base64Decode(match[2]);
+  } catch (error) {
+    return { ok: false, error: 'الصورة مش مقروءة. جرّب صورة تانية.' };
+  }
+  if (bytes.length > RECEIPT_UPLOAD_MAX_BYTES) {
+    return { ok: false, error: 'الصورة كبيرة. أقصى حجم ١.٥ ميجا.' };
+  }
+  var ext = mime.split('/')[1].replace('jpeg', 'jpg');
+  var file = receiptFolder_().createFile(Utilities.newBlob(bytes, mime, 'receipt-' + phone + '-' + Date.now() + '.' + ext));
+  var id = file.getId();
+  cache.put(key, String(used + 1), 3600);
+  return {
+    ok: true,
+    id: id,
+    // اللينك اللي بيتخزن في خلية الشيت — قصير بدل ما الصورة نفسها تتحفظ في الشيت.
+    url: 'https://drive.google.com/file/d/' + id + '/view',
+    size: bytes.length,
+    mime: mime
+  };
 }
 
 function mediaGet(params) {
@@ -2523,9 +2583,9 @@ function orderDeliver(params) {
     if (current !== 'delivering') {
       return { ok: false, code: 'not_on_the_way', error: 'الطلب لسه ما خرجش للتوصيل. استنى لما المحل يحوّله «في الطريق».' };
     }
-    // قيمة واحدة ثابتة في الشيت: 'delivered'. القراءة بتفهم «تم التسليم» و«delivered»
-    // وكل المرادفات، لكن اللي بيتكتب دايمًا القيمة الإنجليزية الواحدة.
-    for (var i = 0; i < rowsAt.length; i += 1) tab.getRange(rowsAt[i], map.status + 1).setValue('delivered');
+    // قيمة واحدة ثابتة عربي في الشيت: «تم التسليم». القراءة بتفهم delivered/تم التسليم
+    // وكل المرادفات، لكن اللي بيتكتب دايمًا القيمة العربية الواحدة.
+    for (var i = 0; i < rowsAt.length; i += 1) tab.getRange(rowsAt[i], map.status + 1).setValue('تم التسليم');
     SpreadsheetApp.flush();
     return { ok: true, id: id, code: orderCode || id, status: 'delivered' };
   } catch (err) {
@@ -2576,11 +2636,17 @@ function receiptMagicOk(bytes, mime) {
   return false;
 }
 
+// صورة التحويل ممكن توصل بطريقتين: الصورة نفسها (data URL) زي النسخ القديمة،
+// أو لينك جاهز رفعناه قبل كده من media.upload. الاتنين بينتهوا بنفس النتيجة:
+// ملف في درايف + لينك قصير في خلية الشيت، مش صورة جوه الشيت.
+var RECEIPT_ORDER_MAX_BYTES = 1500 * 1024;
+
 function saveReceipt(dataUrl, name, orderId) {
   var raw = String(dataUrl || '');
   if (!raw) return { url: '' };
+  if (/^https:\/\/[^\s]{8,400}$/.test(raw)) return { url: raw };
   if (raw.length > RECEIPT_MAX_PAYLOAD) {
-    return { error: 'صورة التحويل كبيرة جداً (الحد ٢ ميجا). صغّرها أو ابعت التحويل على واتساب المحل.' };
+    return { error: 'صورة التحويل كبيرة جداً (الحد ١.٥ ميجا). صغّرها أو ابعت التحويل على واتساب المحل.' };
   }
   var match = raw.match(/^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/);
   if (!match) return { error: 'صيغة صورة التحويل غير مدعومة.' };
@@ -2589,7 +2655,7 @@ function saveReceipt(dataUrl, name, orderId) {
   var bytes = null;
   try { bytes = Utilities.base64Decode(match[2].replace(/\s/g, '')); } catch (err) { bytes = null; }
   if (!bytes || !bytes.length) return { error: 'مش عارفين نقرا الصورة دي. جرّب صورة تانية.' };
-  if (bytes.length > RECEIPT_MAX_BYTES) return { error: 'صورة التحويل كبيرة جداً (الحد ٢ ميجا).' };
+  if (bytes.length > RECEIPT_ORDER_MAX_BYTES) return { error: 'صورة التحويل كبيرة جداً (الحد ١.٥ ميجا).' };
   if (!receiptMagicOk(bytes, mime)) return { error: 'الملف ده مش صورة فعلية. ارفع صورة التحويل من المعرض.' };
   try {
     var folderName = 'إيصالات الطلبات';

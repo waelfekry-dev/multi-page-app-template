@@ -605,9 +605,9 @@ export function wireConfirmPay(env = {}) {
 // أقصى مقاس بنبعته: صور الموبايل بتيجي 4000 بكسل وبتخلي الطلب تقيل أو يفشل.
 export const RECEIPT_MAX_PX = 1000;
 export const RECEIPT_QUALITY = 0.7;
-// نفس سقف الخدمة: ٢ ميجا للنص المرمّز. أي صورة أكبر بتترفض على الجهاز برسالة واضحة
+// نفس سقف الخدمة: ١.٥ ميجا للصورة. أي صورة أكبر بتترفض على الجهاز برسالة واضحة
 // بدل ما تتبعت وتفشل بعد انتظار طويل على نت ضعيف.
-export const RECEIPT_MAX_BYTES = 2 * 1024 * 1024;
+export const RECEIPT_MAX_BYTES = 1500 * 1024;
 export const RECEIPT_MAX_FILE_BYTES = 8 * 1024 * 1024;
 
 function tooBig(photo) {
@@ -650,7 +650,7 @@ export function compressImage(file, options = {}) {
   const fallback = async () => {
     const result = await readAsDataUrl(file, env);
     if (result && tooBig(result.photo)) {
-      return { photo: '', name: result.name || '', error: 'الصورة كبيرة جداً على الإرسال. جرّب صورة أصغر أو ابعت التحويل على واتساب المحل.' };
+      return { photo: '', name: result.name || '', error: 'الصورة كبيرة جداً. أقصى حجم ١.٥ ميجا. صغّرها أو ابعت التحويل على واتساب المحل.' };
     }
     return result;
   };
@@ -674,7 +674,7 @@ export function compressImage(file, options = {}) {
         const photo = String(canvas.toDataURL('image/jpeg', quality) || '');
         try { env.URL.revokeObjectURL(url); } catch (error) { /* مش مشكلة */ }
         if (tooBig(photo)) {
-          done({ photo: '', name: file.name || '', error: 'الصورة كبيرة جداً على الإرسال. جرّب صورة أصغر أو ابعت التحويل على واتساب المحل.' });
+          done({ photo: '', name: file.name || '', error: 'الصورة كبيرة جداً. أقصى حجم ١.٥ ميجا. صغّرها أو ابعت التحويل على واتساب المحل.' });
           return;
         }
         done({ photo, name: file.name || '' });
