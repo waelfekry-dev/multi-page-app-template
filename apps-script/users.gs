@@ -69,6 +69,8 @@ function pruneRateLimits() {
     for (var i = 0; i < keys.length; i += 1) {
       var key = keys[i];
       if (key.indexOf('rl:') !== 0) continue;
+      // مفتاح العلامة نفسه مش مفتاح حد: لو اتمسح التنظيف بيشتغل في كل طلب.
+      if (key === 'rl:pruned') continue;
       var parts = key.split(':');
       var bucket = Number(parts[parts.length - 1]);
       // أي مفتاح عمره أكتر من يومين بيتشال.
@@ -391,7 +393,9 @@ function serverUnitPrice(item, catalog, nowMs) {
   if (value === null || value <= 0) return base;
   var type = String(offer.type == null ? '' : offer.type).trim();
   var isPercent = /نسب|percent|^%$/i.test(type);
-  var next = isPercent ? Math.round(base * (1 - value / 100) * 100) / 100 : value;
+  // القيمة الثابتة = المبلغ اللي بيتخصم من السعر، مش السعر الجديد.
+  // (لو كانت السعر الجديد، عرض بـ٢٠ على صنف بـ١٠٠ كان يخليه بـ٢٠ — خطر على المحل.)
+  var next = isPercent ? Math.round(base * (1 - value / 100) * 100) / 100 : Math.round((base - value) * 100) / 100;
   if (!isFinite(next) || next < 0 || next >= base) return base;
   return next;
 }
@@ -411,6 +415,45 @@ function pricedItemsOf(lines) {
 }
 
 // أصناف طلب مسجّل بالفعل (لما الطلب يتبعت مرتين بنفس المفتاح): بنرجع أسعار الصف المحفوظ.
+// ملخص الطلب المحفوظ: الأسعار والتوصيل والإجمالي من صفوف الطلب نفسه،
+// مش محسوبين من الكتالوج الحالي (الأسعار بتتغير والعرض ممكن يكون خلص).
+function storedOrderSummary(id, account) {
+  var tab = ordersSheet();
+  var last = tab.getLastRow();
+  if (last < 2) return null;
+  var cols = orderColumns(tab);
+  var values = tab.getRange(2, 1, last - 1, cols.width).getValues();
+  var items = [];
+  var delivery = null;
+  var total = null;
+  for (var i = 0; i < values.length; i += 1) {
+    if (String(values[i][cols.map.id] == null ? '' : values[i][cols.map.id]).trim() !== String(id)) continue;
+    var rowAccount = cols.map.account >= 0 ? normalizePhone(values[i][cols.map.account]) : '';
+    var rowPhone = cols.map.phone >= 0 ? normalizePhone(values[i][cols.map.phone]) : '';
+    if (rowAccount ? rowAccount !== account : rowPhone !== account) continue;
+    items.push({
+      id: String(values[i][cols.map.itemId] == null ? '' : values[i][cols.map.itemId]),
+      name: String(values[i][cols.map.itemName] == null ? '' : values[i][cols.map.itemName]),
+      price: Number(values[i][cols.map.itemPrice]) || 0,
+      qty: Number(values[i][cols.map.itemQty]) || 0,
+    });
+    if (delivery === null && cols.map.delivery >= 0) {
+      var dv = Number(values[i][cols.map.delivery]);
+      if (isFinite(dv)) delivery = dv;
+    }
+    if (total === null && cols.map.total >= 0) {
+      var tv = Number(values[i][cols.map.total]);
+      if (isFinite(tv)) total = tv;
+    }
+  }
+  if (!items.length) return null;
+  var subtotal = 0;
+  for (var k = 0; k < items.length; k += 1) subtotal += Math.round(items[k].price * items[k].qty * 100) / 100;
+  subtotal = Math.round(subtotal * 100) / 100;
+  if (total === null && delivery !== null) total = Math.round((subtotal + delivery) * 100) / 100;
+  return { items: items, subtotal: subtotal, total: total, delivery: delivery };
+}
+
 function storedOrderItems(id, account) {
   var tab = ordersSheet();
   var last = tab.getLastRow();
@@ -511,12 +554,19 @@ function createOrder(params) {
   if (tombstoned[id]) {
     return { ok: true, id: id, rows: 0, duplicate: true, deleted: true, subtotal: 0, total: 0, items: [] };
   }
+  // تكرار الطلب بيرجّع اللي اتسجل فعلًا: نفس الأسعار ونفس التوصيل ونفس الإجمالي.
   var idemKey = String(params.idempotency_key || '').trim();
   var idemValid = idemKey.length >= 8 && idemKey.length <= 128;
   if (idemValid) {
     var knownBefore = idemLookup(account, idemKey);
     if (knownBefore) {
-      return { ok: true, id: knownBefore, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced), items: storedOrderItems(knownBefore, account) };
+      var repeat = storedOrderSummary(knownBefore, account);
+      return {
+        ok: true, id: knownBefore, rows: 0, duplicate: true,
+        subtotal: repeat ? repeat.subtotal : subtotal,
+        total: repeat ? repeat.total : orderTotalOf(subtotal, unpriced),
+        items: repeat ? repeat.items : storedOrderItems(knownBefore, account),
+      };
     }
   }
 
@@ -528,41 +578,59 @@ function createOrder(params) {
   var city = String(params.city || '').trim().slice(0, 60) || String(me.city || '').trim().slice(0, 60);
   var addressLine = String(params.address || '').trim().slice(0, 300) || String(me.address || '').trim().slice(0, 300);
 
+  // ٤ب) التوصيل من المنطقة: الخدمة هي اللي تحسبه، والعميل بيبعت اسم المنطقة بس.
+  // بيتحسب قبل القفل: قراءة إعدادات ومناطق، مش محتاجة تقفل الطلبات.
+  var areaPick = deliveryForArea(params.area);
+  if (!areaPick.ok) return { ok: false, code: areaPick.code || 'area', error: areaPick.error || 'اختار منطقة توصيل صحيحة' };
+  // تنظيف مفاتيح الحدود القديمة برّه القفل كمان: مش بيانات طلبات.
+  pruneRateLimits();
+
   var out = null;
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, code: 'busy', error: 'الخدمة مشغولة للحظة. جرّب ترسل الطلب تاني بعد ثانية.' }; }
   try {
     var tab = ordersSheet();
     var cols = orderColumns(tab);
     var width = cols.width;
     var last = tab.getLastRow();
-    var existing = last > 1 ? tab.getRange(2, 1, last - 1, width).getValues() : [];
-    // ٤ب) التوصيل من المنطقة: الخدمة هي اللي تحسبه، والعميل بيبعت اسم المنطقة بس.
-    var areaPick = deliveryForArea(params.area);
-    if (!areaPick.ok) return { ok: false, code: areaPick.code || 'area', error: areaPick.error || 'اختار منطقة توصيل صحيحة' };
     // نفس كود الطلب من نفس الحساب = نفس الطلب (مش تشابه محتوى).
+    // بنقرا عمود الكود بس (مش الصف كامل) — القراءة الكاملة جوه القفل كانت بتاخد وقت كبير.
+    var idColumn = last > 1 ? tab.getRange(2, cols.map.id + 1, last - 1, 1).getValues() : [];
     var sameId = false;
-    for (var i = 0; i < existing.length; i += 1) {
-      var rowId = String(existing[i][cols.map.id] == null ? '' : existing[i][cols.map.id]).trim();
+    for (var i = 0; i < idColumn.length; i += 1) {
+      var rowId = String(idColumn[i][0] == null ? '' : idColumn[i][0]).trim();
       if (!rowId || rowId !== id) continue;
-      var rowAccount = cols.map.account >= 0 ? normalizePhone(existing[i][cols.map.account]) : '';
-      var rowPhone = cols.map.phone >= 0 ? normalizePhone(existing[i][cols.map.phone]) : '';
+      // الصف كامل بيتقرا بس لما الكود يطابق (نادر) — مش لكل الصفوف.
+      var rowCells = tab.getRange(i + 2, 1, 1, width).getValues()[0] || [];
+      var rowAccount = cols.map.account >= 0 ? normalizePhone(rowCells[cols.map.account]) : '';
+      var rowPhone = cols.map.phone >= 0 ? normalizePhone(rowCells[cols.map.phone]) : '';
       var mine = rowAccount ? rowAccount === account : rowPhone === account;
       if (mine) { sameId = true; break; }
     }
     if (sameId) {
-      return { ok: true, id: id, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced, areaPick.price), items: storedOrderItems(id, account) };
+      var same = storedOrderSummary(id, account);
+      return {
+        ok: true, id: id, rows: 0, duplicate: true,
+        subtotal: same ? same.subtotal : subtotal,
+        total: same ? same.total : orderTotalOf(subtotal, unpriced, areaPick.price),
+        items: same ? same.items : storedOrderItems(id, account),
+      };
     }
     // فحص المفتاح تاني جوه القفل: ممكن طلبين بنفس المفتاح يوصلوا في نفس اللحظة.
     if (idemValid) {
       var knownInside = idemLookup(account, idemKey);
       if (knownInside) {
-        return { ok: true, id: knownInside, rows: 0, duplicate: true, subtotal: subtotal, total: orderTotalOf(subtotal, unpriced, areaPick.price), items: storedOrderItems(knownInside, account) };
+        var inside = storedOrderSummary(knownInside, account);
+        return {
+          ok: true, id: knownInside, rows: 0, duplicate: true,
+          subtotal: inside ? inside.subtotal : subtotal,
+          total: inside ? inside.total : orderTotalOf(subtotal, unpriced, areaPick.price),
+          items: inside ? inside.items : storedOrderItems(knownInside, account),
+        };
       }
     }
 
     // ٥) حد الطلبات: بيتحسب للطلب الجديد بس، بعد ما نتأكد إنه مش إعادة إرسال.
-    pruneRateLimits();
     if (!rateLimit('order-h', account, ORDER_PER_HOUR, 3600).ok) {
       return { ok: false, code: 'rate', error: 'عدد طلباتك في الساعة الأخيرة وصل الحد. حاول بعد شوية أو كلّم المحل.' };
     }
@@ -988,7 +1056,7 @@ function updateProfile(params) {
   if (name.length < 2) return { ok: false, field: 'name', error: 'الاسم قصير جداً.' };
   if (!validPhone(newPhone)) return { ok: false, field: 'phone', error: 'رقم الهاتف غير صحيح (11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015).' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var user = findUser(phone);
     if (!user) return sessionExpired();
@@ -1142,7 +1210,7 @@ function setPassword(params) {
     return { ok: false, field: 'password', error: 'محاولات كثيرة على الرقم ده. جرّب بعد ربع ساعة.' };
   }
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var user = findUser(phone);
     if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
@@ -1444,7 +1512,7 @@ function entitySave_(params, cfg) {
   }
   if (!record || typeof record !== 'object') return { ok: false, error: 'بيانات ' + cfg.label + ' ناقصة.' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var cells = {};
     var firstError = '';
@@ -1517,7 +1585,7 @@ function entityDelete_(params, cfg) {
   var key = String(params[cfg.keyParam] == null ? '' : params[cfg.keyParam]).trim();
   if (!key) return { ok: false, error: '«' + cfg.keyLabel + '» مطلوب.' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var rowAt = findRowByValue_(tab, keyAt, key);
     if (!rowAt) return { ok: false, code: 'notfound', error: cfg.label + ' مش موجود.' };
@@ -1744,7 +1812,7 @@ function orderSetDriver(params) {
   if (!phone && !name) return { ok: false, error: 'اختار مندوب الأول.' };
   if (phone && !validPhone(phone)) return { ok: false, field: 'phone', error: 'رقم المندوب مش مظبوط.' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var tab = ordersSheet();
     if (!tab || tab.getLastRow() < 2) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
@@ -1775,7 +1843,7 @@ function orderClearDriver(params) {
   var id = String(params.code || params.orderCode || params.id || '').trim();
   if (!id) return { ok: false, error: 'كود الطلب مطلوب.' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var tab = ordersSheet();
     if (!tab || tab.getLastRow() < 2) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
@@ -1830,7 +1898,7 @@ function orderSetDelivery(params) {
     return { ok: false, error: 'سعر التوصيل لازم يكون رقم صفر أو أكتر.' };
   }
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var tab = ordersSheet();
     if (!tab || tab.getLastRow() < 2) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
@@ -1957,7 +2025,7 @@ function orderDelete(params) {
   var id = String(params.code || params.id || '').trim();
   if (!id) return { ok: false, error: 'كود الطلب مطلوب.' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var tab = bookOf().getSheetByName('الطلبات');
     if (!tab || tab.getLastRow() < 2) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
@@ -2038,7 +2106,7 @@ function ownerSaveUser(params) {
   var phone = normalizePhone(params.phone);
   if (!validPhone(phone)) return { ok: false, field: 'phone', error: 'رقم الهاتف غير صحيح.' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var user = findUser(phone);
     if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
@@ -2077,7 +2145,7 @@ function ownerDeleteUser(params) {
   if (!validPhone(phone)) return { ok: false, field: 'phone', error: 'رقم الهاتف غير صحيح.' };
   if (isOwnerPhone(phone)) return { ok: false, error: 'حساب المالك مايتمسحش من هنا.' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var user = findUser(phone);
     if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
@@ -2853,7 +2921,7 @@ function headerVideoSave_(params) {
   if (bytes.length > HEADER_VIDEO_MAX_BYTES) return { error: 'الفيديو كبير (الحد ' + HEADER_VIDEO_LIMIT_TEXT + ').' };
   if (!videoMagicOk(bytes, mime)) return { error: 'الملف ده مش فيديو فعلي.' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (err) { return { error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(15000); } catch (err) { return { error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var folderName = 'فيديوهات هيدر المتجر';
     var it = DriveApp.getFoldersByName(folderName);
@@ -2890,7 +2958,7 @@ function headerImageSave_(params) {
   if (bytes.length > RECEIPT_MAX_BYTES) return { error: 'الصورة كبيرة (الحد ٢ ميجا).' };
   if (!receiptMagicOk(bytes, mime)) return { error: 'الملف ده مش صورة فعلية.' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (err) { return { error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(15000); } catch (err) { return { error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var folderName = 'صور هيدر المتجر';
     var it = DriveApp.getFoldersByName(folderName);
@@ -2974,7 +3042,7 @@ function headerSave(params) {
   if (images.stk2) values.header_sticker_custom2 = images.stk2;
   if (images.stk3) values.header_sticker_custom3 = images.stk3;
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var tab = headerSheet_();
     var last = tab.getLastRow();
@@ -3125,7 +3193,7 @@ function writeStoreSettings_(params, incoming) {
   incoming = keys;
   if (!incoming.length) return { ok: false, error: 'مفيش أي إعداد جاي للحفظ.' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var tab = bookOf().getSheetByName('الإعدادات');
     if (!tab) {
@@ -3250,7 +3318,7 @@ function orderSetStatus(params) {
     return { ok: false, error: 'حالة غير معروفة. استخدم: جديد / مؤكد / قيد التجهيز / جاهز / في الطريق / تم التسليم / ملغي.' };
   }
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var tab = bookOf().getSheetByName('الطلبات');
     if (!tab || tab.getLastRow() < 2) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
@@ -3284,7 +3352,7 @@ function orderSetPaymentStatus(params) {
   var next = allowed[wanted] || '';
   if (!next) return { ok: false, error: 'حالة الدفع غير معروفة.' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var tab = bookOf().getSheetByName('الطلبات');
     if (!tab || tab.getLastRow() < 2) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
@@ -3424,7 +3492,7 @@ function orderDeliver(params) {
   var id = String(params.id || '').trim();
   if (!id) return { ok: false, error: 'كود الطلب مطلوب.' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var tab = bookOf().getSheetByName('الطلبات');
     if (!tab || tab.getLastRow() < 2) return { ok: false, code: 'notfound', error: 'الطلب مش موجود في حسابك.' };
@@ -3596,7 +3664,7 @@ function setupFeedback(params) {
   var gate = ownerGate(params);
   if (!gate.ok) return { ok: false, code: 'forbidden', error: gate.error };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var result = ensureFeedbackSheet();
     return { ok: true, sheet: FEEDBACK_SHEET, created: result.created, rows: result.tab.getLastRow(), headers: FEEDBACK_HEADERS };
@@ -3649,7 +3717,7 @@ function deleteFeedback(params) {
   var wantedText = String(params.text || '').trim();
   if (!wantedId && !wantedDate && !wantedText) return { ok: false, error: 'حدد الشكوى اللي عايز تحذفها' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var tab = bookOf().getSheetByName(FEEDBACK_SHEET);
     if (!tab || tab.getLastRow() < 2) return { ok: false, error: 'مفيش شكاوى مسجلة' };
@@ -3760,7 +3828,7 @@ function createFeedback(params) {
   if (phone && !rateLimit('feedback-phone', phone, 3, 3600).ok) return { ok: false, error: 'بعثت ٣ رسائل في الساعة الأخيرة. جرّب بعد شوية.' };
   if (!rateLimit('feedback-all', '-', 30, 3600).ok) return { ok: false, error: 'الخدمة مشغولة دلوقتي. جرّب بعد شوية.' };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(20000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var tab = feedbackSheet();
     var code = newFeedbackCode();
@@ -3820,7 +3888,7 @@ function deviceRegister(params) {
   if (platform !== 'android' && platform !== 'ios' && platform !== 'web') platform = 'android';
   var tab = devicesSheet();
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var now = new Date().toISOString();
     var values = tab.getLastRow() > 1 ? tab.getRange(2, 1, tab.getLastRow() - 1, DEVICE_HEADERS.length).getValues() : [];
@@ -3844,7 +3912,7 @@ function deviceUnregister(params) {
   var tab = devicesSheet();
   if (!tab || tab.getLastRow() < 2) return { ok: true, removed: 0 };
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الخدمة مشغولة للحظة. جرّب تاني بعد ثانية.' }; }
   try {
     var values = tab.getRange(2, 1, tab.getLastRow() - 1, DEVICE_HEADERS.length).getValues();
     var removed = 0;

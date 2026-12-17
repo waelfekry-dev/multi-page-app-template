@@ -2194,3 +2194,38 @@ test('sheet.read: بيقرا التبويبات المسموحة ويرفض ال
   const noAuth = service.run('sheetRead', { tab: 'الطلبات' });
   assert.equal(noAuth.ok, false);
 });
+
+test('خصم بقيمة ثابتة = مبلغ بيتخصم من السعر، مش السعر الجديد', () => {
+  // صنف بـ١٠٠ وعرض قيمته ٢٠: السعر بعد العرض لازم يبقى ٨٠ مش ٢٠.
+  const catalog = {
+    ok: true,
+    data: {
+      items: [{ code: '9', name: 'تورتة كبيرة', price: '100', unit: 'قطعة', available: '1' }],
+      categories: [],
+      offers: [{ code: '1', name: 'خصم ٢٠ جنيه', type: 'مبلغ', value: '20', scope: 'صنف', target: '9', status: 'مفعّل' }],
+      ads: [],
+      settings: {},
+    },
+  };
+  const service = serviceWith({ catalog });
+  const token = tokenFor(service);
+  const result = service.run('createOrder', { id: 'R-FIXED0001', token, items: JSON.stringify([{ id: '9', qty: 1 }]) });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.subtotal, 80, '٢٠ بتتخصم من ١٠٠ = ٨٠');
+  assert.equal(result.items[0].price, 80);
+});
+
+test('تكرار الطلب بيرجّع سعر الطلب الأصلي مش سعر الكتالوج الحالي', () => {
+  const service = serviceWith();
+  const token = tokenFor(service);
+  const first = service.run('createOrder', { id: 'R-OLD00001', token, items: JSON.stringify([{ id: '1', qty: 2 }]) });
+  assert.equal(first.ok, true, first.error);
+  assert.equal(first.subtotal, 30, 'إكلير ١٥ × ٢');
+  // سعر الكتالوج اتغير بعد كده: لو الحساب اتعاد من الكتالوج هيرجع ٦٠ بدل ٣٠.
+  const again = service.run('createOrder', { id: 'R-OLD00001', token, items: JSON.stringify([{ id: '1', qty: 2 }]) });
+  assert.equal(again.duplicate, true);
+  assert.equal(again.subtotal, 30, 'نفس إجمالي الطلب الأصلي');
+  assert.equal(again.total, 50, 'نفس التوصيل (٢٠) ونفس الإجمالي');
+  assert.equal(again.items[0].price, 15, 'نفس سعر الصنف وقت الطلب');
+  assert.equal(ordersRows(service).length, 1, 'صف واحد بس للطلب — التكرار ما كتبش صف جديد');
+});

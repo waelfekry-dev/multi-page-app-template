@@ -92,7 +92,8 @@ export function unitPriceWithOffer(item, offers = [], categories = [], now = new
   const value = money(offer.value);
   if (value === null || value <= 0) return { price: base, oldPrice: 0, offer: null };
   const isPercent = /نسب|percent|^%$/i.test(firstText(offer?.type, offer?.kind));
-  const next = isPercent ? Math.round(base * (1 - value / 100) * 100) / 100 : value;
+  // القيمة الثابتة = المبلغ اللي بيتخصم من السعر، مش السعر الجديد (نفس قاعدة السيرفر).
+  const next = isPercent ? Math.round(base * (1 - value / 100) * 100) / 100 : Math.round((base - value) * 100) / 100;
   if (!Number.isFinite(next) || next < 0 || next >= base) return { price: base, oldPrice: 0, offer: null };
   return { price: next, oldPrice: base, offer };
 }

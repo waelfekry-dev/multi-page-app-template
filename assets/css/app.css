@@ -1174,7 +1174,7 @@ html.viewer-open body {
 .hdr.align-center { text-align: center; }
 .hdr.align-right { text-align: right; }
 .hdr.align-left { text-align: left; }
-/* فقاعة خلف النص: ٣ أشكال + لون وشفافية */
+/* فقاعة خلف النص: ٤ أشكال (بدون/كبسولة/كارت/شريط) + لون وشفافية */
 .hdr.bubble-pill .hdr-body { background: var(--hdr-bubble-bg, rgba(18, 32, 74, .55)); border-radius: 999px; }
 .hdr.bubble-card .hdr-body { background: var(--hdr-bubble-bg, rgba(18, 32, 74, .55)); border-radius: 16px; }
 .hdr.bubble-ribbon .hdr-body { background: var(--hdr-bubble-bg, rgba(18, 32, 74, .55)); padding: 6px 26px;

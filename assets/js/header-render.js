@@ -361,7 +361,6 @@ function backgroundVideo(doc, config) {
   video.playsInline = true;
   video.setAttribute('muted', '');
   video.setAttribute('playsinline', '');
-  video.setAttribute('webkit-playsinline', '');
   video.setAttribute('preload', 'metadata');
   video.setAttribute('disablepictureinpicture', '');
   video.setAttribute('aria-hidden', 'true');

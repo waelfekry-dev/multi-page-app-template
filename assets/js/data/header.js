@@ -5,7 +5,6 @@ import { normalizeHeader, headerPayload } from '../header-config.js';
 import { callUsers } from './users-api.js';
 
 export const HEADER_CACHE_KEY = 'demo-app:store-header';
-export const HEADER_CACHE_MINUTES = 10;
 
 function store(storage) {
   if (storage) return storage;
@@ -64,9 +63,6 @@ export function headerCacheAge(storage, now = Date.now()) {
   return Math.max(0, now - cached.savedAt);
 }
 
-export function headerCacheFresh(storage, now = Date.now(), minutes = HEADER_CACHE_MINUTES) {
-  return headerCacheAge(storage, now) < minutes * 60 * 1000;
-}
 
 // قراءة الإعدادات من الخدمة (مفتوحة للعميل: نصوص وألوان المتجر، مفيش أي بيانات عملاء).
 export async function fetchHeader(options = {}) {
