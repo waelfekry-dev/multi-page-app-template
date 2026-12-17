@@ -677,3 +677,24 @@ test('تسلسل الحركات ما بيلفش على نفسه: بيلعب مر
   assert.equal(element.style.animation, settled, 'ما فيش إعادة تشغيل بعد نهاية التسلسل');
   stop();
 });
+
+/* ===== بانر من غير نص: الكارت يترسم بالصورة لوحده ===== */
+
+test('من غير أي سطر نص: الكارت بيترسم بالبانر لوحده (مفيش كتلة نص فاضية)', () => {
+  const { document } = loadPage('index.html');
+  const url = 'https://drive.google.com/thumbnail?id=bg&sz=w1200';
+  const card = renderHeaderCard(document, { header_bg_image: url, header_bg_fit: 'contain' });
+  assert.ok(card.classList.contains('hdr'), 'الكارت اترسم');
+  assert.ok(card.classList.contains('has-bg'), 'صورة الخلفية متطبقة');
+  assert.equal(card.querySelector('.hdr-body'), null, 'مفيش كتلة نص فاضية جوه الكارت');
+});
+
+test('سطر فيه حرف غير مرئي بس = سطر فاضي، والبانر لسه بيظهر', () => {
+  const { document } = loadPage('index.html');
+  const url = 'https://drive.google.com/thumbnail?id=bg&sz=w1200';
+  const card = renderHeaderCard(document, { header_line1: '\u200b', header_bg_image: url });
+  assert.ok(card.classList.contains('has-bg'));
+  assert.equal(card.querySelector('.hdr-body'), null);
+  const plain = renderHeaderCard(document, { header_line1: '\u200b' });
+  assert.equal(plain.classList.contains('has-bg'), false);
+});

@@ -297,6 +297,8 @@ export function isHexColor(value) {
 // نص السطر: من غير رموز تحكم، مسافات واحدة، وبطول محدود.
 export function cleanLine(value, max = HEADER_LIMITS.text) {
   return String(value == null ? '' : value)
+    // حروف مش ظاهرة (zero-width و BOM): سطر فيه الحروف دي بس = سطر فاضي.
+    .replace(/[\u200b-\u200d\u2060\ufeff]/g, '')
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -520,10 +522,13 @@ export function normalizeHeader(raw = {}) {
   const line3 = cleanLine(read('header_line3', 'line3'));
   const line4 = cleanLine(read('header_line4', 'line4'));
   const line5 = cleanLine(read('header_line5', 'line5'));
+  // الكارت بيتفعّل لو فيه نص أو صورة خلفية: المالك ممكن يسيبه بانر لوحده من غير أي سطر.
+  const hasText = Boolean(line1 || line2 || line3 || line4 || line5);
+  const hasBackground = Boolean(safeImageUrl(read('header_bg_image', 'bgImage')) || safeMediaUrl(read('header_bg_media', 'bgMedia')));
   const direction = String(read('header_direction', 'direction') || '').trim().toLowerCase();
   const align = String(read('header_align', 'align') || '').trim().toLowerCase();
   return {
-    enabled: Boolean(line1 || line2 || line3 || line4 || line5),
+    enabled: hasText || hasBackground,
     line1,
     line2,
     line3,

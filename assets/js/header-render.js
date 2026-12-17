@@ -520,6 +520,11 @@ export function renderHeaderCard(doc, rawConfig = {}) {
     body.style.animation = `hdrMarquee-${config.marqueeDir} ${duration}ms linear infinite`;
   }
   box.appendChild(body);
+  // من غير أي سطر نص: الكارت بيفضل (عشان البانر يبان) بس كتلة النص بتتشال،
+  // عشان ما تسيبش حشو فاضي ولا مساحة زيادة في نص الكارت.
+  if (!config.line1 && !config.line2 && !config.line3 && !config.line4 && !config.line5 && !extra) {
+    body.remove();
+  }
   // صورة الخلفية اللي المالك بيستخدمها كلوجو: النص ما يقعدش فوقها.
   // الصورة بتتزح ناحية بداية السطر، ومنطقة النص بتبدأ بعد عرض اللوجو الفعلي،
   // والسطر الأول بيرسم بلونه السادة (مش جراديينت) عشان ما يبهتش على الصورة.
