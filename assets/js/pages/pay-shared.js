@@ -48,6 +48,7 @@ import { catalogConfigured } from '../data/live.js';
 export const PAY_METHODS = {
   vodafone: { label: 'دفع عن طريق فودافون كاش', short: 'فودافون كاش', page: 'vodafone-cash.html', needsReceipt: true, needsNumber: true },
   instapay: { label: 'دفع عن طريق انستا باي', short: 'انستا باي', page: 'instapay.html', needsReceipt: true, needsNumber: true },
+  visa: { label: 'دفع بفيزا / كارت', short: 'فيزا', page: 'visa.html', needsReceipt: false, needsNumber: false, needsRef: true },
   cod: { label: 'الدفع عند الاستلام', short: 'الدفع عند الاستلام', page: 'cod.html', needsReceipt: false, needsNumber: false },
 };
 
@@ -477,6 +478,18 @@ export function wireConfirmPay(env = {}) {
       return;
     }
     let receipt = {};
+    // فيزا/كارت: رقم العملية (المرجع) إجباري، وأي نص من ٤ حروف على الأقل.
+    if (info.needsRef) {
+      const typed = (doc.querySelector('#pay-receipt-number') || {}).value;
+      const ref = String(typed || '').trim();
+      if (ref.length < 4) {
+        const inline = doc.querySelector('#pay-receipt-number-err') || doc.querySelector('#pay-number-err');
+        const text = 'اكتب رقم العملية اللي ظهر لك بعد الدفع (٤ أرقام على الأقل).';
+        if (inline) inline.textContent = text; else if (err) err.textContent = text;
+        return;
+      }
+      receipt = { number: ref };
+    }
     if (info.needsReceipt) {
       // رقم التحويل إجباري للمحافظ: الصورة اختيارية، لكن من غير رقم عملية مفيش طلب.
       const typed = (doc.querySelector('#pay-receipt-number') || {}).value;
@@ -553,7 +566,7 @@ export function wireConfirmPay(env = {}) {
         timeoutMs: inner.timeoutMs,
         skipRemote: inner.skipRemote,
         online: inner.online,
-        receipt: { number, photo: receipt.photo, name: receipt.name },
+        receipt: { number: receipt.number || number, photo: receipt.photo, name: receipt.name },
       }, method);
     } finally {
       button.disabled = false;
@@ -830,6 +843,7 @@ export function renderPayPage(env = {}) {
     '<a class="btn btn-ghost btn-block" style="margin-top:10px" href="edit-profile.html" data-nav data-page="edit-profile">تعديل العنوان</a></div>',
     transferBlockHtml(method, { info: storeInfo() }),
     info.needsNumber ? `<div class="field" style="margin-top:12px"><label for="pay-number">${method === 'vodafone' ? 'رقم فودافون كاش اللي حوّلت منه' : 'رقم انستا باي اللي حوّلت منه'}</label><input id="pay-number" class="input" type="tel" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"><span class="error-text" id="pay-number-err"></span></div>` : '',
+    info.needsRef ? `<div class="field" style="margin-top:12px"><label for="pay-receipt-number">رقم العملية (المرجع) اللي ظهر لك بعد الدفع</label><input id="pay-receipt-number" class="input" type="text" dir="ltr" placeholder="مثال: 778899"><span class="error-text" id="pay-receipt-number-err"></span></div>` : '',
     info.needsReceipt ? [
       '<div class="field">',
       '<label class="label" for="pay-receipt-number">رقم التحويل (رقم العملية من المحفظة)</label>',

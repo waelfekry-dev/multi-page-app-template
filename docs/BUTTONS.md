@@ -2,7 +2,7 @@
 
 هذا الملف مُولَّد آلياً بأمر `npm run build` من ملفات الصفحات نفسها. لا تعدّله بيدك: أي تعديل يدوي سيمسحه البناء التالي، والاختبار `tests/docs.test.mjs` سيفشل إذا كان الملف غير مطابق.
 
-عدد الصفحات: 38 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 86
+عدد الصفحات: 39 — أزرار التنقل المشترك: 8 — أزرار داخل الصفحات: 87
 
 ## الصفحات
 
@@ -45,6 +45,7 @@
 | `settings` | /settings.html | الإعدادات | `settings.html` | `assets/js/pages/settings.js` | `tests/pages/settings.test.mjs` |
 | `signup` | /signup.html | إنشاء حساب | `signup.html` | `assets/js/pages/signup.js` | `tests/pages/signup.test.mjs` |
 | `unavailable` | /unavailable.html | غير متوفر | `unavailable.html` | `assets/js/pages/unavailable.js` | `tests/pages/unavailable.test.mjs` |
+| `visa` | /visa.html | فيزا / كارت | `visa.html` | `assets/js/pages/visa.js` | `tests/pages/visa.test.mjs` |
 | `vodafone-cash` | /vodafone-cash.html | فودافون كاش | `vodafone-cash.html` | `assets/js/pages/vodafone-cash.js` | `tests/pages/vodafone-cash.test.mjs` |
 
 ## التنقل المشترك (يظهر في كل الصفحات)
@@ -147,6 +148,7 @@
 | `unavailable.html` |  | رابط صفحة | `item.html` | `unavailable.html` |
 | `unavailable.html` | المفضلة | إجراء داخل الصفحة | `toggleFavoriteFromCard()` | `assets/js/ui.js` |
 | `unavailable.html` | أضف للسلة | إجراء داخل الصفحة | `addToCartFromCard()` | `assets/js/ui.js` |
+| `visa.html` | تسجيل الدخول | رابط صفحة | `login.html?next=checkout.html` | `visa.html` |
 | `vodafone-cash.html` | تسجيل الدخول | رابط صفحة | `login.html?next=checkout.html` | `vodafone-cash.html` |
 
 ملاحظة: الأزرار المعرَّفة داخل `<template>` في صفحتها تُبنى مرة لكل عنصر أو سطر، ومسارها يتغيّر بالمعرّف (مثل `item.html?id=demo-1`).

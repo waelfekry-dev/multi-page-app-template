@@ -18,6 +18,15 @@ export function readId(search) {
   return new URLSearchParams(search || '').get('id');
 }
 
+// حالة الدفع من الخدمة (unpaid/pending/paid) بالعربي في الواجهة.
+export function paymentStatusLabel(status, method) {
+  const key = String(status || '').trim().toLowerCase();
+  if (key === 'paid') return 'مدفوع';
+  if (key === 'pending') return 'بانتظار التأكيد';
+  if (key === 'unpaid') return 'غير مدفوع';
+  return String(method || 'cod') === 'cod' ? 'غير مدفوع' : 'بانتظار التأكيد';
+}
+
 export function renderOrder(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
@@ -63,7 +72,9 @@ export function renderOrder(env = {}) {
     `<div class="line"><span>الاسم</span><span>${escapeHtml(order.address.name)}</span></div>`,
     `<div class="line"><span>الهاتف</span><span>${escapeHtml(order.address.phone)}</span></div>`,
     `<div class="line"><span>العنوان</span><span>${escapeHtml(order.address.address)}</span></div>`,
-    `<div class="line"><span>الدفع</span><span>${escapeHtml(PAYMENT_LABELS[order.payment] || order.payment || '')}</span></div>`,
+    `<div class="line"><span>طريقة الدفع</span><span>${escapeHtml(PAYMENT_LABELS[order.payment] || order.payment || '—')}</span></div>`,
+    `<div class="line"><span>رقم العملية</span><span>${escapeHtml(order.paymentRef || '—')}</span></div>`,
+    `<div class="line"><span>حالة الدفع</span><span>${escapeHtml(paymentStatusLabel(order.paymentStatus, order.payment))}</span></div>`,
     '</div>',
     ...(activeIndex >= 0 ? [
       '<div class="timeline" style="margin-top:18px">',

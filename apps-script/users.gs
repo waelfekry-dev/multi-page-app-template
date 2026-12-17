@@ -155,6 +155,7 @@ function handle(e, params) {
     else if (action === 'order.get' || action === 'order') result = orderGet(params);
     // الزبون بيدوس «تم التسليم» بنفسه بعد ما المالك يحوّلها «في الطريق».
     else if (action === 'order.deliver' || action === 'order.delivered' || action === 'deliverOrder') result = orderDeliver(params);
+    else if (action === 'order.setPaymentStatus' || action === 'order.paymentStatus') result = orderSetPaymentStatus(params);
     else if (action === 'myNotifications') result = myNotifications(params);
     else if (action === 'createOrder') result = createOrder(params);
     else if (action === 'createFeedback') result = createFeedback(params);
@@ -180,7 +181,8 @@ function handle(e, params) {
 var ORDERS_SHEET = 'الطلبات';
 var ORDER_HEADERS = ['الكود', 'التاريخ', 'اسم العميل', 'هاتف العميل', 'المدينة', 'العنوان', 'الدفع', 'الحالة',
   'كود الصنف', 'اسم الصنف', 'سعر الصنف', 'الكمية', 'هاتف المندوب', 'اسم المندوب', 'خط سير المندوب',
-  'رقم التحويل', 'رابط الإيصال', 'هاتف الحساب', 'المنطقة', 'التوصيل', 'الإجمالي', 'كود الطلب'];
+  'رقم التحويل', 'رابط الإيصال', 'هاتف الحساب', 'المنطقة', 'التوصيل', 'الإجمالي', 'كود الطلب',
+  'حالة الدفع'];
 // تاب مناطق التوصيل: area | price | active | order
 var AREAS_SHEET = 'مناطق التوصيل';
 var MAX_ORDER_LINES = 40;
@@ -451,7 +453,7 @@ function createOrder(params) {
 
   // المحافظ (فودافون كاش / انستا باي): رقم التحويل إجباري، وصورة الإيصال اختيارية.
   var payMethod = String(params.payment || 'cod');
-  if (payMethod === 'vodafone' || payMethod === 'instapay') {
+  if (payMethod !== 'cod' && payMethod !== 'cash') {
     var transferNo = String(params.transfer_number || '').replace(/[^0-9A-Za-z]/g, '');
     if (transferNo.length < 4) {
       return { ok: false, code: 'transfer', field: 'transfer', error: 'اكتب رقم التحويل من المحفظة قبل إرسال الطلب.' };
@@ -551,6 +553,8 @@ function createOrder(params) {
       if (cols.map.delivery >= 0) cells[cols.map.delivery] = areaPick.price === null ? '' : areaPick.price;
       if (cols.map.total >= 0) cells[cols.map.total] = orderTotalOf(subtotal, unpriced, areaPick.price);
       if (cols.map.orderCode >= 0) cells[cols.map.orderCode] = cellText(orderCode);
+      // كاش = غير مدفوع لحد التسليم. أي دفع تاني = بانتظار تأكيد المحل.
+      if (cols.map.paymentStatus >= 0) cells[cols.map.paymentStatus] = cellText((payMethod === 'cod' || payMethod === 'cash') ? 'unpaid' : 'pending');
       return cells;
     });
     var range = tab.getRange(tab.getLastRow() + 1, 1, values.length, width);
@@ -729,6 +733,7 @@ function orderColumns(tab) {
       delivery: columnIndex(header, ['التوصيل', 'delivery']),
       total: columnIndex(header, ['الإجمالي', 'total']),
       orderCode: columnIndex(header, ['كود الطلب', 'order_code']),
+      paymentStatus: columnIndex(header, ['حالة الدفع', 'payment_status']),
     },
   };
 }
@@ -2282,6 +2287,47 @@ function driverPhone() {
 }
 
 // الحالة في الشيت ممكن تتكتب عربي أو إنجليزي — بنطبعها للمفتاح اللي التطبيق بيفهمه.
+// اسم طريقة الدفع اللي بيظهر للعميل والمحل (القيمة في الشيت بتفضل cod/vodafone/instapay/visa).
+function paymentLabelOf(code) {
+  var key = String(code || '').trim().toLowerCase();
+  var map = { cod: 'كاش عند الاستلام', cash: 'كاش عند الاستلام', vodafone: 'فودافون كاش', instapay: 'إنستاباي', visa: 'فيزا / كارت' };
+  return map[key] || String(code || '');
+}
+
+// المالك بيعيّن حالة الدفع: unpaid / pending / paid.
+function orderSetPaymentStatus(params) {
+  var gate = ownerGate(params);
+  if (!gate.ok) return { ok: false, error: gate.error };
+  var id = String(params.code || params.id || '').trim();
+  if (!id) return { ok: false, error: 'كود الطلب مطلوب.' };
+  var wanted = String(params.status || '').trim().toLowerCase();
+  var allowed = { unpaid: 'unpaid', pending: 'pending', paid: 'paid', 'غير مدفوع': 'unpaid', 'بانتظار التأكيد': 'pending', 'مدفوع': 'paid' };
+  var next = allowed[wanted] || '';
+  if (!next) return { ok: false, error: 'حالة الدفع غير معروفة.' };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); } catch (err) { return { ok: false, error: 'الشيت مشغول، حاول تاني.' }; }
+  try {
+    var tab = bookOf().getSheetByName('الطلبات');
+    if (!tab || tab.getLastRow() < 2) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
+    var cols = orderColumns(tab);
+    if (cols.map.id < 0 || cols.map.paymentStatus < 0) return { ok: false, error: 'تبويب الطلبات فيه عمود ناقص.' };
+    var values = tab.getRange(2, 1, tab.getLastRow() - 1, cols.width).getValues();
+    var touched = 0;
+    for (var r = 0; r < values.length; r += 1) {
+      if (String(values[r][cols.map.id] == null ? '' : values[r][cols.map.id]).trim() !== id) continue;
+      tab.getRange(r + 2, cols.map.paymentStatus + 1).setValue(next);
+      touched += 1;
+    }
+    if (!touched) return { ok: false, code: 'notfound', error: 'الطلب مش موجود.' };
+    SpreadsheetApp.flush();
+    return { ok: true, code: id, paymentStatus: next, rows: touched };
+  } catch (err) {
+    return serviceError(err, 'مش قادرين نسجل حالة الدفع دلوقتي.');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function normalizeStatus(value) {
   var raw = String(value || '').trim();
   if (!raw) return 'new';
@@ -2330,6 +2376,9 @@ function myOrders(params) {
         storedDelivery: map.delivery >= 0 ? parseMoney(row[map.delivery]) : null,
         storedTotal: map.total >= 0 ? parseMoney(row[map.total]) : null,
         payment: String(row[map.payment] || 'cash'),
+        paymentRef: map.transfer >= 0 ? String(row[map.transfer] || '').trim() : '',
+        paymentStatus: map.paymentStatus >= 0 ? String(row[map.paymentStatus] || '').trim() : ((String(row[map.payment] || 'cod') === 'cod') ? 'unpaid' : 'pending'),
+        receiptUrl: map.receipt >= 0 ? String(row[map.receipt] || '').trim() : '',
         address: { name: String(row[map.name] || ''), phone: rowPhone, city: String(row[map.city] || ''), address: String(row[map.address] || '') },
         driverPhone: map.driver >= 0 ? String(row[map.driver] || '').replace(/[^0-9+]/g, '') : '',
         courierName: map.courier >= 0 ? String(row[map.courier] || '').trim() : '',

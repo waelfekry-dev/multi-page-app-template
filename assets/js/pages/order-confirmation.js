@@ -1,6 +1,7 @@
 import { findOrder } from '../store.js';
 import { boot, emptyState, escapeHtml, icon, loadDelay, price, showSkeleton, hideSkeleton, itemsCountLabel } from '../ui.js';
 import { prepareData } from '../data/live.js';
+import { paymentStatusLabel } from './order.js';
 import { PAYMENT_LABELS } from './checkout.js';
 
 export function readOrderId(search) {
@@ -40,7 +41,9 @@ export function renderConfirmation(env = {}) {
     '</div>',
     '<div class="summary" style="margin-top:14px">',
     `<div class="line"><span>عدد العناصر</span><span>${itemsCountLabel(count)}</span></div>`,
-    `<div class="line"><span>طريقة الدفع</span><span>${PAYMENT_LABELS[order.payment] || order.payment}</span></div>`,
+    `<div class="line"><span>طريقة الدفع</span><span>${escapeHtml(PAYMENT_LABELS[order.payment] || order.payment || '—')}</span></div>`,
+    `<div class="line"><span>رقم العملية</span><span>${escapeHtml(order.paymentRef || '—')}</span></div>`,
+    `<div class="line"><span>حالة الدفع</span><span>${escapeHtml(paymentStatusLabel(order.paymentStatus, order.payment))}</span></div>`,
     `<div class="line"><span>الاسم</span><span>${escapeHtml(order.address.name)}</span></div>`,
     `<div class="line"><span>العنوان</span><span>${escapeHtml(order.address.address)}</span></div>`,
     // الأرقام من الخادم: الإجمالي لو معروف، وإلا مجموع الأصناف اللي الخادم سجله
