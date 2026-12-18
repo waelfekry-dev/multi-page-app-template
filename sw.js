@@ -3,7 +3,7 @@
 // - التنقل بين الصفحات: النسخة المحفوظة فوراً، والتحديث في الخلفية.
 // - الصور: كاش مع تحديث في الخلفية.
 // - مفيش نسخة محفوظة للصفحة: صفحة عربية فيها زرار إعادة محاولة.
-const BUILD = 'v2.0.68-75';
+const BUILD = 'v2.0.69-76';
 const CACHE = `store-${BUILD}`;
 const MANIFEST_URL = './assets/sw-manifest.json';
 const CORE = ['./', './index.html', './assets/css/app.css', './assets/js/app.js', './assets/favicon.svg'];

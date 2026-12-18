@@ -172,7 +172,7 @@ test('كاش قديم من غير مناطق بيترفض بدل ما يتحسب
   const live = await import('../../assets/js/data/live.js');
   // نحط كاش بالشكل القديم (من غير areas) ونشوف إن التطبيق ما بيعتمدش عليه
   const store = new Map();
-  store.set('demo-app:catalog-cache:v2', JSON.stringify({ v: CACHE_VERSION || 2, source: 'catalog', at: Date.now(), data: { items: [{ id: 'k1', name: 'كنافة', price: 10 }], categories: [] } }));
+  store.set('demo-app:catalog-cache:v3', JSON.stringify({ v: CACHE_VERSION || 2, source: 'catalog', at: Date.now(), data: { items: [{ id: 'k1', name: 'كنافة', price: 10 }], categories: [] } }));
   globalThis.localStorage = {
     getItem: (k) => (store.has(k) ? store.get(k) : null),
     setItem: (k, v) => { store.set(k, String(v)); },

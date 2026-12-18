@@ -15,10 +15,10 @@ import { applyOffers } from './offers.js';
 import { normalizeAreas } from './areas.js';
 import { clearHeaderCache } from './header.js';
 
-const CACHE_KEY = 'demo-app:catalog-cache:v2';
+const CACHE_KEY = 'demo-app:catalog-cache:v3';
 const CACHE_VERSION = 3;
 const CACHE_SOURCE = 'catalog';
-const LEGACY_CACHE_KEYS = ['demo-app:sheet-cache', 'demo-app:catalog-cache', 'demo-app:catalog-cache:v1'];
+const LEGACY_CACHE_KEYS = ['demo-app:sheet-cache', 'demo-app:catalog-cache', 'demo-app:catalog-cache:v1', 'demo-app:catalog-cache:v2'];
 // نسخة كتالوج محفوظة مع كل نشر: أول فتح من غير كاش بيرسم منها فورًا (بدل 4 ثواني شاشة فاضية)
 // وبعدين بيحدّث من الخدمة في الخلفية. دي أصناف المحل الحقيقية وقت النشر، مش بيانات تجريبية.
 const SEED_URL = 'assets/data/catalog-seed.json';

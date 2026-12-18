@@ -147,7 +147,7 @@ export async function applyUpdate(doc, env = {}) {
     }
     // ممنوع نفصل الـservice worker هنا: هو اللي بيجيب الملفات من الشبكة بتخطي كاش
     // المتصفح. لو شلناه، الصفحة بترجع لكاش HTTP القديم (حتى ١٠ دقايق) والرقم ما بيتغيّرش.
-    if (view.localStorage) view.localStorage.removeItem('demo-app:catalog-cache:v2');
+    if (view.localStorage) view.localStorage.removeItem('demo-app:catalog-cache:v3');
   })(), 3000);
 
   const base = (view.location && view.location.pathname) || '/';
