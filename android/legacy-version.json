@@ -1,6 +1,6 @@
 {
   "versionCode": 27,
-  "versionName": "2.0.67",
+  "versionName": "2.0.68",
   "apkUrl": "https://waelfekry-dev.github.io/multi-page-app-template/android/legacy-app.apk",
   "notes": "إصلاح قفل التطبيق: أسماء المكونات في المانيفست بقت كاملة، وتهيئة الإشعارات محمية.",
   "sha256": "81cd24bcd6d15a452eb4f4071314e80fabdf57af1e805002a432026e18da7883"

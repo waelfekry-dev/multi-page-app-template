@@ -582,7 +582,8 @@ export function catalogRows(payload) {
   }));
   const ads = (data.ads || []).map((row) => ({
     id: String(row.code == null ? '' : row.code),
-    text: String(row.text || ''),
+    // نفس التنضيف بتاع مسار الشيت: الرموز بتطلع مربع فاضي على بعض الأجهزة.
+    text: plainStripText(row.text || ''),
     photo: String(row.imageUrl || ''),
     link: String(row.link || ''),
     order: num(row.order),
