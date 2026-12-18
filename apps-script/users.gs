@@ -10,7 +10,8 @@ var BUILD_ID = 'dev-local';
 var SHEET_NAME = 'المستخدمين';
 var HEADERS = ['phone', 'name', 'role', 'password_hash', 'salt', 'created_at', 'status', 'failed_attempts', 'city', 'address', 'lock_until', 'last_fail_at'];
 var MAX_ATTEMPTS = 5;
-var LOGIN_LOCK_MS = 15 * 60 * 1000;
+// قفل قصير: ٦٠ ثانية بدل ١٥ دقيقة — القفل الطويل كان بيسمح بتعطيل حساب عميل بمجرد معرفة رقمه.
+var LOGIN_LOCK_MS = 60 * 1000;
 
 // ===== أدوات مشتركة =====
 // أي نص بيتكتب في الشيت ومصدره العميل أو الكتالوج بيتسبق بـ' عشان ما يتحولش لمعادلة
@@ -586,6 +587,7 @@ function createOrder(params) {
   pruneRateLimits();
 
   var out = null;
+  var receiptFileId = '';
   var lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (err) { return { ok: false, code: 'busy', error: 'الخدمة مشغولة للحظة. جرّب ترسل الطلب تاني بعد ثانية.' }; }
   try {
@@ -640,6 +642,9 @@ function createOrder(params) {
 
     var receipt = saveReceipt(params.receipt_data, params.receipt_name, id);
     if (receipt.error) return { ok: false, error: receipt.error };
+    // الإيصال بيترفع قبل الصفوف (لأن رابطه جزء من الصف). لو الكتابة فشلت بعد كده
+    // الملف كان بيفضل يتيم في درايف — بنمسحه في مسار الفشل.
+    receiptFileId = receipt.id || '';
     var deliveryPhone = normalizePhone(params.customer_phone) || account;
     var notes = String(params.notes || '').trim().slice(0, 200);
     var addressText = addressLine + (notes ? ' — ملاحظات: ' + notes : '');
@@ -681,6 +686,10 @@ function createOrder(params) {
     out = { ok: true, id: id, code: orderCode, rows: values.length, subtotal: subtotal, delivery: areaPick.price, total: orderTotalOf(subtotal, unpriced, areaPick.price), area: areaPick.area || '', items: pricedItemsOf(lines) };
     return out;
   } catch (err) {
+    // فشل الكتابة بعد رفع الإيصال: بنشيل الملف اليتيم قبل ما نرجّع الخطأ.
+    if (receiptFileId) {
+      try { DriveApp.getFileById(receiptFileId).setTrashed(true); } catch (ignore) { /* التنظيف اختياري */ }
+    }
     return serviceError(err, 'تعذر تسجيل الطلب. حاول تاني.');
   } finally {
     lock.releaseLock();
@@ -1151,13 +1160,19 @@ function login(params) {
       // ممنوع نطبع رقم المالك في أي رسالة — الرسالة عامة وواضحة.
       return { ok: false, field: 'phone', error: 'الرقم ده مش حساب المالك. ادخل برقم حساب المحل.' };
     }
-    if (!user) return { ok: false, field: 'phone', error: 'الرقم غير مسجل في التطبيق.' };
-    if (user.status !== 'active') return { ok: false, field: 'phone', error: 'الحساب موقوف. كلّم صاحب المحل.' };
+    // رسالة واحدة لكل فشل: ممنوع نعرف حد إن الرقم ده متسجل ولا لأ (كان بيسمح بحصر أرقام العملاء).
+    var genericFail = { ok: false, field: 'password', error: 'الرقم أو كلمة السر غير صحيحة.' };
+    if (!user) {
+      // هاش وهمي بنفس التكلفة: الرد ما يبقاش أسرع لرقم مش مسجل (يمنع معرفة الأرقام بالتوقيت).
+      slowHashHex(password, 'beefbeefbeefbeefbeefbeefbeefbeef', SLOW_ROUNDS);
+      return genericFail;
+    }
+    if (user.status !== 'active') return { ok: false, field: 'phone', error: 'الحساب مش متاح. كلّم صاحب المحل.' };
     var now = Date.now();
     // القفل بمهلة: لو المهلة عدّت الحساب بيرجع يشتغل لوحده من غير تدخل حد.
     if (user.lockUntil && user.lockUntil > now) {
       var minutes = Math.max(1, Math.ceil((user.lockUntil - now) / 60000));
-      return { ok: false, field: 'phone', error: 'محاولات كثيرة. جرّب بعد ' + minutes + ' دقيقة.' };
+      return { ok: false, field: 'password', error: 'محاولات كثيرة. جرّب بعد ' + minutes + ' دقيقة.' };
     }
     var check = verifyPassword(password, user);
     if (!check.ok) {
@@ -1165,12 +1180,14 @@ function login(params) {
       user.attempts = attempts;
       user.lastFailAt = now;
       user.lockUntil = 0;
-      if (attempts >= MAX_ATTEMPTS) {
+      // قفل قصير (دقيقة) مش ربع ساعة: القفل الطويل كان بيسمح لأي حد يعطّل حساب عميل
+      // بمجرد ما يعرف رقمه. وحساب المالك مش بيتقفل خالص عشان المحل ما يتوقفش.
+      if (attempts >= MAX_ATTEMPTS && !isOwnerPhone(phone)) {
         user.attempts = 0;
         user.lockUntil = now + LOGIN_LOCK_MS;
       }
       writeRow(user);
-      return { ok: false, field: 'password', error: user.lockUntil ? 'محاولات كثيرة. الحساب مقفول ربع ساعة وبعدها بيرجع لوحده.' : 'كلمة السر غير صحيحة.' };
+      return genericFail;
     }
     // ترقية تدريجية: أول دخول ناجح بكلمة سر قديمة بيخزنها بـPBKDF2.
     if (check.legacy || user.attempts || user.lockUntil || (check.rounds && check.rounds < SLOW_ROUNDS)) {

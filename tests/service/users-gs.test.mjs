@@ -2229,3 +2229,26 @@ test('تكرار الطلب بيرجّع سعر الطلب الأصلي مش س�
   assert.equal(again.items[0].price, 15, 'نفس سعر الصنف وقت الطلب');
   assert.equal(ordersRows(service).length, 1, 'صف واحد بس للطلب — التكرار ما كتبش صف جديد');
 });
+
+test('الدخول: رسالة واحدة للرقم غير المسجل وكلمة السر الغلط (مفيش تعداد أرقام)', () => {
+  const service = serviceWith();
+  const unknown = service.run('login', { phone: '01099999999', password: 'whatever1' });
+  const wrong = service.run('login', { phone: CUSTOMER, password: 'wrongpass' });
+  assert.equal(unknown.ok, false);
+  assert.equal(wrong.ok, false);
+  assert.equal(unknown.error, wrong.error, 'نفس النص بالحرف');
+  assert.doesNotMatch(unknown.error, /مسجل|مش موجود/);
+});
+
+test('القفل: دقيقة واحدة، وحساب المالك مش بيتقفل مهما غلط', () => {
+  const service = serviceWith();
+  for (let i = 0; i < 6; i += 1) service.run('login', { phone: CUSTOMER, password: 'bad' + i });
+  const locked = service.run('login', { phone: CUSTOMER, password: 'pass1234' });
+  assert.equal(locked.ok, false, 'الحساب مقفول مؤقتًا');
+  assert.match(locked.error, /محاولات كثيرة/);
+  const owner = tokenFor(service, OWNER, 'owner1234');
+  for (let i = 0; i < 8; i += 1) service.run('login', { phone: OWNER, password: 'bad' + i });
+  const ownerOk = service.run('login', { phone: OWNER, password: 'owner1234' });
+  assert.equal(ownerOk.ok, true, 'المالك ما بيتقفلش');
+  assert.ok(owner);
+});
