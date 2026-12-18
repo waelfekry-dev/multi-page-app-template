@@ -521,7 +521,7 @@ export function renderStoreHeader(doc, storage = lastStorage) {
       return `<span class="w" style="--i:${index};--n:${letters}">${escapeHtml(word)}</span>`;
     }).join(' ')
     : '';
-  box.innerHTML = `${sparks}${info.name ? `<span class="store-title"><span class="orn" aria-hidden="true">✦</span><span class="store-name">${words}</span><span class="orn" aria-hidden="true">✦</span></span>` : ''}`
+  box.innerHTML = `${sparks}${info.name ? `<span class="store-title"><span class="orn" aria-hidden="true">•</span><span class="store-name">${words}</span><span class="orn" aria-hidden="true">•</span></span>` : ''}`
     + `${season && info.name ? `<span class="season-line">${escapeHtml(seasonText)}${seasonYear ? ` <span class="yr">${escapeHtml(seasonYear)}</span>` : ''}</span>` : ''}`
     + `${info.desc ? `<span class="store-desc">${escapeHtml(info.desc)}</span>` : ''}`;
   if (!existing) main.insertBefore(box, main.firstChild);

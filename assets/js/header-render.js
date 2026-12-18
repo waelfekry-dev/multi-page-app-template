@@ -266,7 +266,7 @@ function ornament(doc) {
   const span = doc.createElement('span');
   span.className = 'orn';
   span.setAttribute('aria-hidden', 'true');
-  span.textContent = '✦';
+  span.textContent = '•';
   return span;
 }
 

@@ -51,7 +51,8 @@ export function renderStrip(doc, container, ads, settings = {}) {
     return { text: '', phone: '', count: 0 };
   }
   container.hidden = false;
-  const text = texts.join('   ✦   ');
+  // فاصل مدعوم في كل الخطوط: الرمز ✦ كان بيطلع مربع فاضي على بعض الأجهزة.
+  const text = texts.join('   •   ');
   if (label) label.textContent = text;
   return { text, phone: phone.length >= 8 ? phone : '', count: texts.length };
 }
