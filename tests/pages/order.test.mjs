@@ -92,12 +92,8 @@ test('كل حالات الطلب بتظهر صح في «طلباتي» والت�
   for (const [status, label, listLabel] of fixtures) {
     const order = { ...ORDER, status, courierPhone: '01000000000' };
     renderOrders({ ...list, orders: [order] });
-    // الطلب المسلَّم بيختفي من «طلباتي» (زي ما وائل طلب) — بنتأكد إنه مش موجود.
-    if (status === 'delivered') {
-      assert.equal(list.document.querySelector('#orders-list .pill'), null, status);
-    } else {
-      assert.equal(list.document.querySelector('#orders-list .pill').textContent, listLabel || label, status);
-    }
+    // الطلب المسلَّم بقى ظاهر في «طلباتي» (فلتر «الكل») — القايمة ما بتخفيهوش خلاص.
+    assert.equal(list.document.querySelector('#orders-list .pill').textContent, listLabel || label, status);
     renderOrder({ ...detail, order });
     assert.equal(detail.document.querySelector('#order .pill').textContent, label, status);
     const current = detail.document.querySelector('#order .timeline .step.now .strong');

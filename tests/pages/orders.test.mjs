@@ -40,42 +40,32 @@ test('طلباتي: دخول بدون طلبات يعرض حالة فارغة', 
   assert.match(document.querySelector('#orders-empty').textContent, /لا توجد طلبات/);
 });
 
-test('«طلباتي»: الطلب اللي اتسلّم بيختفي خالص', async () => {
+test('«طلباتي»: فلتر «الكل» بيعرض الطلب المسلَّم كمان', async () => {
   const { document, storage } = loadPage('orders.html');
   signIn(storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
-  renderOrders({ document, storage, orders: [
+  renderOrders({ document, storage, filter: 'all', orders: [
     { id: 'R-A', code: 'ROS#0001', status: 'delivering', items: [{ id: 'p', qty: 1 }], total: 40 },
     { id: 'R-B', code: 'ROS#0002', status: 'delivered', items: [{ id: 'p', qty: 1 }], total: 40 },
   ] });
   const text = document.querySelector('#orders-list').textContent;
   assert.match(text, /ROS#0001/);
-  assert.doesNotMatch(text, /ROS#0002/);
+  assert.match(text, /ROS#0002/, 'المسلَّم ظاهر في «الكل»');
+  assert.equal(document.querySelector('#orders-filters').hidden, false, 'الفلاتر ظاهرة');
 });
 
-test('«طلباتي»: لو كل الطلبات اتسلّمت تظهر رسالة واضحة', async () => {
+test('«طلباتي»: فلتر «تم التسليم» بيعرض المسلَّم بس، و«شغال» بيخفيه', async () => {
   const { document, storage } = loadPage('orders.html');
   signIn(storage, { phone: '01000000001', role: 'customer', name: 'عميل' });
-  renderOrders({ document, storage, orders: [{ id: 'R-B', code: 'ROS#0002', status: 'delivered', items: [{ id: 'p', qty: 1 }], total: 40 }] });
-  assert.match(document.querySelector('#orders-empty').textContent, /اتسلمت/);
-});
-
-test('طلباتي: الطلب «تم التسليم» بالعربي بيختفي زي delivered بالظبط', async () => {
-  const { renderOrders } = await import('../../assets/js/pages/orders.js');
-  const { loadPage } = await import('../helpers/dom.mjs');
-  const { signIn } = await import('../../assets/js/store.js');
-  const { document, storage } = loadPage('orders.html');
-  signIn(storage, { phone: '01000000001', role: 'customer' });
-  const result = renderOrders({
-    document,
-    storage,
-    orders: [
-      { id: 'A1', status: 'delivered', items: [], total: 50 },
-      { id: 'A2', status: 'تم التسليم', items: [], total: 60 },
-      { id: 'A3', status: 'تم التوصيل', items: [], total: 70 },
-      { id: 'A4', status: 'قيد التجهيز', items: [], total: 80 },
-    ],
-  });
-  assert.equal(result.orders, 1, 'بس الطلب اللي لسه شغال');
-  assert.match(document.querySelector('#orders-list').textContent, /A4/);
-  assert.doesNotMatch(document.querySelector('#orders-list').textContent, /A1|A2|A3/);
+  const orders = [
+    { id: 'R-A', code: 'ROS#0001', status: 'delivering', items: [{ id: 'p', qty: 1 }], total: 40 },
+    { id: 'R-B', code: 'ROS#0002', status: 'تم التسليم', items: [{ id: 'p', qty: 1 }], total: 40 },
+  ];
+  renderOrders({ document, storage, filter: 'delivered', orders });
+  let text = document.querySelector('#orders-list').textContent;
+  assert.match(text, /ROS#0002/);
+  assert.doesNotMatch(text, /ROS#0001/);
+  renderOrders({ document, storage, filter: 'active', orders });
+  text = document.querySelector('#orders-list').textContent;
+  assert.match(text, /ROS#0001/);
+  assert.doesNotMatch(text, /ROS#0002/);
 });

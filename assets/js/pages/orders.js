@@ -7,6 +7,24 @@ import { renderOutboxList } from './outbox-view.js';
 
 import { orderStatus } from '../data/order-status.js';
 
+
+// الفلاتر: جديد = لسه ما اتأكدش، شغال = مؤكد/تجهيز/جاهز/في الطريق،
+// تم التسليم = delivered، والكل = كل حاجة بما فيها الملغي.
+const state = { filter: 'all' };
+
+export function matchesFilter(order, wanted) {
+  const key = orderStatus(order && order.status).key;
+  if (wanted === 'new') return key === 'new';
+  if (wanted === 'delivered') return key === 'delivered';
+  if (wanted === 'active') return key !== 'delivered' && key !== 'cancelled';
+  return true;
+}
+
+export function filterOf(value) {
+  const raw = String(value || '').toLowerCase();
+  return ['all', 'new', 'active', 'delivered'].includes(raw) ? raw : 'all';
+}
+
 // الكود اللي العميل بيشوفه: ROS#0001 لو الخدمة رجّعته، وإلا الكود القديم.
 function orderCode(order) {
   return String((order && (order.code || order.id)) || '');
@@ -48,11 +66,21 @@ export function renderOrders(env = {}) {
     return { session: session.phone, orders: 0, failed: true };
   }
   const all = Array.isArray(env.orders) ? env.orders : readOrders(storage);
-  // الطلب اللي اتسلّم بيختفي خالص من «طلباتي» — ده اللي وائل طلبه بالحرف.
-  // المقارنة بالحالة الموحّدة مش بالنص الإنجليزي: الشيت فيه «delivered» و«تم التسليم»
-  // و«تم التوصيل»، وكلها لازم تختفي. (كانت «تم التسليم» بتفضل ظاهرة للأبد.)
-  const orders = all.filter((order) => orderStatus(order && order.status).key !== 'delivered');
-  const deliveredOnly = all.length > 0 && orders.length === 0;
+  // فلتر الطلبات: الكل / جديد / شغال / تم التسليم. الافتراضي «الكل» عشان الطلب
+  // المسلَّم يبقى ظاهر ومش بيختفي (كان بيختفي خالص من القايمة).
+  const filters = doc.querySelector('#orders-filters');
+  const wanted = String((env.filter || state.filter || 'all')).toLowerCase();
+  state.filter = wanted;
+  if (filters) {
+    filters.hidden = false;
+    Array.from(filters.querySelectorAll('[data-filter]')).forEach((chip) => {
+      const on = String(chip.dataset.filter) === wanted;
+      chip.classList.toggle('is-active', on);
+      chip.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  }
+  const orders = all.filter((order) => matchesFilter(order, wanted));
+  const deliveredOnly = all.length > 0 && all.every((order) => orderStatus(order && order.status).key === 'delivered');
   list.innerHTML = '';
   list.hidden = false;
   if (orders.length === 0) {
@@ -88,12 +116,24 @@ export function renderOrders(env = {}) {
   return { session: session.phone, orders: orders.length };
 }
 
+function wireFilters(doc, storage, env) {
+  const filters = doc.querySelector('#orders-filters');
+  if (!filters) return;
+  filters.addEventListener('click', (event) => {
+    const chip = event.target && event.target.closest ? event.target.closest('[data-filter]') : null;
+    if (!chip) return;
+    state.filter = filterOf(chip.dataset.filter);
+    renderOrders({ ...env, document: doc, storage, filter: state.filter });
+  });
+}
+
 export async function init(env = {}) {
   const doc = env.document ?? globalThis.document;
   const storage = env.storage ?? globalThis.localStorage;
   const load = env.load ?? loadDelay;
   await prepareData(env);
   boot(doc, storage, 'orders');
+  wireFilters(doc, storage, env);
   const skeleton = doc.querySelector('#orders-skeleton');
   // آخر نسخة محفوظة من طلبات الحساب بتترسم فورًا، والتحديث بييجي في الخلفية.
   const account = currentAccount(storage);

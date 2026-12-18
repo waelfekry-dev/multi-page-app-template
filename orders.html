@@ -108,6 +108,12 @@
         <a class="btn btn-sm btn-navy" href="login.html?next=orders.html" data-nav data-page="login">دخول</a>
       </div>
       <div id="outbox-list" class="list" hidden></div>
+      <div class="catfilter" id="orders-filters" role="tablist" aria-label="فلترة الطلبات" hidden>
+        <button type="button" class="catfilter-chip" data-filter="all" role="tab" aria-selected="true">الكل</button>
+        <button type="button" class="catfilter-chip" data-filter="new" role="tab" aria-selected="false">جديد</button>
+        <button type="button" class="catfilter-chip" data-filter="active" role="tab" aria-selected="false">شغال</button>
+        <button type="button" class="catfilter-chip" data-filter="delivered" role="tab" aria-selected="false">تم التسليم</button>
+      </div>
       <div id="orders-list" class="list" hidden></div>
       <div id="orders-empty" hidden></div>
     </main>
