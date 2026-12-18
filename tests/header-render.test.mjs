@@ -579,7 +579,8 @@ test('صورة الخلفية بتتبع إعداد المالك، والكار�
   // الارتفاع ثابت مهما كان مقاس الصورة — الصورة هي اللي تصغر (contain) مش الهيدر يكبر.
   assert.match(css, /\.hdr\.has-bg[^{]*\{[^}]*aspect-ratio: var\(--hdr-banner-ar, 2\.6 \/ 1\)/);
   assert.match(css, /max-height: 220px/);
-  assert.match(css, /\.hdr \.hdr-bg-video \{[^}]*object-fit: var\(--hdr-bg-fit, contain\)/);
+  // الفيديو بيغطي الهيدر (cover) — قرار وائل: مقاس الهيدر ثابت والفيديو هو اللي يتناسب معاه.
+  assert.match(css, /\.hdr \.hdr-bg-video \{[^}]*object-fit: cover/);
 });
 
 test('ارتفاع الهيدر ثابت: صورة بورتريه ما بتغيّرش ارتفاع الكارت', async () => {

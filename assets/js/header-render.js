@@ -409,13 +409,7 @@ export function renderHeaderCard(doc, rawConfig = {}) {
   if (config.direction === 'ltr') box.setAttribute('dir', 'ltr');
   if (config.opacity < 100) box.classList.add('is-faded');
 
-  const fillVideo = backgroundVideo(doc, config, 'fill');
-  if (fillVideo) {
-    // طبقة الخلفية المموّهة: بتتملا بالكامل، والفيديو الأصلي فوقها في النص.
-    fillVideo.removeAttribute('poster');
-    box.appendChild(fillVideo);
-  }
-  const video = backgroundVideo(doc, config, 'full');
+  const video = backgroundVideo(doc, config);
   if (video) {
     box.appendChild(video);
     // طبقة تعتيم فوق الفيديو عشان الكلام يفضل مقروء (نسبة التعتيم من الإعدادات).
