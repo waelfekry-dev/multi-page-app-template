@@ -1,120 +1,49 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>تطبيق روز ميت الديبة — حمّل التطبيق</title>
-<meta name="description" content="حمّل تطبيق روز ميت الديبة: تشكيلات وتورتات وكنافة وشوكولاتة بالصور والأسعار، وتوصيل للمنازل.">
-<meta name="theme-color" content="#16224a">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102653"><meta name="description" content="حمّل تطبيق روز سويتس واطلب حلوياتك المفضلة بسهولة">
+<title>روز سويتس | حمّل التطبيق الآن</title>
+<link rel="preload" href="fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  :root{--bg:#eef2fb;--bg-grad:linear-gradient(180deg,#f3f6fc 0%,#eef2fb 55%,#f6f0f7 100%);--surface:#fff;--ink:#12204a;
-    --muted:#5b6885;--line:#e4e9f5;--navy:#16224a;--gold:#f0a92c;--gold-hi:#ffd36a;--gold-ink:#3a2600;--gold-soft:#fdeec2}
-  body{margin:0;background:var(--bg-grad);color:var(--ink);font-family:"Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;line-height:1.6}
-  .adsbar{position:sticky;top:0;z-index:20;background:var(--navy);color:var(--gold-hi);font-size:14px;font-weight:700;
-    padding:10px 14px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:42px}
-  .wrap{max-width:480px;margin:0 auto;padding:18px 16px 34px}
-  /* هيرو */
-  .hero{text-align:center}
-  .logo{width:88px;height:88px;margin:0 auto 10px;border-radius:50%;object-fit:cover;display:block;
-    box-shadow:0 6px 16px rgba(18,32,74,.18);background:#fff}
-  h1{font-size:24px;margin:0 0 6px;letter-spacing:-.3px}
-  .tag{font-size:17px;color:var(--navy);font-weight:700;margin:0 0 6px}
-  .sub{font-size:14.5px;color:var(--muted);margin:0 0 16px}
-  .btn{display:block;text-decoration:none;border-radius:16px;padding:15px;font-weight:800;font-size:18px;text-align:center}
-  .btn span{display:block;font-weight:600;font-size:12.5px;margin-top:3px;opacity:.85}
-  .android{background:linear-gradient(180deg,var(--gold-hi),var(--gold));color:var(--gold-ink);margin-bottom:9px}
-  .ios{background:var(--surface);color:var(--ink);border:2px solid var(--navy)}
-  body.is-ios .ios{border-width:3px;box-shadow:0 6px 18px rgba(22,34,74,.15)}
-  body.is-android .android{box-shadow:0 8px 20px rgba(240,169,44,.45)}
-  /* صور الموبايل يمين وشمال */
-  .phones{display:flex;gap:10px;justify-content:center;margin:22px 0 6px}
-  .phone{flex:1 1 0;max-width:190px;border-radius:20px;overflow:hidden;border:5px solid var(--navy);background:var(--navy);
-    box-shadow:0 10px 24px rgba(18,32,74,.22)}
-  .phone img{display:block;width:100%;height:auto}
-  .phone.tilt-r{transform:rotate(2.5deg)}
-  .phone.tilt-l{transform:rotate(-2.5deg)}
-  /* مميزات */
-  h2{font-size:19px;margin:26px 0 12px;text-align:center}
-  .feats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .feat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 12px;box-shadow:0 6px 16px rgba(18,32,74,.08);text-align:center;font-size:14px;font-weight:700}
-  .feat i{display:block;font-style:normal;font-size:24px;margin-bottom:6px}
-  /* شبكة صور الحلويات */
-  .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-  .grid img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:14px;background:var(--surface-2,#eef2fb);border:1px solid var(--line)}
-  /* خاتمة */
-  .cta{margin-top:26px;text-align:center}
-  .phone-num{display:block;font-size:19px;font-weight:800;color:var(--navy);text-decoration:none;margin:10px 0 6px}
-  .small{font-size:12.5px;color:var(--muted);line-height:1.8;margin:0}
+@font-face{font-family:'Cairo';src:url(fonts/cairo-arabic.woff2) format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
+:root{--navy:#102653;--navy2:#19386e;--pink:#e94c83;--gold:#ffc85a;--cream:#fff8f4;--ink:#17233c;--muted:#68738a}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:'Cairo','Noto Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif;color:var(--ink);background:var(--cream);overflow-x:hidden}.top{height:78px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 max(5vw,22px);position:sticky;top:0;z-index:10;box-shadow:0 8px 28px #0a1c4030}.brand{display:flex;align-items:center;gap:10px;color:white;text-decoration:none;font-weight:900;font-size:24px}.brand-mark{width:43px;height:43px;border-radius:50%;object-fit:cover;background:#fff;display:block;box-shadow:0 4px 12px #0003}.brand span em{display:block;color:#ffb6cf;font-size:11px;font-style:normal;letter-spacing:2px;margin-top:-8px}.toplinks{display:flex;align-items:center;gap:26px}.toplinks a{color:#e8edff;text-decoration:none;font-weight:700;font-size:14px}.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:13px 23px;border-radius:15px;background:linear-gradient(135deg,#ffdc83,#ffb82e);color:#3a2600;text-decoration:none;font-weight:900;box-shadow:0 8px 20px #eaa72d35;transition:.2s}.btn:hover{transform:translateY(-3px);box-shadow:0 12px 26px #eaa72d55}.top .btn{padding:10px 17px}.hero{position:relative;min-height:670px;padding:75px max(7vw,24px) 65px;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:30px;background:radial-gradient(ellipse at 75% 38%,#ffe3e9 0,transparent 43%),linear-gradient(135deg,#fffaf7,#fff0ed);overflow:hidden}.hero:before,.hero:after{content:'✿';position:absolute;color:#f5a2bd;opacity:.35;font-size:100px}.hero:before{top:60px;right:4%}.hero:after{bottom:40px;left:6%;font-size:75px}.copy{position:relative;z-index:2;max-width:580px}.eyebrow{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:30px;background:#fff;color:#c23c70;font-weight:800;font-size:13px;box-shadow:0 5px 20px #d75b8214}.copy h1{font-size:clamp(38px,5vw,65px);line-height:1.22;margin:22px 0 16px;color:var(--navy);font-weight:900}.copy h1 span{color:var(--pink)}.copy p{font-size:18px;line-height:1.9;color:#626d82;max-width:510px;margin:0 0 28px}.actions{display:flex;align-items:center;gap:13px;flex-wrap:wrap}.secondary{color:var(--navy);font-weight:800;text-decoration:none;padding:12px}.micro{display:flex;gap:18px;flex-wrap:wrap;margin-top:26px;color:#59647a;font-size:13px;font-weight:700}.micro span:before{content:'✓';color:#23a57c;margin-left:6px;font-weight:900}.phones{height:500px;position:relative;display:flex;align-items:center;justify-content:center;direction:ltr}.phone{width:230px;height:465px;border:8px solid #101522;border-radius:35px;background:#fff;overflow:hidden;position:absolute;box-shadow:0 28px 55px #17213a35}.phone:before{content:'';position:absolute;z-index:2;top:5px;left:50%;transform:translateX(-50%);width:75px;height:17px;background:#101522;border-radius:0 0 12px 12px}.phone img{width:100%;height:100%;object-fit:cover;object-position:top}.phone.one{transform:translateX(-82px) rotate(-8deg);z-index:2}.phone.two{transform:translateX(82px) rotate(8deg);z-index:1;filter:saturate(.9)}.phone.two img{object-position:top right}.float{position:absolute;z-index:4;background:#fff;border-radius:16px;padding:11px 15px;box-shadow:0 12px 30px #14213a20;font-weight:900;color:var(--navy);font-size:13px}.float.a{top:65px;right:0}.float.b{bottom:60px;left:0}.products{padding:72px max(6vw,22px);background:#fff}.section-title{text-align:center;margin:0 auto 34px}.section-title small{color:var(--pink);font-weight:900}.section-title h2{font-size:clamp(28px,3vw,40px);color:var(--navy);margin:5px 0}.section-title p{color:var(--muted);margin:0}.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:17px;max-width:1160px;margin:auto}.tile{min-height:185px;border-radius:23px;padding:22px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;position:relative;color:#fff;box-shadow:0 12px 28px #1d294015}.tile:after{content:'';position:absolute;width:150px;height:150px;border-radius:50%;background:#ffffff20;left:-35px;top:-45px}.tile:nth-child(1){background:linear-gradient(135deg,#172d58,#385d99)}.tile:nth-child(2){background:linear-gradient(135deg,#d94e84,#f49bb6)}.tile:nth-child(3){background:linear-gradient(135deg,#704a5d,#b87883)}.tile:nth-child(4){background:linear-gradient(135deg,#bd7728,#f0b64f)}.tile .emoji{font-size:49px;filter:drop-shadow(0 8px 8px #0003)}.tile strong{font-size:21px;position:relative;z-index:1}.tile small{opacity:.88}.steps{padding:70px 22px;background:#f7f5fb}.steps-grid{max-width:1050px;margin:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.step{background:#fff;border-radius:22px;padding:25px;text-align:center;box-shadow:0 8px 25px #14213a08}.step b{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;margin:0 auto 13px;background:#fff0d1;color:#9a6100;font-size:22px}.step h3{margin:5px 0;color:var(--navy)}.step p{margin:0;color:var(--muted);font-size:14px;line-height:1.8}.download{padding:62px 20px;text-align:center;background:var(--navy);color:#fff;position:relative;overflow:hidden}.download:before{content:'✿';position:absolute;right:8%;top:-35px;font-size:160px;color:#ffffff0b}.download h2{font-size:clamp(28px,4vw,42px);margin:0 0 8px}.download p{color:#d8e0f2;margin:0 0 23px}.download .btn{font-size:17px;padding:15px 28px}.download-note{font-size:12px!important;color:#b8c4dc!important;margin-top:13px!important}.adsbar{background:linear-gradient(90deg,var(--gold),#ffd97a);color:#3a2600;font-weight:900;font-size:13.5px;
+  padding:8px 16px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:sticky;top:78px;z-index:9;box-shadow:0 4px 12px #0a1c4018}
+footer{background:#0b1c3c;color:#c5cee0;text-align:center;padding:22px;font-size:13px}footer strong{color:#fff}
+@media(max-width:850px){.adsbar{top:78px;font-size:12.5px}
+.toplinks>a:not(.btn){display:none}.hero{grid-template-columns:1fr;text-align:center;padding-top:52px}.copy{margin:auto}.copy p{margin-left:auto;margin-right:auto}.actions,.micro{justify-content:center}.phones{height:430px;max-width:500px;width:100%;margin:0 auto}.phone{width:190px;height:390px}.phone.one{transform:translateX(-62px) rotate(-7deg)}.phone.two{transform:translateX(62px) rotate(7deg)}.float.a{right:4%}.float.b{left:4%}.tiles{grid-template-columns:repeat(2,1fr)}.steps-grid{grid-template-columns:1fr}.tile{min-height:160px}}@media(max-width:440px){.adsbar{top:68px;font-size:12px;padding:7px 12px}
+.top{height:68px}.brand{font-size:20px}.brand-mark{width:38px;height:38px}.top .btn{font-size:12px;padding:9px 12px}.hero{padding-left:17px;padding-right:17px}.copy h1{font-size:39px}.copy p{font-size:15px}.phones{height:365px}.phone{width:164px;height:335px;border-width:6px;border-radius:27px}.phone.one{transform:translateX(-48px) rotate(-7deg)}.phone.two{transform:translateX(48px) rotate(7deg)}.float{font-size:11px;padding:8px 10px}.tiles{gap:10px}.tile{padding:15px;min-height:145px;border-radius:17px}.tile .emoji{font-size:39px}.tile strong{font-size:17px}}
+  body.is-ios .ios-btn,body.is-ios .ios-dl{border-color:#c23c70;color:#c23c70;font-weight:900}
+  body.is-ios .download .ios-dl{color:#fff;border-color:#fff}
 </style>
 </head>
 <body>
-  <div class="adsbar" id="ads">روز ميت الديبة — حلويات طازة يوم بيوم</div>
-
-  <main class="wrap">
-    <section class="hero">
-      <img class="logo" src="img/logo.jpg" alt="روز ميت الديبة" width="200" height="200">
-      <h1>تطبيق روز ميت الديبة</h1>
-      <p class="tag">كل مناسبة ليها حلاوتها</p>
-      <p class="sub">تشكيلات وتورتات وكنافة وشوكولاتة، بالصور والأسعار، وطلب يوصلك لحد البيت.</p>
-      <a class="btn android" href="../android/app.apk" download>حمّل للأندرويد<span>ملف التطبيق (APK)</span></a>
-      <a class="btn ios" href="../index.html">افتح نسخة الآيفون<span>من سفاري، وبعدين «أضف إلى الشاشة الرئيسية»</span></a>
-    </section>
-
-    <section class="phones" aria-label="شاشات من التطبيق">
-      <div class="phone tilt-r"><img src="img/phone-item.jpg" alt="صفحة صنف في تطبيق روز" loading="lazy" width="390" height="700"></div>
-      <div class="phone tilt-l"><img src="img/phone-items.jpg" alt="قائمة الأصناف في تطبيق روز" loading="lazy" width="390" height="700"></div>
-    </section>
-
-    <h2>إيه اللي في التطبيق</h2>
-    <section class="feats">
-      <div class="feat"><i aria-hidden="true">🍰</i>تشكيلات وتورتات وكنافة وشوكولاتة</div>
-      <div class="feat"><i aria-hidden="true">📷</i>كل صنف بصورته وسعره</div>
-      <div class="feat"><i aria-hidden="true">🛵</i>توصيل للمنازل</div>
-      <div class="feat"><i aria-hidden="true">💵</i>الدفع عند الاستلام</div>
-    </section>
-
-    <h2>من حلويات روز</h2>
-    <section class="grid" aria-label="صور من حلويات روز">
-      <img src="img/prod-31.jpg" alt="كنافة مكسرات" loading="lazy" width="360" height="360">
-      <img src="img/prod-33.jpg" alt="تورتة شيكولاتة" loading="lazy" width="360" height="360">
-      <img src="img/prod-72.jpg" alt="كنافة كورنيه" loading="lazy" width="360" height="360">
-      <img src="img/prod-26.jpg" alt="تشكيلة شرقي" loading="lazy" width="360" height="360">
-      <img src="img/prod-8.jpg" alt="شكلمة لف" loading="lazy" width="360" height="360">
-      <img src="img/prod-39.jpg" alt="ايس كريم" loading="lazy" width="360" height="360">
-    </section>
-
-    <section class="cta">
-      <a class="btn android" href="../android/app.apk" download>حمّل التطبيق الآن</a>
-      <a class="phone-num" href="tel:01013983753">01013983753</a>
-      <p class="small">
-        لو ظهرلك تحذير من جوجل اضغط <b>Download anyway</b> وبعدين <b>تثبيت</b>.<br>
-        على الآيفون: من سفاري، «أضف إلى الشاشة الرئيسية».
-      </p>
-    </section>
-  </main>
-
-  <script>
-    (function () {
-      var ua = navigator.userAgent || '';
-      var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      if (isIOS) document.body.className = 'is-ios';
-      else if (/Android/i.test(ua)) document.body.className = 'is-android';
-      var catalog = 'https://script.google.com/macros/s/AKfycbwOyPUIAkYYDoHBXk7xQOrtvqbVWdb7NSmu-QSaflAN_R9t9hWDslJtEmMelJnkOLeU/exec';
-      try {
-        fetch(catalog, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'public.catalog' }) })
-          .then(function (r) { return r.json(); })
-          .then(function (j) {
-            var ads = (j && j.data && j.data.ads) || [];
-            var active = ads.filter(function (a) { return a && String(a.text || '').trim() && !/موقوف|متوقف|inactive/i.test(String(a.status || '')); });
-            if (!active.length) return;
-            var text = String(active[0].text).replace(/\s+/g, ' ').trim();
-            if (text) document.getElementById('ads').textContent = text;
-          })
-          .catch(function () {});
-      } catch (e) {}
-    })();
-  </script>
-</body>
-</html>
+<header class="top"><a class="brand" href="#home"><img class="brand-mark" src="img/logo.jpg" alt="روز سويتس" width="43" height="43"><span>روز سويتس<em>روز ميت الديبة · ROSE SWEETS</em></span></a><nav class="toplinks"><a href="#products">منتجاتنا</a><a href="#how">مميزات التطبيق</a><a class="btn" href="#download">حمّل التطبيق الآن ↓</a></nav></header>
+<div class="adsbar" id="ads">روز ميت الديبة — حلويات طازة يوم بيوم</div>
+<main id="home"><section class="hero"><div class="copy"><img class="hero-logo" src="img/logo.jpg" alt="روز سويتس" width="88" height="88"><div class="eyebrow">🌸 عالم من الطعم الحلو</div><h1>حلوياتك المفضلة<br><span>أقرب إليك</span></h1><p>اكتشف تشكيلة روز سويتس واطلب اللي بتحبه بسهولة. تصفّح المنتجات، اختار طلبك، وخلي لحظتك أحلى.</p><div class="actions"><a class="btn" href="#download">حمّل التطبيق الآن <span>↙</span></a><a class="secondary ios-btn" href="../index.html">نسخة الآيفون <span style="font-size:12px;font-weight:700;display:block;margin-top:2px">من سفاري: أضف للشاشة الرئيسية</span></a></div><div class="micro"><span>تصفح سهل وسريع</span><span>تشكيلة متنوعة</span><span>اطلب في خطوات بسيطة</span></div></div><div class="phones"><div class="float a">🍰 تشكيلات تفتح النفس</div><div class="phone one"><img src="img/phone-item.jpg" alt="صفحة صنف في تطبيق روز سويتس" width="390" height="700"></div><div class="phone two"><img src="img/phone-items.jpg" alt="قائمة الأصناف في تطبيق روز سويتس" width="390" height="700"></div><div class="float b">💗 كل اللي بتحبه في مكان واحد</div></div></section>
+<section class="products" id="products"><div class="section-title"><small>اختار اللي بتحبه</small><h2>حلاوتك في كل تفصيلة</h2><p>تشكيلة من الأصناف اللي بتحبها من روز سويتس</p></div><div class="tiles"><article class="tile"><span class="emoji">🍫</span><div><strong>إكلير فاخر</strong><br><small>طعم غني ولمسة مميزة</small></div></article><article class="tile"><span class="emoji">🍩</span><div><strong>دونات مميزة</strong><br><small>اختار مذاقك المفضل</small></div></article><article class="tile"><span class="emoji">🎂</span><div><strong>تورتة مناسبتك</strong><br><small>خلّي احتفالك أحلى</small></div></article><article class="tile"><span class="emoji">🥮</span><div><strong>كنافة أصلية</strong><br><small>حلاوة على أصولها</small></div></article></div></section>
+<section class="steps" id="how"><div class="section-title"><small>بكل سهولة</small><h2>اطلب في 3 خطوات</h2></div><div class="steps-grid"><article class="step"><b>١</b><h3>حمّل التطبيق</h3><p>نزّل تطبيق روز سويتس على موبايلك وابدأ التصفح.</p></article><article class="step"><b>٢</b><h3>اختار منتجاتك</h3><p>شوف التشكيلة واختار الأصناف اللي نفسك فيها.</p></article><article class="step"><b>٣</b><h3>أكد طلبك</h3><p>راجع طلبك واختار طريقة الاستلام المناسبة.</p></article></div></section>
+<section class="download" id="download"><h2>جاهز تخلي يومك أحلى؟</h2><p>حمّل تطبيق روز سويتس الآن وابدأ اختار حلوياتك المفضلة.</p><a class="btn" id="downloadButton" href="https://waelfekry-dev.github.io/multi-page-app-template/android/app.apk" download>حمّل التطبيق الآن <span>⬇</span></a>
+<a class="btn ios-dl" href="../index.html">نسخة الآيفون</a>
+<p class="download-note" id="downloadNote">لو ظهرلك تحذير من جوجل اضغط <b>Download anyway</b> وبعدين <b>تثبيت</b>. — على الآيفون: من سفاري، «أضف إلى الشاشة الرئيسية».</p></section></main>
+<footer>© <span id="year"></span> <strong>روز سويتس</strong> — كل لحظة وليها حلاوتها 💗</footer>
+<script>
+// ضع رابط ملف APK أو رابط Google Play هنا قبل النشر.
+const APP_DOWNLOAD_URL = 'https://waelfekry-dev.github.io/multi-page-app-template/android/app.apk';
+const btn=document.getElementById('downloadButton');
+if(APP_DOWNLOAD_URL.trim()){btn.href=APP_DOWNLOAD_URL;btn.target='_blank';btn.rel='noopener';document.getElementById('downloadNote').textContent='اضغط لتحميل التطبيق على جهازك.'}
+else{btn.addEventListener('click',e=>{e.preventDefault();})}
+// إعلان واحد ثابت من شيت المتجر (نفس المصدر). لو فشل الطلب بيفضل النص الافتراضي.
+try{
+  fetch('https://script.google.com/macros/s/AKfycbwOyPUIAkYYDoHBXk7xQOrtvqbVWdb7NSmu-QSaflAN_R9t9hWDslJtEmMelJnkOLeU/exec',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'public.catalog'})})
+    .then(r=>r.json()).then(j=>{
+      const ads=((j&&j.data&&j.data.ads)||[]).filter(a=>a&&String(a.text||'').trim()&&!/موقوف|متوقف|inactive/i.test(String(a.status||'')));
+      if(!ads.length) return;
+      const t=String(ads[0].text).replace(/\s+/g,' ').trim();
+      if(t) document.getElementById('ads').textContent=t;
+    }).catch(()=>{});
+}catch(e){}
+document.body.className = /iPad|iPhone|iPod/.test(navigator.userAgent||'') ? 'is-ios' : (/Android/i.test(navigator.userAgent||'') ? 'is-android' : '');
+document.getElementById('year').textContent=new Date().getFullYear();
+</script>
+</body></html>
