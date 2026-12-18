@@ -70,7 +70,7 @@ body {
   margin: 0;
   background: var(--bg-grad);
   color: var(--ink);
-  font-family: "Noto Sans Arabic", "Segoe UI", system-ui, Tahoma, Arial, sans-serif;
+  font-family: "Noto Sans Arabic", "Segoe UI", system-ui, Tahoma, Arial, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
   font-size: 15px;
   line-height: 1.75;
   -webkit-font-smoothing: antialiased;

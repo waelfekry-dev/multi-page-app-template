@@ -390,10 +390,22 @@ export function mapOffers(objects) {
   }).filter((offer) => offer.id || offer.name);
 }
 
+// نصوص الشريط بتيجي من الشيت وفيها رموز (إيموجي وعلامات) مش موجودة في كل الخطوط،
+// فبتطلع مربع فاضي على بعض الأجهزة. بنشيل الرموز ونسيب الكلام والترقيم بس.
+// الرموز اللي مش موجودة في خطوط الموبايل بتطلع مربع فاضي: إيموجي + علامات + محددات.
+const EMOJI_AND_SYMBOLS = /[\u2190-\u2BFF\u2E00-\u2E7F\uFE00-\uFE0F\u200D\u{1F000}-\u{1FAFF}]/gu;
+export function plainStripText(value) {
+  return String(value == null ? '' : value)
+    .replace(EMOJI_AND_SYMBOLS, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .trim();
+}
+
 export function mapAds(objects) {
   return (objects || []).map((row) => ({
     id: row.id || '',
-    text: row.text || '',
+    text: plainStripText(row.text || ''),
     photo: photoUrl(row.photo),
     link: String(row.link || '').trim(),
     order: Number(String(row.order || '').replace(',', '.')) || 0,

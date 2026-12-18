@@ -199,3 +199,13 @@ test('الكتالوج: الطلب POST بجسم public.catalog (الخدمة ب
   assert.equal(ITEMS.length, 2, 'الأصناف وصلت من الخدمة');
   restore();
 });
+
+test('نصوص الشريط: الرموز اللي بتطلع مربع فاضي بتتشال والكلام بيفضل زي ما هو', async () => {
+  const { plainStripText, mapAds } = await import('../assets/js/data/sheet.js');
+  const withEmoji = 'يشرفنا تواصلك 🌹 للحجز والاستعلام على 01013983753 🍰 يومك جميل 🤍';
+  const clean = plainStripText(withEmoji);
+  assert.equal(clean, 'يشرفنا تواصلك للحجز والاستعلام على 01013983753 يومك جميل');
+  assert.equal(/[\u{1F000}-\u{1FAFF}\u2190-\u2BFF]/u.test(clean), false, 'مفيش أي رمز فاضل');
+  const ads = mapAds([{ id: '1', text: 'بكم ✦ نورتوا', order: '1' }]);
+  assert.equal(ads[0].text, 'بكم نورتوا');
+});
