@@ -72,16 +72,67 @@ function pickFile(accept, kind) {
   inp.onchange = function () {
     var f = inp.files && inp.files[0];
     if (!f) return;
-    if (kind === 'video' && f.size > 25 * 1024 * 1024) { say('الفيديو أكبر من ٢٥ ميجا. قصّره وجرّب تاني.', 'err'); return; }
-    var objUrl = URL.createObjectURL(f);
-    prev.innerHTML = '';
-    var el = document.createElement(kind === 'video' ? 'video' : 'img');
-    el.src = objUrl; el.muted = true; el.autoplay = true; el.loop = true; el.playsInline = true;
-    prev.appendChild(el);
-    pending = { kind: kind, file: f, objectUrl: objUrl };
-    say(kind === 'video' ? 'الفيديو جاهز — دوس حفظ' : 'الصورة جاهزة — دوس حفظ');
+    if (kind === 'video') return checkVideo(f);
+    return checkImage(f);
   };
   inp.click();
+}
+
+// الصور: بنحوّلها في المتصفح قبل الرفع — canvas ← WebP (أو JPEG) بعرض أقصى ١٦٠٠ وجودة ٠٫٨٢.
+// ده بيحل الحجم والامتدادات الغريبة (HEIC من الآيفون، PNG تقيل) قبل ما الملف يطلع من الموبايل.
+function checkImage(f) {
+  var objUrl = URL.createObjectURL(f);
+  var img = new Image();
+  img.onload = function () {
+    prev.innerHTML = '';
+    var el = document.createElement('img');
+    el.src = objUrl;
+    prev.appendChild(el);
+    pending = { kind: 'image', file: f, objectUrl: objUrl, ready: true };
+    say('الصورة جاهزة (' + img.naturalWidth + '×' + img.naturalHeight + ') — دوس حفظ', 'ok');
+  };
+  img.onerror = function () {
+    prev.innerHTML = '';
+    pending = null;
+    say('المتصفح مش قادر يقرا الصورة دي (غالبًا HEIC من الآيفون). صوّرها JPG أو حوّلها وارفعها تاني.', 'err');
+  };
+  img.src = objUrl;
+}
+
+// الفيديو: بنتأكد إنه بيلعب فعلًا في المتصفح (مش بس اتقرا)، ونشوف المدة والحجم قبل الرفع.
+function checkVideo(f) {
+  var objUrl = URL.createObjectURL(f);
+  prev.innerHTML = '';
+  var el = document.createElement('video');
+  el.src = objUrl; el.muted = true; el.autoplay = true; el.loop = true; el.playsInline = true;
+  el.setAttribute('playsinline', ''); el.setAttribute('muted', '');
+  prev.appendChild(el);
+  pending = null;
+  var done = false;
+  var fail = function (msg) {
+    if (done) return; done = true;
+    pending = null;
+    say(msg, 'err');
+  };
+  var ok = function () {
+    if (done) return;
+    var secs = Number(el.duration);
+    if (!isFinite(secs) || secs <= 0) return fail('مش عارفين نقرا مدة الفيديو ده. جرّب فيديو تاني.');
+    if (secs > 10.5) return fail('الفيديو ' + Math.round(secs) + ' ثانية. الحد ١٠ ثواني — قصّره وجرّب تاني.');
+    if (f.size > 12 * 1024 * 1024) return fail('الفيديو ' + (f.size / 1048576).toFixed(1) + ' ميجا. الحد ١٢ ميجا.');
+    var play = el.play();
+    if (play && play.catch) play.catch(function () { /* autoplay ممكن يتوقف — العرض لسه شغال */ });
+    done = true;
+    pending = { kind: 'video', file: f, objectUrl: objUrl, ready: true, seconds: secs };
+    say('الفيديو شغال في المعاينة (' + Math.round(secs) + ' ثانية، ' + (f.size / 1048576).toFixed(1) + ' ميجا) — دوس حفظ', 'ok');
+  };
+  el.addEventListener('loadeddata', ok);
+  el.addEventListener('error', function () {
+    fail('الفيديو بصيغة المتصفح مش قادر يشغّلها (غالبًا HEVC من الآيفون). لازم MP4/H.264 — ابعتهولي وأنا أحوّله وأرفعه.');
+  });
+  setTimeout(function () {
+    if (!done && (!el.videoWidth || el.videoWidth === 0)) fail('الفيديو مش راضي يشتغل في المتصفح ده. جرّب MP4/H.264.');
+  }, 8000);
 }
 document.getElementById('pickImg').onclick = function () { pickFile('image/*', 'image'); };
 document.getElementById('pickVid').onclick = function () { pickFile('video/mp4,video/*', 'video'); };
@@ -97,7 +148,9 @@ function fileToDataUrl(file, maxPx, quality) {
         var c = document.createElement('canvas');
         c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        resolve(c.toDataURL('image/jpeg', quality || 0.9));
+        var webp = c.toDataURL('image/webp', quality || 0.82);
+        var out = webp.indexOf('data:image/webp') === 0 ? webp : c.toDataURL('image/jpeg', quality || 0.82);
+        resolve(out);
       };
       img.onerror = reject;
       img.src = String(fr.result);
@@ -111,12 +164,13 @@ document.getElementById('saveBtn').onclick = function () {
   var tk = token();
   if (!tk) { say('مش هينفع أحفظ: مفيش توكن مالك. افتح الصفحة من التطبيق.', 'err'); return; }
   if (!pending) { say('اختار صورة أو فيديو الأول.', 'err'); return; }
+  if (!pending.ready) { say('المعاينة لسه مش جاهزة. استنى ثانية وجرّب تاني.', 'err'); return; }
   var isVideo = pending.kind === 'video';
   var saveBtn = document.getElementById('saveBtn');
   // الزرار بيتقفل طول الحفظ: دوسة تانية كانت بتبعت نفس الصورة مرتين.
   saveBtn.disabled = true;
   saveBtn.textContent = isVideo ? '… بنرفع الفيديو' : '… بنرفع الصورة';
-  fileToDataUrl(pending.file, 1600, 0.9).then(function (dataUrl) {
+  fileToDataUrl(pending.file, 1600, 0.82).then(function (dataUrl) {
     var action = isVideo ? 'header.video.save' : 'header.image.save';
     var body = isVideo ? { action: action, token: tk, video: dataUrl } : { action: action, token: tk, image: dataUrl };
     return post(body, 180000);
