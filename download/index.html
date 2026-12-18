@@ -3,50 +3,102 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>حمّل تطبيق روز ميت الديبة</title>
-<meta name="description" content="تحميل تطبيق روز ميت الديبة">
+<title>تطبيق روز ميت الديبة — حمّل التطبيق</title>
+<meta name="description" content="حمّل تطبيق روز ميت الديبة: تشكيلات وتورتات وكنافة وشوكولاتة بالصور والأسعار، وتوصيل للمنازل.">
 <meta name="theme-color" content="#16224a">
 <style>
   *{box-sizing:border-box}
-  body{margin:0;background:#fdf2f6;color:#16224a;font-family:"Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif}
-  /* هيدر إعلانات ثابت: نص واحد من الشيت، مش بيتحرك مع السكرول */
-  .adsbar{position:sticky;top:0;z-index:10;background:#16224a;color:#ffd36a;font-size:14px;font-weight:700;
+  html{scroll-behavior:smooth}
+  body{margin:0;background:#fdf2f6;color:#16224a;font-family:"Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;line-height:1.6}
+  .adsbar{position:sticky;top:0;z-index:20;background:#16224a;color:#ffd36a;font-size:14px;font-weight:700;
     padding:10px 14px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:42px}
-  .wrap{max-width:430px;margin:0 auto;padding:22px 18px 30px;text-align:center}
-  .logo{width:78px;height:78px;margin:4px auto 12px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-    background:linear-gradient(135deg,#f7c6da,#e07aa6);color:#5b1d33;font-weight:800;font-size:28px}
-  h1{font-size:23px;margin:0 0 4px}
-  .shop{font-size:15px;color:#8a3b57;font-weight:700;margin:0 0 20px}
-  .btn{display:block;text-decoration:none;border-radius:16px;padding:16px;margin-bottom:8px;font-weight:800;font-size:18px}
-  .btn span{display:block;font-weight:600;font-size:12.5px;margin-top:4px;opacity:.85}
-  .android{background:#16224a;color:#fff}
+  .wrap{max-width:480px;margin:0 auto;padding:18px 16px 34px}
+  /* هيرو */
+  .hero{text-align:center}
+  .logo{width:76px;height:76px;margin:0 auto 10px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,#f7c6da,#e07aa6);color:#5b1d33;font-weight:800;font-size:27px}
+  h1{font-size:24px;margin:0 0 6px;letter-spacing:-.3px}
+  .tag{font-size:17px;color:#8a3b57;font-weight:700;margin:0 0 6px}
+  .sub{font-size:14.5px;color:#3d4a6b;margin:0 0 16px}
+  .btn{display:block;text-decoration:none;border-radius:16px;padding:15px;font-weight:800;font-size:18px;text-align:center}
+  .btn span{display:block;font-weight:600;font-size:12.5px;margin-top:3px;opacity:.85}
+  .android{background:#16224a;color:#fff;margin-bottom:9px}
   .ios{background:#fff;color:#16224a;border:2px solid #16224a}
-  .hint{font-size:12.5px;color:#6b7a99;line-height:1.7;margin:0 0 18px}
   body.is-ios .ios{border-width:3px;box-shadow:0 6px 18px rgba(22,34,74,.15)}
-  body.is-android .android{box-shadow:0 6px 18px rgba(22,34,74,.25)}
+  body.is-android .android{box-shadow:0 6px 18px rgba(22,34,74,.28)}
+  /* صور الموبايل يمين وشمال */
+  .phones{display:flex;gap:10px;justify-content:center;margin:22px 0 6px}
+  .phone{flex:1 1 0;max-width:190px;border-radius:20px;overflow:hidden;border:5px solid #16224a;background:#16224a;
+    box-shadow:0 10px 24px rgba(22,34,74,.22)}
+  .phone img{display:block;width:100%;height:auto}
+  .phone.tilt-r{transform:rotate(2.5deg)}
+  .phone.tilt-l{transform:rotate(-2.5deg)}
+  /* مميزات */
+  h2{font-size:19px;margin:26px 0 12px;text-align:center}
+  .feats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .feat{background:#fff;border-radius:16px;padding:14px 12px;box-shadow:0 6px 16px rgba(22,34,74,.08);text-align:center;font-size:14px;font-weight:700}
+  .feat i{display:block;font-style:normal;font-size:24px;margin-bottom:6px}
+  /* شبكة صور الحلويات */
+  .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .grid img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:14px;background:#eee}
+  /* خاتمة */
+  .cta{margin-top:26px;text-align:center}
+  .phone-num{display:block;font-size:19px;font-weight:800;color:#16224a;text-decoration:none;margin:10px 0 6px}
+  .small{font-size:12.5px;color:#6b7a99;line-height:1.8;margin:0}
 </style>
 </head>
 <body>
   <div class="adsbar" id="ads">روز ميت الديبة — حلويات طازة يوم بيوم</div>
+
   <main class="wrap">
-    <div class="logo" aria-hidden="true">R</div>
-    <h1>حمّل التطبيق الآن</h1>
-    <p class="shop">روز ميت الديبة</p>
+    <section class="hero">
+      <div class="logo" aria-hidden="true">R</div>
+      <h1>تطبيق روز ميت الديبة</h1>
+      <p class="tag">كل مناسبة ليها حلاوتها</p>
+      <p class="sub">تشكيلات وتورتات وكنافة وشوكولاتة، بالصور والأسعار، وطلب يوصلك لحد البيت.</p>
+      <a class="btn android" href="../android/app.apk" download>حمّل للأندرويد<span>ملف التطبيق (APK)</span></a>
+      <a class="btn ios" href="../index.html">افتح نسخة الآيفون<span>من سفاري، وبعدين «أضف إلى الشاشة الرئيسية»</span></a>
+    </section>
 
-    <a class="btn android" href="../android/app.apk" download>حمّل للأندرويد<span>ملف التطبيق (APK)</span></a>
-    <p class="hint">لو ظهرلك تحذير من جوجل اضغط <b>Download anyway</b> وبعدين <b>تثبيت</b>.</p>
+    <section class="phones" aria-label="شاشات من التطبيق">
+      <div class="phone tilt-r"><img src="img/phone-item.jpg" alt="صفحة صنف في تطبيق روز" loading="lazy" width="390" height="700"></div>
+      <div class="phone tilt-l"><img src="img/phone-items.jpg" alt="قائمة الأصناف في تطبيق روز" loading="lazy" width="390" height="700"></div>
+    </section>
 
-    <a class="btn ios" href="../index.html">افتح نسخة الآيفون<span>من سفاري، وبعدين «أضف إلى الشاشة الرئيسية»</span></a>
-    <p class="hint">التطبيق بيشتغل على أندرويد زي تطبيق عادي، وعلى الآيفون من سفاري زي تطبيق.</p>
+    <h2>إيه اللي في التطبيق</h2>
+    <section class="feats">
+      <div class="feat"><i aria-hidden="true">🍰</i>تشكيلات وتورتات وكنافة وشوكولاتة</div>
+      <div class="feat"><i aria-hidden="true">📷</i>كل صنف بصورته وسعره</div>
+      <div class="feat"><i aria-hidden="true">🛵</i>توصيل للمنازل</div>
+      <div class="feat"><i aria-hidden="true">💵</i>الدفع عند الاستلام</div>
+    </section>
+
+    <h2>من حلويات روز</h2>
+    <section class="grid" aria-label="صور من حلويات روز">
+      <img src="img/prod-31.jpg" alt="كنافة مكسرات" loading="lazy" width="360" height="360">
+      <img src="img/prod-33.jpg" alt="تورتة شيكولاتة" loading="lazy" width="360" height="360">
+      <img src="img/prod-72.jpg" alt="كنافة كورنيه" loading="lazy" width="360" height="360">
+      <img src="img/prod-26.jpg" alt="تشكيلة شرقي" loading="lazy" width="360" height="360">
+      <img src="img/prod-8.jpg" alt="شكلمة لف" loading="lazy" width="360" height="360">
+      <img src="img/prod-39.jpg" alt="ايس كريم" loading="lazy" width="360" height="360">
+    </section>
+
+    <section class="cta">
+      <a class="btn android" href="../android/app.apk" download>حمّل التطبيق الآن</a>
+      <a class="phone-num" href="tel:01013983753">01013983753</a>
+      <p class="small">
+        لو ظهرلك تحذير من جوجل اضغط <b>Download anyway</b> وبعدين <b>تثبيت</b>.<br>
+        على الآيفون: من سفاري، «أضف إلى الشاشة الرئيسية».
+      </p>
+    </section>
   </main>
+
   <script>
     (function () {
       var ua = navigator.userAgent || '';
       var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      var isAndroid = /Android/i.test(ua);
       if (isIOS) document.body.className = 'is-ios';
-      else if (isAndroid) document.body.className = 'is-android';
-      // إعلان واحد ثابت من نفس شيت المتجر — من غير حركة ولا مكتبات. لو الطلب فشل بيفضل النص الافتراضي.
+      else if (/Android/i.test(ua)) document.body.className = 'is-android';
       var catalog = 'https://script.google.com/macros/s/AKfycbwOyPUIAkYYDoHBXk7xQOrtvqbVWdb7NSmu-QSaflAN_R9t9hWDslJtEmMelJnkOLeU/exec';
       try {
         fetch(catalog, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'public.catalog' }) })
@@ -58,8 +110,8 @@
             var text = String(active[0].text).replace(/\s+/g, ' ').trim();
             if (text) document.getElementById('ads').textContent = text;
           })
-          .catch(function () { /* الإعلان اختياري */ });
-      } catch (e) { /* الإعلان اختياري */ }
+          .catch(function () {});
+      } catch (e) {}
     })();
   </script>
 </body>
