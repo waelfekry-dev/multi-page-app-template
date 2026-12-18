@@ -34,6 +34,10 @@ if grep -q 'src="/_expo' "$TARGET/index.html" 2>/dev/null; then
 fi
 cp "$TARGET/index.html" "$TARGET/404.html"
 
+# ترقيع إجباري: زر «ضيف صورة» وحفظ القص مش بيشتغلوا على الويب في البناء الأصلي.
+# من غير السكربت ده الصور مش بتترفع خالص من تطبيق المالك على المتصفح. التفاصيل في docs/OWNER-APP.md.
+node "$ROOT/scripts/patch-owner-app-web.mjs"
+
 cd "$ROOT"
 git add owner-app
 if git diff --cached --quiet; then

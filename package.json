@@ -8,10 +8,12 @@
     "build": "node scripts/build.mjs",
     "test": "node --test",
     "serve": "node scripts/serve.mjs",
-    "check": "npm run build && npm test",
+    "check": "npm run build && npm test && npm run owner-app:verify",
     "version:sync": "node scripts/sync-version.mjs",
     "version:check": "node scripts/sync-version.mjs --check",
-    "apk": "node scripts/build-apk.mjs"
+    "apk": "node scripts/build-apk.mjs",
+    "owner-app:patch": "node scripts/patch-owner-app-web.mjs",
+    "owner-app:verify": "node scripts/patch-owner-app-web.mjs --check"
   },
   "devDependencies": {
     "@google/clasp": "^3.4.1",
