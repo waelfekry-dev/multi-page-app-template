@@ -349,10 +349,10 @@ function customStickerLayer(doc, config) {
 }
 
 // خلفية فيديو: من غير صوت، بيلف لوحده، ومش بيعطّل الصفحة (preload=metadata + poster لو فيه صورة).
-function backgroundVideo(doc, config) {
+function backgroundVideo(doc, config, layer) {
   if (!config.bgMedia || config.bgMediaType !== 'video') return null;
   const video = doc.createElement('video');
-  video.className = 'hdr-bg-video';
+  video.className = 'hdr-bg-video' + (layer ? ` hdr-bg-video--${layer}` : '');
   video.src = config.bgMedia;
   video.muted = true;
   video.defaultMuted = true;
@@ -409,7 +409,13 @@ export function renderHeaderCard(doc, rawConfig = {}) {
   if (config.direction === 'ltr') box.setAttribute('dir', 'ltr');
   if (config.opacity < 100) box.classList.add('is-faded');
 
-  const video = backgroundVideo(doc, config);
+  const fillVideo = backgroundVideo(doc, config, 'fill');
+  if (fillVideo) {
+    // طبقة الخلفية المموّهة: بتتملا بالكامل، والفيديو الأصلي فوقها في النص.
+    fillVideo.removeAttribute('poster');
+    box.appendChild(fillVideo);
+  }
+  const video = backgroundVideo(doc, config, 'full');
   if (video) {
     box.appendChild(video);
     // طبقة تعتيم فوق الفيديو عشان الكلام يفضل مقروء (نسبة التعتيم من الإعدادات).
