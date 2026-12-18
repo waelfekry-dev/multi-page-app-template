@@ -2,7 +2,7 @@ import { readSession, readDelivery, readSessionToken, addOrder, nextOrderId, sig
 import { createOrderRequest, usersApiEnabled } from '../data/users-api.js';
 import { queueOrder } from '../data/outbox.js';
 import { cartLines, totals, deliveryFee } from './cart.js';
-import { escapeHtml, price, qtyLabel, toast } from '../ui.js';
+import { escapeHtml, price, qtyLabel, toast, toArabicDigits } from '../ui.js';
 import { applyFreshItems, deliveryAreas, storeInfo, whatsappLink } from '../data/live.js';
 import { areaTextOk, deliveryFor, readChosenArea } from '../data/areas.js';
 import { orderGetRequest } from '../data/users-api.js';
@@ -70,7 +70,7 @@ export function invoiceLines(storage) {
   return cartLines(storage).map((line) => ({
     name: line.item.name,
     qty: line.qty,
-    unit: line.item.unit === 'كيلو' ? qtyLabel(line.qty, 'كيلو') : String(line.qty),
+    unit: line.item.unit === 'كيلو' ? qtyLabel(line.qty, 'كيلو') : toArabicDigits(line.qty),
     total: line.priced ? price(line.total) : 'السعر عند الطلب',
   }));
 }

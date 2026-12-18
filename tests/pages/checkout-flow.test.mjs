@@ -82,7 +82,7 @@ test('رسالة الواتساب: مقدمة ثم الاسم ثم التليف�
   assert.equal(lines[4], '');
   assert.match(lines[5], /الفاتورة/);
   assert.match(message, /تورتة × ١ — ١٠٠ ج\.م/);
-  assert.match(message, /الإجمالي: 125 ج\.م/);
+  assert.match(message, /الإجمالي: ١٢٥ ج\.م/);
   assert.match(message, /طريقة الدفع: فودافون كاش/);
 });
 
