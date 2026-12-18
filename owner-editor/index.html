@@ -128,10 +128,10 @@ function checkVideo(f) {
   };
   el.addEventListener('loadeddata', ok);
   el.addEventListener('error', function () {
-    fail('الفيديو بصيغة المتصفح مش قادر يشغّلها (غالبًا HEVC من الآيفون). لازم MP4/H.264 — ابعتهولي وأنا أحوّله وأرفعه.');
+    fail('الفيديو ده مش MP4/H.264 (غالبًا HEVC من الآيفون) والمتصفح مش قادر يشغّله. الحل: (١) من الآيفون: الإعدادات ← الكاميرا ← الصيغ ← «الأكثر توافقًا»، وبعدين سجّل الفيديو تاني. (٢) أو حوّله لـMP4 H.264 من أي تطبيق تحويل. (٣) أو ابعتهولي وأنا أحوّله وأرفعه على الهيدر.');
   });
   setTimeout(function () {
-    if (!done && (!el.videoWidth || el.videoWidth === 0)) fail('الفيديو مش راضي يشتغل في المتصفح ده. جرّب MP4/H.264.');
+    if (!done && (!el.videoWidth || el.videoWidth === 0)) fail('الفيديو مش راضي يشتغل هنا. لازم MP4/H.264 — حوّله أو ابعتهولي وأنا أحوّله.');
   }, 8000);
 }
 document.getElementById('pickImg').onclick = function () { pickFile('image/*', 'image'); };
