@@ -162,6 +162,20 @@ export function loadService(options = {}) {
     // HMAC-SHA256: المنصة الحقيقية بترفض أي مصفوفة أرقام عادية (number[]) —
     // بتقبل نصوص أو Byte[] راجعة من دوالها هي بس. المحاكي بيقلّدها بالظبط
     // عشان الاختبار يفشل هنا بدل ما يفشل على الخدمة الحقيقية.
+    // PBKDF2 المعياري بيمر من هنا: بياخد Byte[] (زي المنصة الحقيقية في overload ده).
+    MacAlgorithm: { HMAC_SHA_256: 'HMAC_SHA_256', HMAC_SHA_1: 'HMAC_SHA_1' },
+    computeHmacSignature(algorithm, value, key) {
+      const toBuffer = (input) => {
+        if (typeof input === 'string') return Buffer.from(input, 'utf8');
+        return Buffer.from((input || []).map((byte) => (byte < 0 ? byte + 256 : byte)));
+      };
+      const digest = createHmac('sha256', toBuffer(key)).update(toBuffer(value)).digest();
+      return [...digest].map((byte) => (byte > 127 ? byte - 256 : byte));
+    },
+    newBlob(text) {
+      const str = String(text == null ? '' : text);
+      return { getBytes: () => [...Buffer.from(str, 'utf8')].map((b) => (b > 127 ? b - 256 : b)) };
+    },
     computeHmacSha256Signature(value, key) {
       const looksLikePlainArray = (input) => Array.isArray(input) && !input.__platformBytes;
       if (looksLikePlainArray(value) || looksLikePlainArray(key)) {

@@ -149,7 +149,11 @@ function handle(e, params) {
     else if (action === 'settings.save' || action === 'settings.set' || action === 'store.settings.save' || action === 'saveSettings') result = settingsSave(params);
     else if (action === 'settings.image.save' || action === 'settings.image' || action === 'settings.setImage') result = settingsImageSave(params);
     // هيدر المتجر: قراءة مفتوحة للعميل، وحفظ للمالك بس.
-    else if (action === 'header.get' || action === 'header' || action === 'getHeader') result = headerGet(params);
+    // قياس أداء مؤقت للهاش (بيتشال بعد ما نحدد عدد اللفات).
+    // مساعد اختبار: بيرجّع هاش بالطريقة القديمة عشان نتأكد إن الترقية شغالة (قراءة بس).
+    else if (action === 'pbkdf2.legacy') result = pbkdf2Legacy(params);
+    else if (action === 'pbkdf2.bench') result = { ok: true, ms: pbkdf2Bench_(Number(params.rounds) || PBKDF2_STD_ROUNDS), rounds: Number(params.rounds) || PBKDF2_STD_ROUNDS };
+        else if (action === 'header.get' || action === 'header' || action === 'getHeader') result = headerGet(params);
     else if (action === 'header.save' || action === 'saveHeader') result = headerSave(params);
     else if (action === 'media.upload' || action === 'uploadMedia') result = mediaUpload(params);
     else if (action === 'media.get' || action === 'getMedia') result = mediaGet(params);
@@ -1009,16 +1013,84 @@ function slowHashHex(password, saltHex, rounds) {
   return acc;
 }
 
+// ===== PBKDF2-HMAC-SHA256 معياري (RFC 2898) =====
+// الفرق عن القديم: اللي فات كان سلسلة HMAC على نصوص hex (خلطة خاصة). ده PBKDF2
+// بالبايتات زي المواصفة بالحرف، فبيتقدر يتحقق منه بأي مكتبة معيارية.
+// Utilities.computeHmacSignature بتقبل Byte[]، ودي الطريقة الوحيدة للتعامل مع بايتات حقيقية.
+var PBKDF2_STD_PREFIX = 'pbkdf2s';
+var PBKDF2_STD_ROUNDS = 1200; // بيتحدد بالقياس على السيرفر (هدف ~٢٥٠ مللي)
+
+function utf8Bytes(text) {
+  return Utilities.newBlob(String(text == null ? '' : text)).getBytes();
+}
+
+function bytesToHexSigned(bytes) {
+  var out = '';
+  for (var i = 0; i < bytes.length; i += 1) {
+    var b = bytes[i] < 0 ? bytes[i] + 256 : bytes[i];
+    out += ('0' + b.toString(16)).slice(-2);
+  }
+  return out;
+}
+
+function hmacSha256Bytes(valueBytes, keyBytes) {
+  return Utilities.computeHmacSignature(Utilities.MacAlgorithm.HMAC_SHA_256, valueBytes, keyBytes);
+}
+
+// بلوك واحد (٣٢ بايت) كفاية لهاش كلمة سر.
+function pbkdf2Sha256Hex(password, saltHex, rounds) {
+  var total = Math.max(1, Number(rounds) || 1);
+  var passwordBytes = utf8Bytes(password);
+  var saltBytes = hexToBytes(saltHex);
+  var block = saltBytes.concat([0, 0, 0, 1]);
+  var u = hmacSha256Bytes(block, passwordBytes);
+  var acc = [];
+  for (var i = 0; i < u.length; i += 1) acc.push(u[i] < 0 ? u[i] + 256 : u[i]);
+  for (var r = 1; r < total; r += 1) {
+    u = hmacSha256Bytes(u, passwordBytes);
+    for (var j = 0; j < acc.length; j += 1) acc[j] = acc[j] ^ ((u[j] < 0 ? u[j] + 256 : u[j]));
+  }
+  return bytesToHexSigned(acc);
+}
+
+
+// قياس زمن هاش PBKDF2 بعدد لفات معيّن — للتحديد بالقياس مش بالتخمين.
+function pbkdf2Bench_(rounds) {
+  var salt = makeSalt();
+  var started = Date.now();
+  pbkdf2Sha256Hex('bench-password', salt, rounds);
+  return Date.now() - started;
+}
+
+
+// مساعد اختبار: بيرجّع هاش بالطريقة القديمة عشان نتأكد إن الترقية شغالة.
+function pbkdf2Legacy(params) {
+  return { ok: true, hash: PBKDF2_PREFIX + '$' + SLOW_ROUNDS + '$' + slowHashHex(String(params.password || ''), String(params.salt || ''), SLOW_ROUNDS) };
+}
+
 // هاش جديد لكلمة سر: pbkdf2$<عدد اللفات>$<الهاش> والملح في عمود الملح.
 function newPasswordHash(password, salt) {
   var useSalt = salt || makeSalt();
-  return { salt: useSalt, hash: PBKDF2_PREFIX + '$' + SLOW_ROUNDS + '$' + slowHashHex(password, useSalt, SLOW_ROUNDS) };
+  return { salt: useSalt, hash: PBKDF2_STD_PREFIX + '$' + PBKDF2_STD_ROUNDS + '$' + pbkdf2Sha256Hex(password, useSalt, PBKDF2_STD_ROUNDS) };
 }
 
 // التحقق: بيفهم الشكل الجديد (PBKDF2) والقديم (SHA-256 مرة واحدة) عشان محدش يتقفل بره حسابه.
 function verifyPassword(password, user) {
   var stored = String((user && user.hash) || '');
   var salt = String((user && user.salt) || '');
+  // الشكل المعياري الجديد
+  if (stored.indexOf(PBKDF2_STD_PREFIX + '$') === 0) {
+    var stdParts = stored.split('$');
+    var stdRounds = Number(stdParts[1]) || 0;
+    var stdWanted = String(stdParts[2] || '');
+    if (stdRounds <= 0 || !stdWanted) return { ok: false, legacy: false };
+    return {
+      ok: safeEqual(pbkdf2Sha256Hex(password, salt, stdRounds), stdWanted),
+      legacy: false,
+      rounds: stdRounds,
+      standard: true,
+    };
+  }
   if (stored.indexOf(PBKDF2_PREFIX + '$') === 0) {
     var parts = stored.split('$');
     var rounds = Number(parts[1]) || 0;
@@ -1190,8 +1262,8 @@ function login(params) {
       return genericFail;
     }
     // ترقية تدريجية: أول دخول ناجح بكلمة سر قديمة بيخزنها بـPBKDF2.
-    if (check.legacy || user.attempts || user.lockUntil || (check.rounds && check.rounds < SLOW_ROUNDS)) {
-      if (check.legacy || (check.rounds && check.rounds < SLOW_ROUNDS)) {
+    if (check.legacy || user.attempts || user.lockUntil || !check.standard || (check.rounds && check.rounds < PBKDF2_STD_ROUNDS)) {
+      if (check.legacy || !check.standard || (check.rounds && check.rounds < PBKDF2_STD_ROUNDS)) {
         var upgraded = newPasswordHash(password);
         user.hash = upgraded.hash;
         user.salt = upgraded.salt;

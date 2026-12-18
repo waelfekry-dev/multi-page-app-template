@@ -568,7 +568,8 @@ test('التسجيل بيخزن كلمة السر بـPBKDF2 والدخول شغ
   const header = sheet.data[0];
   const hashAt = header.indexOf('password_hash');
   const stored = String(sheet.data[1][hashAt]);
-  assert.match(stored, /^pbkdf2\$1200\$[0-9a-f]{64}$/, 'الشكل الجديد');
+  // الشكل الجديد معياري: pbkdf2s$<rounds>$<hex> — والاختبار اللي تحت بيتأكد إنه مطابق لمكتبة معيارية.
+  assert.match(stored, /^pbkdf2s\$\d+\$[0-9a-f]{64}$/, 'الشكل الجديد المعياري');
   const ok = service.run('login', { phone: '01000000033', password: 'strong-pass-1' });
   assert.equal(ok.ok, true, ok.error);
   const bad = service.run('login', { phone: '01000000033', password: 'strong-pass-2' });
@@ -582,7 +583,7 @@ test('كلمة سر قديمة (SHA-256) بتشتغل وبتترقّى لـPBKDF
   const hashAt = header.indexOf('password_hash');
   assert.equal(service.run('login', { phone: CUSTOMER, password: 'pass1234' }).ok, true);
   const stored = String(before.data[1][hashAt]);
-  assert.match(stored, /^pbkdf2\$1200\$/, 'اترقّت بعد أول دخول');
+  assert.match(stored, /^pbkdf2s\$\d+\$/, 'اترقّت للشكل المعياري بعد أول دخول');
   // نفس كلمة السر لسه شغالة بعد الترقية.
   assert.equal(service.run('login', { phone: CUSTOMER, password: 'pass1234' }).ok, true);
 });
@@ -2251,4 +2252,37 @@ test('القفل: دقيقة واحدة، وحساب المالك مش بيتق�
   const ownerOk = service.run('login', { phone: OWNER, password: 'owner1234' });
   assert.equal(ownerOk.ok, true, 'المالك ما بيتقفلش');
   assert.ok(owner);
+});
+
+test('الهاش الجديد مطابق لـPBKDF2-HMAC-SHA256 المعياري (مكتبة Node)', async () => {
+  const { pbkdf2Sync } = await import('node:crypto');
+  const service = loadService();
+  seedUsers(service.book, []);
+  seedOrders(service.book, []);
+  seedSettings(service.book, { delivery_fee: '20' });
+  service.run('signup', { phone: '01000000077', name: 'قياس', password: 'password' });
+  const sheet = service.book.getSheetByName('المستخدمين');
+  const header = sheet.data[0];
+  const hashAt = header.indexOf('password_hash');
+  const saltAt = header.indexOf('salt');
+  const parts = String(sheet.data[1][hashAt]).split('$');
+  const rounds = Number(parts[1]);
+  const salt = Buffer.from(String(sheet.data[1][saltAt]), 'hex');
+  const expected = pbkdf2Sync(Buffer.from('password'), salt, rounds, 32, 'sha256').toString('hex');
+  assert.equal(parts[2], expected, 'مطابق للمواصفة بايت ببايت');
+});
+
+test('الهاش الخلطة القديمة (pbkdf2$1200$) لسه بيدخل ويتحول للمعياري', () => {
+  const service = serviceWith();
+  const sheet = service.book.getSheetByName('المستخدمين');
+  const header = sheet.data[0];
+  const hashAt = header.indexOf('password_hash');
+  const saltAt = header.indexOf('salt');
+  const row = sheet.data.find((r) => r[0] === CUSTOMER);
+  // نبني هاش بالطريقة القديمة (سلسلة HMAC على hex) ونحطه في الصف
+  const legacy = service.run('pbkdf2Legacy', { password: 'pass1234', salt: String(row[saltAt]) });
+  row[hashAt] = legacy.hash;
+  const login = service.run('login', { phone: CUSTOMER, password: 'pass1234' });
+  assert.equal(login.ok, true, 'الحساب القديم دخل');
+  assert.match(String(row[hashAt]), /^pbkdf2s\$\d+\$/, 'واتحول للمعياري');
 });
