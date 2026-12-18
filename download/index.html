@@ -45,7 +45,7 @@ footer{background:#0b1c3c;color:#c5cee0;text-align:center;padding:22px;font-size
 // ضع رابط ملف APK أو رابط Google Play هنا قبل النشر.
 const APP_DOWNLOAD_URL = 'https://waelfekry-dev.github.io/multi-page-app-template/android/app.apk';
 const btn=document.getElementById('downloadButton');
-if(APP_DOWNLOAD_URL.trim()){btn.href=APP_DOWNLOAD_URL;btn.target='_blank';btn.rel='noopener';document.getElementById('downloadNote').textContent='اضغط لتحميل التطبيق على جهازك.'}
+if(APP_DOWNLOAD_URL.trim()){btn.href=APP_DOWNLOAD_URL;btn.setAttribute('download','');}
 else{btn.addEventListener('click',e=>{e.preventDefault();})}
 // إعلان واحد ثابت من شيت المتجر (نفس المصدر). لو فشل الطلب بيفضل النص الافتراضي.
 try{
