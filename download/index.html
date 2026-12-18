@@ -9,42 +9,44 @@
 <style>
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
-  body{margin:0;background:#fdf2f6;color:#16224a;font-family:"Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;line-height:1.6}
-  .adsbar{position:sticky;top:0;z-index:20;background:#16224a;color:#ffd36a;font-size:14px;font-weight:700;
+  :root{--bg:#eef2fb;--bg-grad:linear-gradient(180deg,#f3f6fc 0%,#eef2fb 55%,#f6f0f7 100%);--surface:#fff;--ink:#12204a;
+    --muted:#5b6885;--line:#e4e9f5;--navy:#16224a;--gold:#f0a92c;--gold-hi:#ffd36a;--gold-ink:#3a2600;--gold-soft:#fdeec2}
+  body{margin:0;background:var(--bg-grad);color:var(--ink);font-family:"Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;line-height:1.6}
+  .adsbar{position:sticky;top:0;z-index:20;background:var(--navy);color:var(--gold-hi);font-size:14px;font-weight:700;
     padding:10px 14px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:42px}
   .wrap{max-width:480px;margin:0 auto;padding:18px 16px 34px}
   /* هيرو */
   .hero{text-align:center}
-  .logo{width:76px;height:76px;margin:0 auto 10px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-    background:linear-gradient(135deg,#f7c6da,#e07aa6);color:#5b1d33;font-weight:800;font-size:27px}
+  .logo{width:88px;height:88px;margin:0 auto 10px;border-radius:50%;object-fit:cover;display:block;
+    box-shadow:0 6px 16px rgba(18,32,74,.18);background:#fff}
   h1{font-size:24px;margin:0 0 6px;letter-spacing:-.3px}
-  .tag{font-size:17px;color:#8a3b57;font-weight:700;margin:0 0 6px}
-  .sub{font-size:14.5px;color:#3d4a6b;margin:0 0 16px}
+  .tag{font-size:17px;color:var(--navy);font-weight:700;margin:0 0 6px}
+  .sub{font-size:14.5px;color:var(--muted);margin:0 0 16px}
   .btn{display:block;text-decoration:none;border-radius:16px;padding:15px;font-weight:800;font-size:18px;text-align:center}
   .btn span{display:block;font-weight:600;font-size:12.5px;margin-top:3px;opacity:.85}
-  .android{background:#16224a;color:#fff;margin-bottom:9px}
-  .ios{background:#fff;color:#16224a;border:2px solid #16224a}
+  .android{background:linear-gradient(180deg,var(--gold-hi),var(--gold));color:var(--gold-ink);margin-bottom:9px}
+  .ios{background:var(--surface);color:var(--ink);border:2px solid var(--navy)}
   body.is-ios .ios{border-width:3px;box-shadow:0 6px 18px rgba(22,34,74,.15)}
-  body.is-android .android{box-shadow:0 6px 18px rgba(22,34,74,.28)}
+  body.is-android .android{box-shadow:0 8px 20px rgba(240,169,44,.45)}
   /* صور الموبايل يمين وشمال */
   .phones{display:flex;gap:10px;justify-content:center;margin:22px 0 6px}
-  .phone{flex:1 1 0;max-width:190px;border-radius:20px;overflow:hidden;border:5px solid #16224a;background:#16224a;
-    box-shadow:0 10px 24px rgba(22,34,74,.22)}
+  .phone{flex:1 1 0;max-width:190px;border-radius:20px;overflow:hidden;border:5px solid var(--navy);background:var(--navy);
+    box-shadow:0 10px 24px rgba(18,32,74,.22)}
   .phone img{display:block;width:100%;height:auto}
   .phone.tilt-r{transform:rotate(2.5deg)}
   .phone.tilt-l{transform:rotate(-2.5deg)}
   /* مميزات */
   h2{font-size:19px;margin:26px 0 12px;text-align:center}
   .feats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .feat{background:#fff;border-radius:16px;padding:14px 12px;box-shadow:0 6px 16px rgba(22,34,74,.08);text-align:center;font-size:14px;font-weight:700}
+  .feat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 12px;box-shadow:0 6px 16px rgba(18,32,74,.08);text-align:center;font-size:14px;font-weight:700}
   .feat i{display:block;font-style:normal;font-size:24px;margin-bottom:6px}
   /* شبكة صور الحلويات */
   .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-  .grid img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:14px;background:#eee}
+  .grid img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:14px;background:var(--surface-2,#eef2fb);border:1px solid var(--line)}
   /* خاتمة */
   .cta{margin-top:26px;text-align:center}
-  .phone-num{display:block;font-size:19px;font-weight:800;color:#16224a;text-decoration:none;margin:10px 0 6px}
-  .small{font-size:12.5px;color:#6b7a99;line-height:1.8;margin:0}
+  .phone-num{display:block;font-size:19px;font-weight:800;color:var(--navy);text-decoration:none;margin:10px 0 6px}
+  .small{font-size:12.5px;color:var(--muted);line-height:1.8;margin:0}
 </style>
 </head>
 <body>
@@ -52,7 +54,7 @@
 
   <main class="wrap">
     <section class="hero">
-      <div class="logo" aria-hidden="true">R</div>
+      <img class="logo" src="img/logo.jpg" alt="روز ميت الديبة" width="200" height="200">
       <h1>تطبيق روز ميت الديبة</h1>
       <p class="tag">كل مناسبة ليها حلاوتها</p>
       <p class="sub">تشكيلات وتورتات وكنافة وشوكولاتة، بالصور والأسعار، وطلب يوصلك لحد البيت.</p>
