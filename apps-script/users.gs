@@ -151,8 +151,6 @@ function handle(e, params) {
     // هيدر المتجر: قراءة مفتوحة للعميل، وحفظ للمالك بس.
     // قياس أداء مؤقت للهاش (بيتشال بعد ما نحدد عدد اللفات).
     // مساعد اختبار: بيرجّع هاش بالطريقة القديمة عشان نتأكد إن الترقية شغالة (قراءة بس).
-    else if (action === 'pbkdf2.legacy') result = pbkdf2Legacy(params);
-    else if (action === 'pbkdf2.bench') result = { ok: true, ms: pbkdf2Bench_(Number(params.rounds) || PBKDF2_STD_ROUNDS), rounds: Number(params.rounds) || PBKDF2_STD_ROUNDS };
         else if (action === 'header.get' || action === 'header' || action === 'getHeader') result = headerGet(params);
     else if (action === 'header.save' || action === 'saveHeader') result = headerSave(params);
     else if (action === 'media.upload' || action === 'uploadMedia') result = mediaUpload(params);
@@ -1018,7 +1016,12 @@ function slowHashHex(password, saltHex, rounds) {
 // بالبايتات زي المواصفة بالحرف، فبيتقدر يتحقق منه بأي مكتبة معيارية.
 // Utilities.computeHmacSignature بتقبل Byte[]، ودي الطريقة الوحيدة للتعامل مع بايتات حقيقية.
 var PBKDF2_STD_PREFIX = 'pbkdf2s';
-var PBKDF2_STD_ROUNDS = 1200; // بيتحدد بالقياس على السيرفر (هدف ~٢٥٠ مللي)
+// عدد اللفات محدد بالقياس على السيرفر (test deployment): ٦٠٠ لفة = ٥٢٨ مللي،
+// ١٢٠٠ = ٨١١ مللي، ٢٤٠٠ = ١٣٤٦ مللي، ٤٨٠٠ = ١٩٢٢ مللي. هدف ~٢٥٠ مللي كان يعني
+// ٤٠٠–٥٠٠ لفة بس، وده أقل من ١٢٠٠ اللي كانت مستخدمة قبل كده — يعني تقليل قوة الهاش.
+// فخلّيناه ١٢٠٠ (≈٨١٠ مللي) لحد ما نقرر نرفعه. ملاحظة: ١٢٠٠ لفة برضه أقل بكتير من
+// توصية OWASP (٦٠٠ ألف) لأن Apps Script بيحسب ~٢ لفة/مللي.
+var PBKDF2_STD_ROUNDS = 1200;
 
 function utf8Bytes(text) {
   return Utilities.newBlob(String(text == null ? '' : text)).getBytes();
@@ -1054,19 +1057,8 @@ function pbkdf2Sha256Hex(password, saltHex, rounds) {
 }
 
 
-// قياس زمن هاش PBKDF2 بعدد لفات معيّن — للتحديد بالقياس مش بالتخمين.
-function pbkdf2Bench_(rounds) {
-  var salt = makeSalt();
-  var started = Date.now();
-  pbkdf2Sha256Hex('bench-password', salt, rounds);
-  return Date.now() - started;
-}
 
 
-// مساعد اختبار: بيرجّع هاش بالطريقة القديمة عشان نتأكد إن الترقية شغالة.
-function pbkdf2Legacy(params) {
-  return { ok: true, hash: PBKDF2_PREFIX + '$' + SLOW_ROUNDS + '$' + slowHashHex(String(params.password || ''), String(params.salt || ''), SLOW_ROUNDS) };
-}
 
 // هاش جديد لكلمة سر: pbkdf2$<عدد اللفات>$<الهاش> والملح في عمود الملح.
 function newPasswordHash(password, salt) {

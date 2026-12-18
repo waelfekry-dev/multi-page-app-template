@@ -2272,7 +2272,8 @@ test('الهاش الجديد مطابق لـPBKDF2-HMAC-SHA256 المعياري
   assert.equal(parts[2], expected, 'مطابق للمواصفة بايت ببايت');
 });
 
-test('الهاش الخلطة القديمة (pbkdf2$1200$) لسه بيدخل ويتحول للمعياري', () => {
+test('الهاش الخلطة القديمة (pbkdf2$1200$) لسه بيدخل ويتحول للمعياري', async () => {
+  const crypto = await import('node:crypto');
   const service = serviceWith();
   const sheet = service.book.getSheetByName('المستخدمين');
   const header = sheet.data[0];
@@ -2280,8 +2281,26 @@ test('الهاش الخلطة القديمة (pbkdf2$1200$) لسه بيدخل و
   const saltAt = header.indexOf('salt');
   const row = sheet.data.find((r) => r[0] === CUSTOMER);
   // نبني هاش بالطريقة القديمة (سلسلة HMAC على hex) ونحطه في الصف
-  const legacy = service.run('pbkdf2Legacy', { password: 'pass1234', salt: String(row[saltAt]) });
-  row[hashAt] = legacy.hash;
+  // الهاش القديم (سلسلة HMAC على hex) بنبنيه هنا بنفس الخوارزمية القديمة.
+  const legacyHash = (() => {
+    const xorHex = (a, b) => {
+      let out = '';
+      for (let i = 0; i < a.length && i < b.length; i += 2) {
+        out += ('0' + ((parseInt(a.substr(i, 2), 16) ^ parseInt(b.substr(i, 2), 16)) & 0xff).toString(16)).slice(-2);
+      }
+      return out;
+    };
+    const saltHex = String(row[saltAt]);
+    const key = 'pass1234|' + saltHex;
+    let value = saltHex + ':pass1234';
+    let acc = '';
+    for (let i = 0; i < 1200; i += 1) {
+      value = crypto.createHmac('sha256', key).update(value, 'utf8').digest('hex');
+      acc = acc ? xorHex(acc, value) : value;
+    }
+    return acc;
+  })();
+  row[hashAt] = 'pbkdf2$1200$' + legacyHash;
   const login = service.run('login', { phone: CUSTOMER, password: 'pass1234' });
   assert.equal(login.ok, true, 'الحساب القديم دخل');
   assert.match(String(row[hashAt]), /^pbkdf2s\$\d+\$/, 'واتحول للمعياري');
