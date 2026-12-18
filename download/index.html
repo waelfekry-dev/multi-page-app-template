@@ -4,46 +4,62 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>حمّل تطبيق روز ميت الديبة</title>
-<meta name="description" content="تحميل تطبيق روز ميت الديبة للأندرويد">
+<meta name="description" content="تحميل تطبيق روز ميت الديبة">
 <meta name="theme-color" content="#16224a">
 <style>
   *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fdf2f6;color:#16224a;
-    font-family:"Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;padding:20px}
-  .card{background:#fff;border-radius:24px;padding:28px 22px 24px;max-width:420px;width:100%;text-align:center;
-    box-shadow:0 14px 34px rgba(22,34,74,.14)}
-  .logo{width:84px;height:84px;margin:0 auto 14px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-    background:linear-gradient(135deg,#f7c6da,#e07aa6);color:#5b1d33;font-weight:800;font-size:30px;letter-spacing:1px}
-  h1{font-size:22px;margin:0 0 6px}
-  .sub{font-size:16px;color:#3d4a6b;margin:0 0 22px;line-height:1.6}
-  .btn{display:block;text-decoration:none;background:#16224a;color:#fff;font-weight:800;font-size:19px;
-    padding:18px;border-radius:16px;margin-bottom:14px}
-  .btn:active{transform:scale(.99)}
-  .note{font-size:13.5px;color:#6b7a99;line-height:1.8;margin:0}
-  .note b{color:#3d4a6b}
-  .ios{display:none;background:#fff4e5;border:1px solid #f3d9a8;color:#7a5200;border-radius:14px;
-    padding:14px;font-size:14.5px;line-height:1.8;margin-bottom:14px}
-  body.is-ios .ios{display:block}
-  body.is-ios .btn{opacity:.45;pointer-events:none}
+  body{margin:0;background:#fdf2f6;color:#16224a;font-family:"Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif}
+  /* هيدر إعلانات ثابت: نص واحد من الشيت، مش بيتحرك مع السكرول */
+  .adsbar{position:sticky;top:0;z-index:10;background:#16224a;color:#ffd36a;font-size:14px;font-weight:700;
+    padding:10px 14px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:42px}
+  .wrap{max-width:430px;margin:0 auto;padding:22px 18px 30px;text-align:center}
+  .logo{width:78px;height:78px;margin:4px auto 12px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,#f7c6da,#e07aa6);color:#5b1d33;font-weight:800;font-size:28px}
+  h1{font-size:23px;margin:0 0 4px}
+  .shop{font-size:15px;color:#8a3b57;font-weight:700;margin:0 0 20px}
+  .btn{display:block;text-decoration:none;border-radius:16px;padding:16px;margin-bottom:8px;font-weight:800;font-size:18px}
+  .btn span{display:block;font-weight:600;font-size:12.5px;margin-top:4px;opacity:.85}
+  .android{background:#16224a;color:#fff}
+  .ios{background:#fff;color:#16224a;border:2px solid #16224a}
+  .hint{font-size:12.5px;color:#6b7a99;line-height:1.7;margin:0 0 18px}
+  body.is-ios .ios{border-width:3px;box-shadow:0 6px 18px rgba(22,34,74,.15)}
+  body.is-android .android{box-shadow:0 6px 18px rgba(22,34,74,.25)}
 </style>
 </head>
 <body>
-  <main class="card">
+  <div class="adsbar" id="ads">روز ميت الديبة — حلويات طازة يوم بيوم</div>
+  <main class="wrap">
     <div class="logo" aria-hidden="true">R</div>
-    <h1>روز ميت الديبة</h1>
-    <p class="sub">حمّل تطبيق روز واطلب من موبايلك.</p>
-    <div class="ios" id="ios-note">التطبيق لأندرويد بس. من الآيفون: افتح متجر روز من سفاري واختار «إضافة إلى الشاشة الرئيسية» وهيشتغل زي التطبيق.</div>
-    <a class="btn" id="dl" href="../android/app.apk" download>حمّل التطبيق</a>
-    <p class="note">
-      لو ظهرلك تحذير من جوجل اضغط <b>Download anyway</b> وبعدين <b>تثبيت</b>.<br>
-      التطبيق لأندرويد.
-    </p>
+    <h1>حمّل التطبيق الآن</h1>
+    <p class="shop">روز ميت الديبة</p>
+
+    <a class="btn android" href="../android/app.apk" download>حمّل للأندرويد<span>ملف التطبيق (APK)</span></a>
+    <p class="hint">لو ظهرلك تحذير من جوجل اضغط <b>Download anyway</b> وبعدين <b>تثبيت</b>.</p>
+
+    <a class="btn ios" href="../index.html">افتح نسخة الآيفون<span>من سفاري، وبعدين «أضف إلى الشاشة الرئيسية»</span></a>
+    <p class="hint">التطبيق بيشتغل على أندرويد زي تطبيق عادي، وعلى الآيفون من سفاري زي تطبيق.</p>
   </main>
   <script>
     (function () {
       var ua = navigator.userAgent || '';
       var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      if (isIOS) document.body.classList.add('is-ios');
+      var isAndroid = /Android/i.test(ua);
+      if (isIOS) document.body.className = 'is-ios';
+      else if (isAndroid) document.body.className = 'is-android';
+      // إعلان واحد ثابت من نفس شيت المتجر — من غير حركة ولا مكتبات. لو الطلب فشل بيفضل النص الافتراضي.
+      var catalog = 'https://script.google.com/macros/s/AKfycbwOyPUIAkYYDoHBXk7xQOrtvqbVWdb7NSmu-QSaflAN_R9t9hWDslJtEmMelJnkOLeU/exec';
+      try {
+        fetch(catalog, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'public.catalog' }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            var ads = (j && j.data && j.data.ads) || [];
+            var active = ads.filter(function (a) { return a && String(a.text || '').trim() && !/موقوف|متوقف|inactive/i.test(String(a.status || '')); });
+            if (!active.length) return;
+            var text = String(active[0].text).replace(/\s+/g, ' ').trim();
+            if (text) document.getElementById('ads').textContent = text;
+          })
+          .catch(function () { /* الإعلان اختياري */ });
+      } catch (e) { /* الإعلان اختياري */ }
     })();
   </script>
 </body>
