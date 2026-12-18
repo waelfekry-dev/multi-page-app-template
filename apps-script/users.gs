@@ -44,6 +44,8 @@ function parseMoney(value) {
 // حد أقصى للمعدل على مستوى الخدمة، مخزّن في خصائص السكربت.
 // كل نافذة ليها مفتاح لوحده (rl:<scope>:<id>:<bucket>) فالمفتاح القديم بيسقط لوحده.
 function rateLimit(scope, id, limit, windowSeconds) {
+  // صاحب المحل مش بيتوقف أبدًا: أي حد معدل مربوط برقم المالك بيتخطى.
+  try { if (isOwnerPhone(normalizePhone(id))) return { ok: true, owner: true }; } catch (ignore) { /* فحص اختياري */ }
   try {
     var props = PropertiesService.getScriptProperties();
     var bucket = Math.floor(Date.now() / (windowSeconds * 1000));
@@ -1378,8 +1380,21 @@ function registerOwnerPin(params) {
   return { ok: true, already: false, legacy: !pin };
 }
 
+// تصحيح لمرة واحدة: القفل اللي اتحط قبل إصلاح «الطلب من غير رمز بيتحسب فشل»
+// كان بيقفل باب المالك على صاحبه. بنشيله مرة واحدة بس عند أول طلب بعد النشر.
+function migrateOwnerLockOnce_() {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    if (props.getProperty('OWNER_LOCK_FIX_V1') === '1') return;
+    props.deleteProperty('OWNER_LOCK_UNTIL');
+    props.setProperty('OWNER_FAILS', '0');
+    props.setProperty('OWNER_LOCK_FIX_V1', '1');
+  } catch (err) { /* الترحيل اختياري */ }
+}
+
 function checkOwnerPinHash(params) {
   var props = PropertiesService.getScriptProperties();
+  migrateOwnerLockOnce_();
   var lockedUntil = ownerLockedUntil();
   if (lockedUntil > Date.now()) {
     var minutes = Math.max(1, Math.ceil((lockedUntil - Date.now()) / 60000));
@@ -1387,6 +1402,11 @@ function checkOwnerPinHash(params) {
   }
   var pin = String(params.pin || '').trim();
   var incoming = String(params.pinHash || '').trim().toLowerCase();
+  // طلب من غير رمز خالص (تطبيق المالك بيسأل/بيحدّث من غير ما يبعت رمز) مش محاولة تخمين،
+  // فما يتحسبش فشل — وإلا التحديث التلقائي بيقفل باب المالك على صاحبه.
+  if (!pin && !incoming) {
+    return { ok: false, counted: false, needPin: true, error: 'محتاج رمز المالك أو توكن جلسة المالك.' };
+  }
   var salt = ownerPinSalt();
   var v2 = ownerPinV2();
   var legacy = ownerPinHash();

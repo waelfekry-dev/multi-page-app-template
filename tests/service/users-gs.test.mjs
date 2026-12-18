@@ -2305,3 +2305,20 @@ test('الهاش الخلطة القديمة (pbkdf2$1200$) لسه بيدخل و
   assert.equal(login.ok, true, 'الحساب القديم دخل');
   assert.match(String(row[hashAt]), /^pbkdf2s\$\d+\$/, 'واتحول للمعياري');
 });
+
+test('باب المالك: طلبات من غير رمز ما بتقفلش الباب، والحد بيتخطاه رقم المالك', () => {
+  const service = serviceWith();
+  const ownerToken = tokenFor(service, OWNER, 'owner1234');
+  // ١٢ طلب من غير رمز (زي تحديث تطبيق المالك) — ما يقفلش الباب
+  for (let i = 0; i < 12; i += 1) {
+    const out = service.run('ownerGate', {});
+    assert.equal(out.ok, false);
+    assert.equal(out.via, undefined);
+  }
+  const gate = service.run('ownerGate', { token: ownerToken });
+  assert.equal(gate.ok, true, 'التوكن الصالح بيفتح عادي بعد كل الطلبات دي');
+  // حد المعدل بيتخطاه رقم المالك
+  let allowed = 0;
+  for (let i = 0; i < 20; i += 1) if (service.run('rateLimit', { scope: 'x', id: OWNER, limit: 1, windowSeconds: 60 }).ok) allowed += 1;
+  assert.equal(allowed, 20, 'المالك مش بيتحدد');
+});
