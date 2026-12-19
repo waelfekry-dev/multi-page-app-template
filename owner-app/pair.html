@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ربط مساعدي — روز</title>
+<style>
+  :root{
+    --bg:#0b1220; --card:#131c2e; --line:#243044; --text:#eaf0f8; --muted:#93a3bb;
+    --gold:#f0b429; --green:#2ea36b; --red:#e05a4e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:18px;padding-bottom:40px}
+  header{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+  header a{color:var(--muted);text-decoration:none;font-size:22px;line-height:1}
+  h1{font-size:20px;margin:0;font-weight:700}
+  .shop{color:var(--muted);font-size:13px;margin-top:2px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  .state{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700}
+  .dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
+  .dot.on{background:var(--green);box-shadow:0 0 0 4px rgba(46,163,107,.18)}
+  .dot.off{background:var(--red);box-shadow:0 0 0 4px rgba(224,90,78,.18)}
+  .meta{color:var(--muted);font-size:13px;margin-top:8px;line-height:1.7}
+  button{font:inherit;border:0;border-radius:14px;padding:14px 16px;width:100%;cursor:pointer}
+  .primary{background:var(--gold);color:#231a05;font-weight:700}
+  .ghost{background:#1b2539;color:var(--text);border:1px solid var(--line);font-weight:600}
+  .danger{background:#2a1517;color:#ffb4ac;border:1px solid #4a2226;font-weight:600}
+  .warn{background:rgba(240,180,41,.10);border:1px solid rgba(240,180,41,.35);color:#ffd98a;border-radius:12px;padding:11px 12px;font-size:13px;line-height:1.65;margin-bottom:10px}
+  .note{color:var(--muted);font-size:12.5px;line-height:1.7;margin-top:10px}
+  #qrWrap{display:none;text-align:center;margin-top:6px}
+  #qr{background:#fff;padding:12px;border-radius:16px;display:inline-block}
+  #qr canvas{display:block;width:min(76vw,280px);height:auto;image-rendering:pixelated}
+  .timer{font-size:13px;color:#ffd98a;margin-top:10px}
+  .ok{color:#7ee2b0;font-weight:700;margin-top:10px;font-size:15px}
+  .err{color:#ffb4ac;font-weight:700;margin-top:10px;font-size:14px;line-height:1.6}
+  .row{display:flex;gap:10px;margin-top:12px}
+  .row button{flex:1}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <a href="./" aria-label="رجوع">→</a>
+  <div>
+    <h1>ربط مساعدي</h1>
+    <div class="shop" id="shopName">…</div>
+  </div>
+</header>
+
+<div class="card">
+  <div class="state"><span class="dot off" id="dot"></span><span id="stateText">بيتحمّل…</span></div>
+  <div class="meta" id="stateMeta"></div>
+</div>
+
+<div class="card hidden" id="unpairedCard">
+  <div class="warn" id="newKeyWarn">مفتاح جديد = المفتاح القديم يتوقف فورًا ومساعدي يطلب ربط تاني.</div>
+  <button class="primary" id="createBtn">إنشاء كود الربط</button>
+  <div class="note">الكود بيظهر مرة واحدة على الشاشة دي. من تطبيق مساعدي: افتح «ربط المتجر» وامسح الكود بكاميرته.</div>
+  <div id="qrWrap">
+    <div id="qr"></div>
+    <div class="timer" id="qrTimer"></div>
+    <div class="row">
+      <button class="ghost" id="pingBtn">تحقق من الربط</button>
+      <button class="ghost" id="hideBtn">إخفاء الكود</button>
+    </div>
+    <div id="pingResult"></div>
+  </div>
+</div>
+
+<div class="card hidden" id="pairedCard">
+  <div class="meta" id="pairedMeta"></div>
+  <div class="row">
+    <button class="danger" id="revokeBtn">فك الربط</button>
+  </div>
+  <div class="note">فك الربط بيوقف مفتاح مساعدي على طول. مساعدي هيرفض أي أمر لحد ما تربطه من جديد.</div>
+</div>
+
+<div class="card hidden" id="loginCard">
+  <div class="err">مفيش جلسة مالك على الجهاز. افتح تطبيق المالك وسجّل الدخول الأول، وبعدين ارجع للشاشة دي.</div>
+  <div class="row"><button class="primary" onclick="location.href='./'">فتح تطبيق المالك</button></div>
+</div>
+
+<script src="./vendor/qrcode.js"></script>
+<script>
+(function(){
+  'use strict';
+  var API = 'https://script.google.com/macros/s/AKfycby93UxpyayDz17ykYzN3a6VRN8nj-2pi3AnBsqgd_ofhW5Gt5AXwdij_bkJIihSyiwx/exec';
+  var $ = function(id){ return document.getElementById(id); };
+  var token = '';
+  var currentKey = '';
+  var timerId = null;
+  var secondsLeft = 0;
+
+  function store(){ try { return window.localStorage; } catch(e){ return null; } }
+  function readToken(){
+    var s = store();
+    if (!s) return '';
+    return String(s.getItem('store_token') || s.getItem('owner_api_token') || '').trim();
+  }
+
+  function post(payload){
+    return fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      redirect: 'follow'
+    }).then(function(r){ return r.text(); }).then(function(text){
+      try { return JSON.parse(text); } catch(e){ return { ok:false, error:'رد غير مقروء من الخدمة.' }; }
+    });
+  }
+
+  function fmtDate(iso){
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    try {
+      return d.toLocaleDateString('ar-EG', { day:'numeric', month:'long', year:'numeric' }) + ' · ' +
+             d.toLocaleTimeString('ar-EG', { hour:'2-digit', minute:'2-digit' });
+    } catch(e){ return iso; }
+  }
+
+  function show(el, yes){ el.classList.toggle('hidden', !yes); }
+
+  function setState(paired){
+    $('dot').className = 'dot ' + (paired ? 'on' : 'off');
+    $('stateText').textContent = paired ? 'مساعدي مربوط' : 'مساعدي مش مربوط';
+  }
+
+  function stopTimer(){
+    if (timerId) { clearInterval(timerId); timerId = null; }
+  }
+
+  function startTimer(seconds){
+    stopTimer();
+    secondsLeft = seconds;
+    $('qrTimer').textContent = 'الكود ده بيختفي بعد ' + toArabic(secondsLeft) + ' ثانية';
+    timerId = setInterval(function(){
+      secondsLeft -= 1;
+      if (secondsLeft <= 0) {
+        stopTimer();
+        hideQr();
+        $('qrTimer').textContent = 'الكود اختفى. لو مساعدي ما مسحهوش، اعمل كود جديد.';
+        return;
+      }
+      $('qrTimer').textContent = 'الكود ده بيختفي بعد ' + toArabic(secondsLeft) + ' ثانية';
+    }, 1000);
+  }
+
+  function toArabic(n){
+    return String(n).replace(/[0-9]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; });
+  }
+
+  function hideQr(){
+    $('qrWrap').style.display = 'none';
+    $('pingResult').innerHTML = '';
+  }
+
+  // UTF-8 bytes عشان اسم المحل العربي يدخل في الـQR صح.
+  function utf8Bytes(str){
+    var out = [];
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) { out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f)); }
+      else if (c < 0xd800 || c >= 0xe000) { out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f)); }
+      else {
+        i += 1;
+        var cp = 0x10000 + (((c & 0x3ff) << 10) | (str.charCodeAt(i) & 0x3ff));
+        out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+      }
+    }
+    return out;
+  }
+
+  function drawQr(payload){
+    var qr = qrcode(0, 'M');
+    var bytes = utf8Bytes(payload);
+    var text = '';
+    for (var i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
+    qr.addData(text, 'Byte');
+    qr.make();
+    $('qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+    var svg = $('qr').querySelector('svg');
+    if (svg) { svg.setAttribute('width', '100%'); svg.setAttribute('height', '100%'); }
+    $('qrWrap').style.display = 'block';
+  }
+
+  function renderPaired(status){
+    setState(true);
+    $('stateMeta').textContent = 'مربوط' + (status.created ? ' من ' + fmtDate(status.created) : '') +
+      (status.lastUsed ? ' · آخر استخدام: ' + fmtDate(status.lastUsed) : ' · لسه ما استخدمش');
+    show($('pairedCard'), true);
+    show($('unpairedCard'), false);
+    show($('loginCard'), false);
+    $('pairedMeta').textContent = 'مساعدي بيقدر ينفّذ أوامر المدير على المتجر بالمفتاح ده.';
+  }
+
+  function renderUnpaired(hasOldKey){
+    setState(false);
+    $('stateMeta').textContent = hasOldKey ? 'المفتاح القديم اتلغى.' : 'لسه ما اتربطش ولا مرة.';
+    show($('unpairedCard'), true);
+    show($('pairedCard'), false);
+    show($('loginCard'), false);
+    // التحذير جنب الزرار: بيظهر بس لو فيه مفتاح قديم بيتوقف.
+    show($('newKeyWarn'), !!hasOldKey);
+  }
+
+  function loadShopName(){
+    return post({ action: 'settings.get', token: token }).then(function(res){
+      var name = (res && res.settings && res.settings.storeName) || '';
+      $('shopName').textContent = name || 'متجر روز';
+      return name;
+    }).catch(function(){ $('shopName').textContent = 'متجر روز'; });
+  }
+
+  function loadStatus(){
+    return post({ action: 'assistant.key.status', token: token }).then(function(res){
+      if (!res || res.ok !== true) {
+        show($('loginCard'), true);
+        show($('unpairedCard'), false);
+        show($('pairedCard'), false);
+        $('stateText').textContent = 'مش قادر أقرا الحالة';
+        $('stateMeta').textContent = (res && res.error) || '';
+        return;
+      }
+      if (res.paired) renderPaired(res);
+      else renderUnpaired(!!res.created);
+    });
+  }
+
+  $('createBtn').addEventListener('click', function(){
+    $('createBtn').disabled = true;
+    post({ action: 'assistant.key.create', token: token }).then(function(res){
+      $('createBtn').disabled = false;
+      if (!res || res.ok !== true || !res.qr) {
+        $('pingResult').innerHTML = '<div class="err">' + ((res && res.error) || 'مقدرتش أعمل المفتاح. جرّب تاني.') + '</div>';
+        return;
+      }
+      currentKey = res.key || '';
+      drawQr(res.qr);
+      startTimer(60);
+      $('pingResult').innerHTML = '';
+      $('stateMeta').textContent = 'الكود اتعمل. امسحه من تطبيق مساعدي.';
+    });
+  });
+
+  $('pingBtn').addEventListener('click', function(){
+    if (!currentKey) return;
+    $('pingResult').innerHTML = '<div class="meta">بيتحقق…</div>';
+    post({ action: 'assistant.ping', assistantKey: currentKey }).then(function(res){
+      if (res && res.ok === true) {
+        var shop = (res.shop && res.shop.name) || '';
+        var counts = res.counts || {};
+        $('pingResult').innerHTML = '<div class="ok">اتربط ✓</div><div class="meta">' +
+          (shop ? shop + ' · ' : '') + toArabic(counts.items || 0) + ' صنف · ' +
+          toArabic(counts.offers || 0) + ' عرض · ' + toArabic(counts.ads || 0) + ' إعلان</div>';
+        stopTimer();
+        $('qrTimer').textContent = '';
+        loadStatus();
+      } else {
+        $('pingResult').innerHTML = '<div class="err">' + ((res && res.error) || 'مساعدي لسه ما اتأكدش. جرّب تاني.') + '</div>';
+      }
+    });
+  });
+
+  $('hideBtn').addEventListener('click', function(){
+    stopTimer();
+    hideQr();
+    loadStatus();
+  });
+
+  $('revokeBtn').addEventListener('click', function(){
+    var sure = window.confirm('فك الربط هيوقف مفتاح مساعدي على طول. مساعدي مش هينفّذ أي أمر لحد ما تربطه من جديد. متأكد؟');
+    if (!sure) return;
+    post({ action: 'assistant.key.revoke', token: token }).then(function(res){
+      if (res && res.ok === true) {
+        currentKey = '';
+        hideQr();
+        renderUnpaired(false);
+        $('stateMeta').textContent = 'اتفك الربط. مساعدي مش هينفّذ حاجة لحد ما تربطه من جديد.';
+      } else {
+        window.alert((res && res.error) || 'مقدرتش أفك الربط. جرّب تاني.');
+      }
+    });
+  });
+
+  token = readToken();
+  if (!token) {
+    show($('loginCard'), true);
+    show($('unpairedCard'), false);
+    show($('pairedCard'), false);
+    $('stateText').textContent = 'مفيش جلسة';
+    $('shopName').textContent = 'متجر روز';
+    return;
+  }
+  loadShopName().then(loadStatus);
+})();
+</script>
+</body>
+</html>

@@ -60,6 +60,9 @@ const PATCHED_MARK = "('undefined'!=typeof document&&document.createElement?me(!
 
 // سقف حجم الصورة بعد التصغير: التطبيق بيرفض أي صورة أكبر من ٤٠٠ كيلو، وده صغير
 // على صور الموبايل الحقيقية. السيرفر بيقبل لحد ١.٥ ميجا، فبنرفع السقف لـ١.٢ ميجا.
+// صف «ربط مساعدي» في شاشة الإعدادات — بيفتح شاشة الربط المستقلة (pair.html).
+const LINK_ANCHOR = "onPress:()=>we('link')})";
+const LINK_PATCH = "onPress:()=>we('link')}),(0,P.jsx)(Le,{title:\"\u0631\u0628\u0637 \u0645\u0633\u0627\u0639\u062f\u064a\",sub:\"\u0643\u0648\u062f \u0627\u0644\u0631\u0628\u0637 \u0644\u062a\u0637\u0628\u064a\u0642 \u0645\u0633\u0627\u0639\u062f\u064a\",onPress:()=>{window.location.href='./pair.html'}})";
 const OLD_CAP = '409600';
 const NEW_CAP = '1200000';
 const OLD_CAP_TEXT = "\\u0627\\u0644\\u062d\\u062f \\u0664\\u0660\\u0660 \\u0643\\u064a\\u0644\\u0648";
@@ -84,7 +87,14 @@ function patchSource(input) {
   const alreadyAlert = s.includes(PATCHED_MARK);
   const alreadyCrop = s.includes(CROP_FALLBACK.slice(0, 60));
   const alreadyCap = !s.includes(OLD_CAP) && s.includes(NEW_CAP);
-  if (alreadyAlert && alreadyCrop && alreadyCap) return { src: s, changed: false };
+  const alreadyLink = s.includes("pair.html");
+  if (alreadyAlert && alreadyCrop && alreadyCap && alreadyLink) return { src: s, changed: false };
+
+  if (!alreadyLink) {
+    const hits = s.split(LINK_ANCHOR).length - 1;
+    if (hits !== 1) throw new Error(`مرساة صف «ربط مساعدي» متوقعة مرة واحدة، لقيناها ${hits}`);
+    s = s.replace(LINK_ANCHOR, LINK_PATCH);
+  }
 
   if (!alreadyCap) {
     const hits = s.split(OLD_CAP).length - 1;
