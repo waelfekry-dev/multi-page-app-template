@@ -1,8 +1,8 @@
 {
-  "versionCode": 40026,
-  "versionName": "4.0.26",
+  "versionCode": 40027,
+  "versionName": "4.0.27",
   "apk": "https://waelfekry-dev.github.io/multi-page-app-template/mosaedi/mosaedi-release.apk",
   "url": "https://waelfekry-dev.github.io/multi-page-app-template/mosaedi/mosaedi-release.apk",
-  "sha256": "7aa0c79e04f73b01aa1376d29cfda5ac79fcc3f65016c738acaff6f920cdef59",
-  "notes": "نسخة ٤.٠.٢٦ — تحديث مساعدي على GitHub Pages."
+  "sha256": "a8fafe076dfa529c345dfcea30ef0a847ffd40e081275526c52caac7f619187c",
+  "notes": "نسخة ٤.٠.٢٧ — تحديث مساعدي على GitHub Pages."
 }
