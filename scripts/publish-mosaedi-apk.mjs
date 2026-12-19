@@ -44,8 +44,10 @@ function sha256(buffer) {
 function looksLikeApk(buffer) {
   if (buffer.length < 1000) return false;
   if (buffer[0] !== 0x50 || buffer[1] !== 0x4b) return false; // PK
-  const text = buffer.toString('latin1', 0, Math.min(buffer.length, 2 * 1024 * 1024));
-  return text.includes('AndroidManifest.xml');
+  // اسم الملف بيدخل في الـcentral directory في آخر الملف، فبنفحص الأول والآخر.
+  const head = buffer.toString('latin1', 0, Math.min(buffer.length, 1024 * 1024));
+  const tail = buffer.toString('latin1', Math.max(0, buffer.length - 1024 * 1024));
+  return head.includes('AndroidManifest.xml') || tail.includes('AndroidManifest.xml');
 }
 
 async function verifyLive() {
