@@ -1102,6 +1102,17 @@ function writeRow(user) {
   var tab = sheet();
   var cols = userColumns(tab);
   var map = cols.map;
+  // حارس ضد كتابة صفوف وهمية: الشيت كان بياخد صفوف فاضية بعمودين «٠» بس،
+  // لأن الكتابة كانت بتتنفذ حتى لو المستخدم فاضي أو الصف بتاع حد تاني.
+  var phone = cellText(user && user.phone);
+  var at = Number(user && user.rowIndex) || 0;
+  if (!phone) return false;
+  var maxRows = typeof tab.getMaxRows === 'function' ? tab.getMaxRows() : 0;
+  if (at < 2 || (maxRows && at > maxRows)) return false;
+  if (map.phone >= 0 && at <= tab.getLastRow()) {
+    var stored = normalizeStoredPhone(tab.getRange(at, map.phone + 1).getValue());
+    if (stored && stored !== normalizeStoredPhone(phone)) return false;
+  }
   var row = new Array(cols.width);
   for (var i = 0; i < cols.width; i += 1) row[i] = '';
   var put = function (at, value) { if (at >= 0) row[at] = value; };
@@ -1117,9 +1128,10 @@ function writeRow(user) {
   put(map.address, cellText(user.address || ''));
   put(map.lockUntil, user.lockUntil || 0);
   put(map.lastFail, user.lastFailAt || 0);
-  var range = tab.getRange(user.rowIndex, 1, 1, cols.width);
+  var range = tab.getRange(at, 1, 1, cols.width);
   range.setNumberFormat('@');
   range.setValues([row]);
+  return true;
 }
 
 // تحديث بيانات الحساب من الموقع: الاسم والمدينة والعنوان (والرقم لو اتغيّر).

@@ -2385,3 +2385,33 @@ test('items.save: media:<id> لملف مش موجود بيرفض برسالة ع
   assert.match(String(saved.error), /ارفع الصورة تاني|مش موجودة/);
   assert.equal(itemsRows(service).length, before, 'مفيش صف جديد اتكتب');
 });
+
+/* ===== ٢٨) حارس الصفوف الوهمية في writeRow ===== */
+
+test('writeRow: مستخدم من غير رقم ما بيكتبش صف (سبب صفوف ٠/٠ الفاضية)', () => {
+  const service = ownerService();
+  const tab = service.book.getSheetByName('المستخدمين');
+  const before = tab.data.length;
+  const wrote = service.run('writeRow', { rowIndex: before + 1, name: 'بلا رقم', role: 'customer' });
+  assert.equal(wrote, false);
+  assert.equal(tab.data.length, before, 'مفيش صف جديد');
+});
+
+test('writeRow: ما بيكتبش فوق صف فيه رقم تاني', () => {
+  const service = ownerService();
+  const tab = service.book.getSheetByName('المستخدمين');
+  const rowOfOwner = tab.data.findIndex((row) => String(row[0]) === OWNER) + 1;
+  const wrote = service.run('writeRow', { rowIndex: rowOfOwner, phone: '01099998888', name: 'دخيل', role: 'owner' });
+  assert.equal(wrote, false);
+  assert.equal(String(tab.data[rowOfOwner - 1][0]), OWNER, 'رقم المالك ما اتغيّرش');
+  assert.notEqual(String(tab.data[rowOfOwner - 1][1]), 'دخيل');
+});
+
+test('writeRow: المستخدم الصح لسه بيتكتب عادي', () => {
+  const service = ownerService();
+  const tab = service.book.getSheetByName('المستخدمين');
+  const rowOfOwner = tab.data.findIndex((row) => String(row[0]) === OWNER) + 1;
+  const wrote = service.run('writeRow', { rowIndex: rowOfOwner, phone: OWNER, name: 'وائل فكري', role: 'owner' });
+  assert.equal(wrote, true);
+  assert.equal(String(tab.data[rowOfOwner - 1][1]), 'وائل فكري');
+});

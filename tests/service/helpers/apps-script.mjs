@@ -38,6 +38,7 @@ class FakeRange {
   }
 
   setValue(value) { return this.setValues([[value]]); }
+  getValue() { return this.getValues()[0][0]; }
   setNumberFormat() { return this; }
 }
 
