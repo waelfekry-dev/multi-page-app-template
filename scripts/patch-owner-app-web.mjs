@@ -58,6 +58,13 @@ const ALERT_ANCHOR = 'a.default.alert(';
 const CAPTURE_ANCHOR = "'function'!=typeof R.current.capture";
 const PATCHED_MARK = "('undefined'!=typeof document&&document.createElement?me(!1):";
 
+// سقف حجم الصورة بعد التصغير: التطبيق بيرفض أي صورة أكبر من ٤٠٠ كيلو، وده صغير
+// على صور الموبايل الحقيقية. السيرفر بيقبل لحد ١.٥ ميجا، فبنرفع السقف لـ١.٢ ميجا.
+const OLD_CAP = '409600';
+const NEW_CAP = '1200000';
+const OLD_CAP_TEXT = "\\u0627\\u0644\\u062d\\u062f \\u0664\\u0660\\u0660 \\u0643\\u064a\\u0644\\u0648";
+const NEW_CAP_TEXT = "\\u0627\\u0644\\u062d\\u062f \\u0661\\u0662\\u0660\\u0660 \\u0643\\u064a\\u0644\\u0648";
+
 const CROP_FALLBACK = `if('function'!=typeof R.current.capture){`
   + `var _sz=e.size||1024,_k=_sz/c,_im=null;`
   + `try{_im=await new Promise(function(res,rej){var im=new Image();im.onload=function(){res(im)};`
@@ -76,7 +83,15 @@ function patchSource(input) {
   let s = input;
   const alreadyAlert = s.includes(PATCHED_MARK);
   const alreadyCrop = s.includes(CROP_FALLBACK.slice(0, 60));
-  if (alreadyAlert && alreadyCrop) return { src: s, changed: false };
+  const alreadyCap = !s.includes(OLD_CAP) && s.includes(NEW_CAP);
+  if (alreadyAlert && alreadyCrop && alreadyCap) return { src: s, changed: false };
+
+  if (!alreadyCap) {
+    const hits = s.split(OLD_CAP).length - 1;
+    if (hits !== 2) throw new Error(`مرساة سقف الصورة متوقعة مرتين، لقيناها ${hits}`);
+    s = s.split(OLD_CAP).join(NEW_CAP);
+    if (s.indexOf(OLD_CAP_TEXT) >= 0) s = s.split(OLD_CAP_TEXT).join(NEW_CAP_TEXT);
+  }
 
   if (!alreadyAlert) {
     const i = s.indexOf(ALERT_ANCHOR);
