@@ -207,6 +207,8 @@ function handle(e, params) {
     else if (action === 'auth.logout' || action === 'logout' || action === 'session.logout') result = authLogout(params);
     // تجديد سلس: توكن ساري يدّي توكن جديد (والقديم بيتبطل).
     else if (action === 'auth.refresh' || action === 'session.refresh' || action === 'token.refresh') result = authRefresh(params);
+    // ===== مساعدي: أوامر المدير على المتجر (assistant.gs) =====
+    else if (action.indexOf('assistant.') === 0) result = assistantHandle(params);
     else if (action === 'version.info') result = versionInfo();
     // تحديث بيانات الحساب من صفحة «تعديل البيانات الشخصية».
     else if (action === 'updateProfile' || action === 'profile.update') result = updateProfile(params);
@@ -1601,6 +1603,12 @@ function parseFieldValue_(field, value) {
 function entitySave_(params, cfg) {
   var gate = ownerGate(params);
   if (!gate.ok) return { ok: false, error: gate.error };
+  return entitySaveCore_(params, cfg);
+}
+
+// نفس الحفظ من غير بوابة: مساعدي بيدخل من assistant.gs بعد ما بيتأكد من مفتاحه،
+// وبينادي نفس الدالة دي عشان البيانات تفضل في مسار واحد (مش نسخة تانية).
+function entitySaveCore_(params, cfg) {
   var tab = bookOf().getSheetByName(cfg.tab);
   if (!tab) return { ok: false, error: 'تبويب «' + cfg.tab + '» مش موجود.' };
   var header = tabHeader_(tab);
@@ -1659,11 +1667,17 @@ function entitySave_(params, cfg) {
       }
     }
     var touched = 0;
+    var width = Math.max(tab.getLastColumn(), header.length, 1);
+    var rowValues = rowAt <= tab.getLastRow()
+      ? tab.getRange(rowAt, 1, 1, width).getValues()[0]
+      : new Array(width).fill('');
     Object.keys(cells).forEach(function (key) {
-      tab.getRange(rowAt, Number(key) + 1).setValue(cells[key]);
+      rowValues[Number(key)] = cells[key];
       touched += 1;
     });
     if (!touched) return { ok: false, error: 'مفيش أي حقل معروف في ' + cfg.label + '.' };
+    // كتابة واحدة للصف كله: لو حصل خطأ في النص، مفيش صف بيكتب نصه.
+    tab.getRange(rowAt, 1, 1, width).setValues([rowValues]);
     SpreadsheetApp.flush();
     invalidateCatalog_();
     var saved = {};
@@ -1678,6 +1692,11 @@ function entitySave_(params, cfg) {
 function entityDelete_(params, cfg) {
   var gate = ownerGate(params);
   if (!gate.ok) return { ok: false, error: gate.error };
+  return entityDeleteCore_(params, cfg);
+}
+
+// نفس المسح من غير بوابة (نسخة احتياطية للصف الأول، وبعدها مسحه) — بيستخدمه مساعدي.
+function entityDeleteCore_(params, cfg) {
   var tab = bookOf().getSheetByName(cfg.tab);
   if (!tab) return { ok: false, error: 'تبويب «' + cfg.tab + '» مش موجود.' };
   var header = tabHeader_(tab);
@@ -1734,12 +1753,14 @@ var ITEM_FIELDS = [
   { headers: ['صور إضافية', 'images'], aliases: ['images', 'صور إضافية'], type: 'text', label: 'صور إضافية' }
 ];
 
+var ITEM_ENTITY_CFG = {
+  tab: 'العناصر', label: 'الصنف', source: 'item', keyType: 'int',
+  keyHeaders: ['الكود', 'code'], keyLabel: 'كود الصنف',
+  fields: ITEM_FIELDS, required: ['الاسم']
+};
+
 function itemsSave(params) {
-  return entitySave_(params, {
-    tab: 'العناصر', label: 'الصنف', source: 'item', keyType: 'int',
-    keyHeaders: ['الكود', 'code'], keyLabel: 'كود الصنف',
-    fields: ITEM_FIELDS, required: ['الاسم']
-  });
+  return entitySave_(params, ITEM_ENTITY_CFG);
 }
 
 function itemsDelete(params) {
@@ -1774,8 +1795,7 @@ function categoriesDelete(params) {
 }
 
 // ===== العروض =====
-function offersSave(params) {
-  return entitySave_(params, {
+var OFFER_ENTITY_CFG = {
     tab: 'العروض', label: 'العرض', source: 'offer', keyType: 'int',
     keyHeaders: ['الكود', 'code'], keyLabel: 'كود العرض',
     fields: [
@@ -1792,7 +1812,10 @@ function offersSave(params) {
       { headers: ['رابط الصورة', 'image'], aliases: ['image', 'photo', 'رابط الصورة'], type: 'text', label: 'رابط الصورة' }
     ],
     required: ['الاسم']
-  });
+  };
+
+function offersSave(params) {
+  return entitySave_(params, OFFER_ENTITY_CFG);
 }
 
 function offersDelete(params) {
@@ -1803,8 +1826,7 @@ function offersDelete(params) {
 }
 
 // ===== الإعلانات =====
-function adsSave(params) {
-  return entitySave_(params, {
+var AD_ENTITY_CFG = {
     tab: 'الإعلانات', label: 'الإعلان', source: 'ad', keyType: 'int',
     keyHeaders: ['الكود', 'code'], keyLabel: 'كود الإعلان',
     fields: [
@@ -1818,7 +1840,10 @@ function adsSave(params) {
       { headers: ['الحالة', 'status'], aliases: ['status', 'الحالة'], type: 'text', label: 'الحالة' }
     ],
     required: ['النص']
-  });
+  };
+
+function adsSave(params) {
+  return entitySave_(params, AD_ENTITY_CFG);
 }
 
 function adsDelete(params) {

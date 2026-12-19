@@ -297,6 +297,14 @@ export function loadService(options = {}) {
   const source = readFileSync(path.resolve(import.meta.dirname, '../../../apps-script/users.gs'), 'utf8');
   vm.runInContext(source, context, { filename: 'users.gs' });
 
+  // مساعدي ملف تاني في نفس المشروع — بنحمّله في نفس السياق عشان يستخدم نفس الدوال.
+  try {
+    const assistant = readFileSync(path.resolve(import.meta.dirname, '../../../apps-script/assistant.gs'), 'utf8');
+    vm.runInContext(assistant, context, { filename: 'assistant.gs' });
+  } catch (err) {
+    if (err && err.code !== 'ENOENT') throw err;
+  }
+
   return { context, book, properties, cache, createdFiles, shares, logs, fetchCalls, clock, run: (fn, params) => context[fn](params) };
 }
 
