@@ -49,10 +49,15 @@ function assistantHandle(params) {
     case 'item.delete.prepare': return assistantItemDeletePrepare_(p);
     case 'item.delete.confirm': return assistantItemDeleteConfirm_(p);
     case 'offer.save': return assistantOfferSave_(p);
+    case 'offer.delete.prepare': return assistantEntityDeletePrepare_('offer', p);
+    case 'offer.delete.confirm': return assistantEntityDeleteConfirm_('offer', p);
     case 'ad.save': return assistantAdSave_(p);
+    case 'ad.delete.prepare': return assistantEntityDeletePrepare_('ad', p);
+    case 'ad.delete.confirm': return assistantEntityDeleteConfirm_('ad', p);
     default:
       return assistantFail_('unknown', 'الأمر «' + action + '» مش معروف. الأوامر المتاحة: '
-        + 'ping, items.find, item.get, item.save, item.delete.prepare, item.delete.confirm, offer.save, ad.save.');
+        + 'ping, items.find, item.get, item.save, item.delete.prepare, item.delete.confirm, '
+        + 'offer.save, offer.delete.prepare, offer.delete.confirm, ad.save, ad.delete.prepare, ad.delete.confirm.');
   }
 }
 
@@ -87,9 +92,41 @@ function assistantKeyCreate_() {
   return {
     ok: true,
     key: key,
+    qr: assistantQrPayload_(key),
     created: props.getProperty(ASSISTANT_KEY_CREATED),
-    note: 'المفتاح ده بيظهر مرة واحدة. حطه في إعدادات مساعدي. أي مفتاح قديم بقى ملغي.'
+    note: 'الكود ده بيظهر مرة واحدة وبس. مساعدي يمسحه بكاميرته وبيخزّن المفتاح مشفّر. أي مفتاح قديم بقى ملغي.'
   };
+}
+
+/**
+ * كود الربط اللي بيتعرض كـQR في شاشة «ربط مساعدي».
+ * JSON قصير بمفاتيح ثابتة — العقد مع تطبيق مساعدي:
+ *   v    رقم نسخة العقد (1)
+ *   app  ثابت: rose-assistant
+ *   shop اسم المحل للعرض في شاشة المسح
+ *   url  عنوان الخدمة اللي مساعدي بيبعت عليها أوامره (/exec)
+ *   key  المفتاح (64 حرف hex) — بيتخزن مشفّر عند مساعدي ومش بيظهر تاني
+ *   made وقت الإنشاء ISO
+ */
+var ASSISTANT_QR_APP = 'rose-assistant';
+// عنوان الخدمة الحقيقية — مش سر، وبيتكتب في كود الربط لو ScriptApp مش متاح.
+var ASSISTANT_SERVICE_URL = 'https://script.google.com/macros/s/AKfycby93UxpyayDz17ykYzN3a6VRN8nj-2pi3AnBsqgd_ofhW5Gt5AXwdij_bkJIihSyiwx/exec';
+var ASSISTANT_QR_VERSION = 1;
+
+function assistantQrPayload_(key) {
+  var url = '';
+  try { url = ScriptApp.getService().getUrl() || ''; } catch (err) { url = ''; }
+  if (!url) url = ASSISTANT_SERVICE_URL;
+  var shop = '';
+  try { shop = assistantText_(settingsMap()['اسم المتجر']); } catch (err3) { shop = ''; }
+  return JSON.stringify({
+    v: ASSISTANT_QR_VERSION,
+    app: ASSISTANT_QR_APP,
+    shop: shop,
+    url: url,
+    key: String(key || ''),
+    made: new Date().toISOString()
+  });
 }
 
 function assistantKeyStatus_() {
@@ -97,6 +134,7 @@ function assistantKeyStatus_() {
   return {
     ok: true,
     exists: !!props.getProperty(ASSISTANT_KEY_HASH),
+    paired: !!props.getProperty(ASSISTANT_KEY_HASH),
     created: props.getProperty(ASSISTANT_KEY_CREATED) || '',
     lastUsed: props.getProperty(ASSISTANT_KEY_USED) || ''
   };
@@ -120,7 +158,7 @@ function assistantGate_(params) {
   var props = assistantProps_();
   var hash = props.getProperty(ASSISTANT_KEY_HASH);
   if (!hash) {
-    return assistantFail_('no_key', 'مفيش مفتاح لمساعدي على الخدمة. المالك يعمل واحد من تطبيق المالك (assistant.key.create).');
+    return assistantFail_('no_key', 'مساعدي مش مربوط بالمتجر. اربطه من تطبيق المالك: شاشة «ربط مساعدي» ← امسح الكود اللي بيظهر. مفيش حاجة اتنفذت.');
   }
   if (!key) return assistantFail_('auth', 'مفتاح مساعدي مطلوب مع كل أمر.');
   if (assistantHash_(key, props.getProperty(ASSISTANT_KEY_SALT)) !== hash) {
@@ -383,6 +421,83 @@ function assistantItemDeleteConfirm_(params) {
     backup: 'نسخة احتياطية - ' + ITEM_ENTITY_CFG.tab,
     message: 'اتمسح الصنف «' + pending.name + '» (كود ' + pending.code + ') واتحفظت نسخة منه في «نسخة احتياطية - العناصر».'
   };
+}
+
+/** مسح عرض/إعلان: نفس مسار الصنف — prepare بيرجّع رمز وملخص، وconfirm لازم الاسم نفسه. */
+function assistantEntityDeletePrepare_(kind, params) {
+  var cfg = kind === 'offer' ? OFFER_ENTITY_CFG : AD_ENTITY_CFG;
+  var code = assistantText_(params.code);
+  if (!code) return assistantFail_('invalid', 'لازم كود ' + cfg.label + ' المطلوب مسحه.');
+  var found = assistantFindEntity_(cfg, code);
+  if (!found) return assistantFail_('notfound', 'مفيش ' + cfg.label + ' بالكود ' + code + '.');
+  var token = String(Utilities.getUuid()).replace(/-/g, '').slice(0, 12);
+  CacheService.getScriptCache().put('asstdel:' + kind + ':' + token,
+    JSON.stringify({ kind: kind, code: found.code, name: found.name, at: Date.now() }), ASSISTANT_CONFIRM_TTL_SEC);
+  return {
+    ok: true,
+    confirm: {
+      token: token,
+      expiresInSec: ASSISTANT_CONFIRM_TTL_SEC,
+      mustSay: found.name,
+      entity: { code: found.code, name: found.name, detail: found.detail },
+      warning: 'المسح نهائي والصف بيتنقل لنسخة احتياطية الأول. عشان يتم: ابعت assistant.' + kind
+        + '.delete.confirm ومعاه الرمز واسم «' + found.name + '» زي ما هو.'
+    }
+  };
+}
+
+function assistantEntityDeleteConfirm_(kind, params) {
+  var cfg = kind === 'offer' ? OFFER_ENTITY_CFG : AD_ENTITY_CFG;
+  var token = assistantText_(params.confirmToken || params.token);
+  var said = assistantNorm_(params.name);
+  if (!token) return assistantFail_('confirm_required', 'محتاج رمز التأكيد من خطوة التحضير الأول.');
+  if (!said) return assistantFail_('confirm_required', 'محتاج اسم ' + cfg.label + ' نفسه مع رمز التأكيد — مش كلمة «أيوه» لوحدها.');
+  var cache = CacheService.getScriptCache();
+  var key = 'asstdel:' + kind + ':' + token;
+  var raw = cache.get(key);
+  if (!raw) return assistantFail_('confirm_expired', 'رمز التأكيد انتهى أو اتستخدم. اعمل prepare من جديد.');
+  var pending;
+  try { pending = JSON.parse(raw); } catch (err) { return assistantFail_('confirm_expired', 'رمز التأكيد مش صالح. اعمل prepare من جديد.'); }
+  if (assistantNorm_(pending.name) !== said) {
+    return assistantFail_('confirm_mismatch', 'الاسم اللي اتبعت مش مطابق لـ«' + pending.name + '». مفيش حاجة اتغيرت.');
+  }
+  cache.remove(key);
+  var result = entityDeleteCore_({ code: pending.code }, {
+    tab: cfg.tab, label: cfg.label, keyParam: 'code', keyLabel: cfg.keyLabel, keyHeaders: cfg.keyHeaders
+  });
+  if (!result || result.ok !== true) {
+    return assistantFail_('delete_failed', (result && result.error) || 'مقدرتش أمسح ' + cfg.label + '. جرّب تاني.');
+  }
+  return {
+    ok: true,
+    deleted: { code: pending.code, name: pending.name },
+    backup: 'نسخة احتياطية - ' + cfg.tab,
+    message: 'اتمسح ' + cfg.label + ' «' + pending.name + '» (كود ' + pending.code + ') واتحفظت نسخة منه في «نسخة احتياطية - ' + cfg.tab + '».'
+  };
+}
+
+function assistantFindEntity_(cfg, code) {
+  var tab = bookOf().getSheetByName(cfg.tab);
+  if (!tab) return null;
+  var header = tabHeader_(tab);
+  var codeAt = columnIndex(header, cfg.keyHeaders);
+  var nameAt = columnIndex(header, ['الاسم', 'name']);
+  var last = tab.getLastRow();
+  if (last < 2 || codeAt < 0) return null;
+  var values = tab.getRange(2, 1, last - 1, Math.max(tab.getLastColumn(), header.length)).getValues();
+  for (var i = 0; i < values.length; i += 1) {
+    if (assistantText_(values[i][codeAt]) !== code) continue;
+    var name = nameAt >= 0 ? assistantText_(values[i][nameAt]) : '';
+    var detail = '';
+    if (cfg === AD_ENTITY_CFG) {
+      // الإعلان ملهوش اسم: اللي بيتقال في التأكيد أول ٦٠ حرف من نصه.
+      var textAt = columnIndex(header, ['النص', 'text']);
+      name = textAt >= 0 ? assistantText_(values[i][textAt]).slice(0, 60) : ('إعلان ' + code);
+      detail = name;
+    }
+    return { code: code, name: name || (cfg.label + ' ' + code), detail: detail };
+  }
+  return null;
 }
 
 function assistantOfferSave_(params) {

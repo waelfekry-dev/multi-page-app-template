@@ -230,3 +230,89 @@ test('الطلب من المسار القديم لسه شغال زي ما هو (
   assert.equal(viaApp.ok, true, viaApp.error);
   assert.equal(itemRows(svc).length, 3);
 });
+
+/* ===== مسح العرض والإعلان (خطوتين) + كود الربط ===== */
+
+function offerRows(svc) {
+  const sheet = svc.book.getSheetByName('العروض');
+  return sheet.data.slice(1).filter((row) => row && String(row[0]).trim() !== '');
+}
+function adRows(svc) {
+  const sheet = svc.book.getSheetByName('الإعلانات');
+  return sheet.data.slice(1).filter((row) => row && String(row[0]).trim() !== '');
+}
+
+test('offer.delete: تحضير بيرجّع رمز وملخص، والتأكيد بالاسم بيمسح', () => {
+  const svc = service();
+  const created = call(svc, 'assistant.offer.save', { offer: { name: 'عرض اختبار', kind: 'percent', value: '5', scope: 'item', target: '1', active: '1' } });
+  assert.equal(created.ok, true, created.error);
+  const code = created.code;
+  const prep = call(svc, 'assistant.offer.delete.prepare', { code });
+  assert.equal(prep.ok, true, prep.error);
+  assert.equal(prep.confirm.mustSay, 'عرض اختبار');
+  assert.equal(offerRows(svc).length, 1, 'ما اتمسحش في التحضير');
+  const wrong = call(svc, 'assistant.offer.delete.confirm', { code, confirmToken: prep.confirm.token, name: 'اسم غلط' });
+  assert.equal(wrong.ok, false);
+  assert.equal(wrong.code, 'confirm_mismatch');
+  const done = call(svc, 'assistant.offer.delete.confirm', { code, confirmToken: prep.confirm.token, name: 'عرض اختبار' });
+  assert.equal(done.ok, true, done.error);
+  assert.equal(offerRows(svc).length, 0, 'العرض اتمسح');
+});
+
+test('ad.delete: الاسم في التأكيد هو نص الإعلان', () => {
+  const svc = service();
+  const created = call(svc, 'assistant.ad.save', { ad: { text: 'حلويات روز طازة كل يوم', active: '1' } });
+  assert.equal(created.ok, true, created.error);
+  const code = created.code;
+  const prep = call(svc, 'assistant.ad.delete.prepare', { code });
+  assert.equal(prep.ok, true, prep.error);
+  assert.equal(prep.confirm.mustSay, 'حلويات روز طازة كل يوم');
+  const done = call(svc, 'assistant.ad.delete.confirm', { code, confirmToken: prep.confirm.token, name: 'حلويات روز طازة كل يوم' });
+  assert.equal(done.ok, true, done.error);
+  assert.equal(adRows(svc).length, 0);
+});
+
+test('ad.delete: رمز مستخدم ما بيتفعش تاني', () => {
+  const svc = service();
+  const created = call(svc, 'assistant.ad.save', { ad: { text: 'إعلان مؤقت', active: '1' } });
+  const prep = call(svc, 'assistant.ad.delete.prepare', { code: created.code });
+  const first = call(svc, 'assistant.ad.delete.confirm', { code: created.code, confirmToken: prep.confirm.token, name: 'إعلان مؤقت' });
+  assert.equal(first.ok, true, first.error);
+  const again = call(svc, 'assistant.ad.delete.confirm', { code: created.code, confirmToken: prep.confirm.token, name: 'إعلان مؤقت' });
+  assert.equal(again.ok, false);
+  assert.equal(again.code, 'confirm_expired');
+});
+
+test('key.create: بيرجّع كود ربط QR بمفاتيح العقد المعروفة', () => {
+  const svc = service();
+  const again = svc.run('assistantHandle', { action: 'assistant.key.create', token: svc.ownerToken });
+  assert.equal(again.ok, true, again.error);
+  assert.ok(again.qr, 'في كود ربط');
+  const payload = JSON.parse(again.qr);
+  assert.equal(payload.v, 1);
+  assert.equal(payload.app, 'rose-assistant');
+  assert.equal(payload.shop, 'روز سويتس');
+  assert.equal(payload.key, again.key);
+  assert.match(payload.url, /^https?:\/\//);
+  assert.ok(payload.made);
+});
+
+test('key.status: بتبين مربوط ولا لأ', () => {
+  const svc = service();
+  const status = svc.run('assistantHandle', { action: 'assistant.key.status', token: svc.ownerToken });
+  assert.equal(status.ok, true, status.error);
+  assert.equal(status.paired, true);
+  assert.ok(status.created);
+});
+
+test('من غير مفتاح: رسالة الربط من تطبيق المالك', () => {
+  const svc = service();
+  const out = svc.run('assistantHandle', { action: 'assistant.ping' });
+  assert.equal(out.ok, false);
+  assert.equal(out.code, 'auth');
+  const noKeySvc = loadService({ book: new FakeBook() });
+  noKeySvc.book.seed('المستخدمين', []);
+  const bare = noKeySvc.run('assistantHandle', { action: 'assistant.ping' });
+  assert.equal(bare.code, 'no_key');
+  assert.match(String(bare.error), /ربط مساعدي|اربطه من تطبيق المالك/);
+});
