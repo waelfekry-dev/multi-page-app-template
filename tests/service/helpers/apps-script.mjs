@@ -219,14 +219,16 @@ export function loadService(options = {}) {
       return {
         createFile(blob) {
           const fileId = `file-${createdFiles.length + 1}`;
+          const record = { id: fileId, name: blob.name, mime: blob.mime, size: blob.bytes.length, bytes: blob.bytes, folder: name, shared: '' };
           const file = {
             name: blob.name,
             mime: blob.mime,
             getUrl() { return `https://drive.google.com/file/d/${fileId}/view`; },
             getId() { return fileId; },
-            setSharing(access, permission) { shares.push({ access, permission, name: blob.name }); },
+            setSharing(access, permission) { record.shared = access; shares.push({ access, permission, name: blob.name }); },
+            getSharingAccess() { return record.shared; },
           };
-          createdFiles.push({ id: fileId, name: blob.name, mime: blob.mime, size: blob.bytes.length, bytes: blob.bytes, folder: name });
+          createdFiles.push(record);
           return file;
         },
       };
@@ -237,6 +239,8 @@ export function loadService(options = {}) {
       if (!found) throw new Error('not found');
       return {
         getId() { return found.id; },
+        setSharing(access, permission) { found.shared = access; shares.push({ access, permission, name: found.name }); },
+        getSharingAccess() { return found.shared || ''; },
         getBlob() {
           return { getContentType: () => found.mime, getBytes: () => found.bytes };
         },

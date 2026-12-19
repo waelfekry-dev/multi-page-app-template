@@ -1632,6 +1632,12 @@ function entitySaveCore_(params, cfg) {
       if (value === undefined) return;
       var parsed = parseFieldValue_(field, value);
       if (parsed.error) { if (!firstError) firstError = parsed.error; return; }
+      // الصور بتوصل من التطبيق كـ«media:<id>»: لازم تتحول لرابط عام قبل الكتابة في الشيت.
+      if (isImageField_(field)) {
+        var resolvedImage = resolveMediaRefs_(parsed.value);
+        if (resolvedImage.error) { if (!firstError) firstError = resolvedImage.error; return; }
+        parsed.value = resolvedImage.value;
+      }
       cells[at] = parsed.value;
     });
     if (firstError) return { ok: false, error: firstError };
@@ -2891,11 +2897,69 @@ function mediaUpload(params) {
   if (['image/png', 'image/jpeg', 'image/webp', 'image/gif'].indexOf(mime) < 0) {
     return { ok: false, error: 'نوع الصورة مش مدعوم. استخدم PNG أو JPG أو WEBP.' };
   }
-  var bytes = Utilities.base64Decode(match[2]);
+  var bytes;
+  try { bytes = Utilities.base64Decode(match[2]); } catch (decodeError) { bytes = null; }
+  if (!bytes || !bytes.length) return { ok: false, error: 'الصورة مش مقروءة. جرّب صورة تانية.' };
   if (bytes.length > MEDIA_MAX_BYTES) return { ok: false, error: 'الصورة كبيرة. أقصى حجم ١.٥ ميجا.' };
   var blob = Utilities.newBlob(bytes, mime, 'header-' + Date.now() + '.' + mime.split('/')[1]);
   var file = mediaFolder_().createFile(blob);
-  return { ok: true, id: file.getId(), mime: mime, size: bytes.length };
+  // الصورة دي بتترجع للتطبيق كـ«media:<id>» وبتتخزن في الأصناف/العروض/الإعلانات،
+  // فلازم تكون مفتوحة لأي حد عنده اللينك زي باقي صور المتجر.
+  var shared = makePublicFile_(file);
+  return { ok: true, id: file.getId(), url: publicImageUrl_(file.getId()), public: shared, mime: mime, size: bytes.length };
+}
+
+// ===== مراجع الصور اللي جاية من التطبيق =====
+// التطبيق بيرفع الصورة بـmedia.upload وبيحفظ مكانها «media:<id>» مش رابط.
+// الحفظ لازم يحوّلها لرابط عام قبل ما تتكتب في الشيت، وإلا الكتالوج بيستلم نص مش صورة.
+var MEDIA_REF_PATTERN = /^media:([A-Za-z0-9_-]{5,})$/;
+
+function publicImageUrl_(fileId) {
+  return 'https://drive.google.com/thumbnail?id=' + String(fileId || '') + '&sz=w900';
+}
+
+/** يفتح الملف لأي حد عنده اللينك (مرة أو مرتين لو درايف اتأخر). */
+function makePublicFile_(file) {
+  for (var attempt = 0; attempt < 2; attempt += 1) {
+    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (shareError) { /* بنجرب تاني تحت */ }
+    try {
+      var access = file.getSharingAccess();
+      if (access === DriveApp.Access.ANYONE_WITH_LINK || access === DriveApp.Access.ANYONE) return true;
+    } catch (accessError) { /* مفيش قراءة للصلاحية — منسيبش الحفظ يفشل */ }
+    Utilities.sleep(300);
+  }
+  return false;
+}
+
+/**
+ * بيحوّل «media:<id>» لرابط صورة عام. أي قيمة تانية بترجع زي ما هي.
+ * القيمة ممكن تكون صورة واحدة أو أكتر (مفصولة بفاصلة أو سطر جديد).
+ */
+function resolveMediaRefs_(value) {
+  var raw = String(value == null ? '' : value).trim();
+  if (!raw) return { value: '' };
+  var parts = raw.split(/[\n,]+/).map(function (part) { return part.trim(); }).filter(function (part) { return !!part; });
+  var out = [];
+  for (var i = 0; i < parts.length; i += 1) {
+    var part = parts[i];
+    var match = part.match(MEDIA_REF_PATTERN);
+    if (!match) { out.push(part); continue; }
+    var id = match[1];
+    var file = null;
+    try { file = DriveApp.getFileById(id); } catch (missingError) { file = null; }
+    if (!file) {
+      return { error: 'الصورة اللي اترفعت مش موجودة على درايف. ارفع الصورة تاني واحفظ.' };
+    }
+    makePublicFile_(file);
+    out.push(publicImageUrl_(id));
+  }
+  return { value: out.join(', ') };
+}
+
+/** حقل صورة؟ (رابط الصورة / صور إضافية / صورة العرض / صورة الإعلان) */
+function isImageField_(field) {
+  var names = (field.headers || []).join(' ') + ' ' + String(field.label || '');
+  return /صورة|صور|image|photo/i.test(names);
 }
 
 // ===== صورة تحويل العميل =====

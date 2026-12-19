@@ -2322,3 +2322,66 @@ test('باب المالك: طلبات من غير رمز ما بتقفلش ال�
   for (let i = 0; i < 20; i += 1) if (service.run('rateLimit', { scope: 'x', id: OWNER, limit: 1, windowSeconds: 60 }).ok) allowed += 1;
   assert.equal(allowed, 20, 'المالك مش بيتحدد');
 });
+
+
+function itemsRows(service) {
+  const data = service.book.getSheetByName('العناصر').data;
+  const header = data[0].map((cell) => String(cell == null ? '' : cell).trim());
+  return data.slice(1).filter((row) => row && String(row[0] == null ? '' : row[0]).trim()).map((row) => {
+    const obj = {};
+    header.forEach((name, index) => { obj[name] = row[index]; });
+    return obj;
+  });
+}
+
+/* ===== ٢٧) صور الأصناف: media:<id> لازم تتحول لرابط عام ===== */
+
+test('media.upload: صورة المالك بتترجع برابط عام وبتتشارك Anyone with the link', () => {
+  const service = ownerService();
+  const owner = service.run('login', { phone: OWNER, password: 'owner1234' });
+  const up = service.run('mediaUpload', { token: owner.token, data: pngDataUrl() });
+  assert.equal(up.ok, true, up.error);
+  assert.match(up.id, /^file-\d+$/);
+  assert.equal(up.public, true, 'الملف اتشارك');
+  assert.equal(up.url, `https://drive.google.com/thumbnail?id=${up.id}&sz=w900`);
+  const saved = service.createdFiles.find((row) => row.id === up.id);
+  assert.equal(saved.shared, 'ANYONE_WITH_LINK');
+});
+
+test('items.save: imageUrl = media:<id> بيتحول لرابط صورة عام في الشيت', () => {
+  const service = ownerService();
+  const owner = service.run('login', { phone: OWNER, password: 'owner1234' });
+  const up = service.run('mediaUpload', { token: owner.token, data: pngDataUrl() });
+  const saved = service.run('itemsSave', { token: owner.token, item: { name: 'تورتة صور', category: '1', price: '120', unit: 'قطعة', imageUrl: 'media:' + up.id } });
+  assert.equal(saved.ok, true, saved.error);
+  const row = itemsRows(service).find((r) => String(r['الكود']) === String(saved.code));
+  assert.equal(row['رابط الصورة'], `https://drive.google.com/thumbnail?id=${up.id}&sz=w900`, 'مفيش media: في الشيت');
+  assert.ok(!String(row['رابط الصورة']).startsWith('media:'));
+});
+
+test('items.save: صور إضافية فيها media:<id> بتتحول هي كمان', () => {
+  const service = ownerService();
+  const owner = service.run('login', { phone: OWNER, password: 'owner1234' });
+  const one = service.run('mediaUpload', { token: owner.token, data: pngDataUrl() });
+  const two = service.run('mediaUpload', { token: owner.token, data: pngDataUrl() });
+  const saved = service.run('itemsSave', {
+    token: owner.token,
+    item: { name: 'تورتة صور زيادة', category: '1', price: '90', unit: 'قطعة', imageUrl: 'https://drive.google.com/thumbnail?id=keep&sz=w900', images: 'media:' + one.id + ', media:' + two.id },
+  });
+  assert.equal(saved.ok, true, saved.error);
+  const row = itemsRows(service).find((r) => String(r['الكود']) === String(saved.code));
+  assert.equal(row['رابط الصورة'], 'https://drive.google.com/thumbnail?id=keep&sz=w900', 'الرابط الجاهز ما اتغيرش');
+  const extras = String(row['صور إضافية']);
+  assert.ok(extras.indexOf('media:') === -1, 'مفيش media: في الصور الإضافية');
+  assert.equal(extras, `https://drive.google.com/thumbnail?id=${one.id}&sz=w900, https://drive.google.com/thumbnail?id=${two.id}&sz=w900`);
+});
+
+test('items.save: media:<id> لملف مش موجود بيرفض برسالة عربية ومش بيكتب صف', () => {
+  const service = ownerService();
+  const owner = service.run('login', { phone: OWNER, password: 'owner1234' });
+  const before = itemsRows(service).length;
+  const saved = service.run('itemsSave', { token: owner.token, item: { name: 'تورتة بلا صورة', category: '1', price: '50', unit: 'قطعة', imageUrl: 'media:missing-file-0001' } });
+  assert.equal(saved.ok, false);
+  assert.match(String(saved.error), /ارفع الصورة تاني|مش موجودة/);
+  assert.equal(itemsRows(service).length, before, 'مفيش صف جديد اتكتب');
+});
